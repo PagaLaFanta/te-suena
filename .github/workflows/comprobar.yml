@@ -1,0 +1,29 @@
+# Comprueba contra los servidores públicos de verdad que dos móviles se conectan y que un toque llega.
+name: Comprobar servidores
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/comprobar.yml'
+      - 'herramientas/comprobar-en-vivo.js'
+      - 'js/red.js'
+permissions:
+  contents: read
+jobs:
+  en-vivo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar
+        working-directory: herramientas
+        run: |
+          npm install --no-audit --no-fund mqtt playwright
+          npx playwright install --with-deps chromium
+      - name: Comprobar en vivo
+        working-directory: herramientas
+        run: node comprobar-en-vivo.js
