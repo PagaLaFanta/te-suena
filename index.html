@@ -34,7 +34,7 @@
       <div class="rotulo marco" id="rotulo" data-bombillas="26">
         <h1 id="titulo-portada" class="rotulo-texto" tabindex="-1"><span>¿Te</span> <span>suena?</span></h1>
       </div>
-      <p class="lema">El concurso con presentador para jugar en un solo móvil</p>
+      <p class="lema">El concurso con presentador: un móvil lee las preguntas y cada uno pulsa en el suyo</p>
       <svg class="micro" viewBox="0 0 200 250" aria-hidden="true">
         <g class="ondas" fill="none" stroke-linecap="round">
           <path d="M40 46a80 80 0 0 0 0 78"/><path d="M160 46a80 80 0 0 1 0 78"/>
@@ -53,8 +53,8 @@
     <div class="portada-acciones">
       <button type="button" id="btn-continuar" class="boton boton-principal" hidden>Continuar partida</button>
       <p id="continuar-detalle" class="nota" hidden></p>
-      <button type="button" id="btn-jugar" class="boton boton-principal boton-grande">Jugar</button>
-      <button type="button" id="btn-unirse" class="boton boton-linea">Unirme con mi móvil</button>
+      <button type="button" id="btn-jugar" class="boton boton-principal boton-grande">Crear partida</button>
+      <button type="button" id="btn-unirse" class="boton boton-linea">Unirme a una partida</button>
       <button type="button" id="btn-ayuda" class="boton boton-linea">Cómo se juega</button>
       <p class="nota">Sube el volumen: las preguntas se leen en voz alta.</p>
     </div>
@@ -72,6 +72,7 @@
 
     <div class="ajustes-cuerpo">
       <div id="sala-info" class="sala-info" data-estado="buscando">
+        <p id="sala-titulo" class="sala-titulo">Invita a los jugadores</p>
         <div class="sala-linea">
           <p id="sala-texto" class="sala-texto" role="status"></p>
           <claude-share></claude-share>
@@ -301,7 +302,7 @@
       <li><strong>Responde en voz alta.</strong> Después tocad «Ver la respuesta» y marcad si acertó o falló.</li>
       <li><strong>Acertar suma 100 puntos y fallar resta 100.</strong> Con tres aciertos seguidos, cada acierto vale 150.</li>
       <li><strong>Duelo:</strong> solo pueden pulsar dos jugadores. <strong>Reto:</strong> un jugador tiene que responder sí o sí.</li>
-      <li><strong>Cada uno con su móvil:</strong> un móvil lleva la partida y lee las preguntas. Los demás entran con el enlace o el código de la sala y eligen su color.</li>
+      <li><strong>Cada uno con su móvil:</strong> un móvil lleva la partida y lee las preguntas. Al crear la partida aparece el botón «Invitar por WhatsApp»; los demás abren ese enlace y eligen su color.</li>
     </ol>
     <button type="button" id="btn-ayuda-cerrar" class="boton boton-principal boton-grande">Entendido</button>
   </div>

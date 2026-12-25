@@ -506,7 +506,7 @@
         ? 'Solo falta ver el podio'
         : 'Pregunta ' + (hecha + 1) + ' de ' + guardada.rondas.length;
     }
-    $('btn-jugar').textContent = hay ? 'Partida nueva' : 'Jugar';
+    $('btn-jugar').textContent = hay ? 'Partida nueva' : 'Crear partida';
     $('btn-jugar').classList.toggle('boton-grande', !hay);
     $('btn-jugar').classList.toggle('boton-principal', !hay);
     $('btn-jugar').classList.toggle('boton-linea', hay);
@@ -1521,15 +1521,16 @@
         ? 'Este navegador no puede abrir la sala. Se juega solo en este móvil.'
         : 'Ahora se juega solo en este móvil. Para que cada uno pulse en el suyo, este juego tiene que estar abierto en Claude y compartido con cada jugador.';
     } else if (redEstado === 'buscando') {
-      texto = web ? 'Abriendo la sala para jugar con varios móviles…' : 'Buscando la sala para jugar con varios móviles…';
+      texto = web ? 'Abriendo la sala… Ya puedes enviar la invitación.' : 'Buscando la sala para jugar con varios móviles…';
     } else if (n > 0) {
       texto = cuantos;
     } else {
       texto = web
-        ? 'Sala abierta. Quien quiera su propio pulsador entra con este enlace, el QR o el código.'
-        : 'Sala abierta. Quien quiera su propio pulsador abre este juego en su móvil y toca «Unirme con mi móvil».';
+        ? 'Sala abierta. Envía el enlace por WhatsApp, o que escaneen el QR o escriban el código. Quien no tenga móvil pulsa en esta pantalla.'
+        : 'Sala abierta. Quien quiera su propio pulsador abre este juego en su móvil y toca «Unirme a una partida».';
     }
     $('sala-info').dataset.estado = redEstado;
+    $('sala-titulo').hidden = !web || redEstado === 'no';
     $('sala-texto').textContent = texto;
 
     const invitar = web && redEstado !== 'no' && alojando();
@@ -1746,7 +1747,7 @@
       texto = 'No encuentro ninguna partida con el código ' + codigo + '. Comprueba que sigue abierta en el otro móvil o escribe el código otra vez.';
       pedirCodigo = true;
     } else if (!vista) {
-      texto = web ? 'Buscando la partida ' + codigo + '…' : 'Todavía no hay ninguna partida abierta. Pide a quien lleva la partida que toque «Jugar» en su móvil.';
+      texto = web ? 'Buscando la partida ' + codigo + '…' : 'Todavía no hay ninguna partida abierta. Pide a quien lleva la partida que toque «Crear partida» en su móvil.';
     } else if (mando.color !== null) texto = 'Entrando en la partida…';
     else if (avisoUnirse) texto = avisoUnirse;
     else if (vista.etapa === 'sala') texto = 'Partida encontrada. Escribe tu nombre y elige tu color.';
@@ -1844,7 +1845,8 @@
     } else if (yo && vista.pausa) {
       aviso = 'Partida en pausa';
       texto = 'Pausa';
-    } else if (yo && vista.fase === 'entrada') {
+    } else if (yo && (vista.fase === 'entrada' || vista.fase === null)) {
+      // (sin fase todavía: la partida acaba de arrancar en el otro móvil)
       aviso = 'Empieza la partida';
       texto = 'Atento';
     } else if (yo && (vista.fase === 'leyendo' || vista.fase === 'abierta')) {

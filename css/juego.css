@@ -448,6 +448,13 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   border-radius: 16px;
 }
 .sala-info[data-estado="lista"] { border-style: solid; background: rgba(30, 40, 89, 0.5); }
+.sala-titulo {
+  color: var(--bombilla);
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
 .sala-linea {
   display: flex;
   align-items: center;
