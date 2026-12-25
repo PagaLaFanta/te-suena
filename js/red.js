@@ -15,16 +15,19 @@
   'use strict';
 
   const PRUEBA = window.TS_PRUEBA || null;
-  const SERVIDORES = (PRUEBA && PRUEBA.servidores) || [
-    'wss://broker.emqx.io:8084/mqtt',
-    'wss://broker.hivemq.com:8884/mqtt',
-    'wss://mqtt.eclipseprojects.io/mqtt',
-    'wss://test.mosquitto.org:8081/mqtt',
-  ];
+  // Tres servidores de operadores distintos, comprobados con herramientas/comprobar-en-vivo.js.
+  // El de shiftr.io exige el usuario público «public».
+  const SERVIDORES = ((PRUEBA && PRUEBA.servidores) || [
+    { url: 'wss://broker.hivemq.com:8884/mqtt' },
+    { url: 'wss://broker.emqx.io:8084/mqtt' },
+    { url: 'wss://public.cloud.shiftr.io', usuario: 'public', clave: 'public' },
+  ]).map(function (s) { return typeof s === 'string' ? { url: s } : s; });
   const RAIZ = 'tesuena/1/';
-  const LATIDO_MS = 8000;        // cada cuánto repite su estado cada página
-  const CADUCA_MS = 26000;       // sin noticias en este tiempo, esa página se da por ida
-  const CADUCA_GUARDADO_MS = 12000;   // un estado guardado en el servidor vale menos: puede ser de alguien que ya no está
+  // No todos los servidores guardan el último estado para quien llega después,
+  // así que cada página repite el suyo a menudo.
+  const LATIDO_MS = 4000;        // cada cuánto repite su estado cada página
+  const CADUCA_MS = 20000;       // sin noticias en este tiempo, esa página se da por ida
+  const CADUCA_GUARDADO_MS = 9000;    // un estado guardado en el servidor vale menos: puede ser de alguien que ya no está
   const GRACIA_MS = 1500;        // margen ante un corte breve antes de dar a alguien por ido
 
   function enClaude() {
@@ -259,11 +262,13 @@
 
     cargarGuion('vendor/mqtt.min.js').then(function () {
       if (cerrado) return;
-      SERVIDORES.forEach(function (url, i) {
+      SERVIDORES.forEach(function (servidor, i) {
         let cliente;
         try {
-          cliente = window.mqtt.connect(url, {
+          cliente = window.mqtt.connect(servidor.url, {
             clientId: 'ts' + yo + i,
+            username: servidor.usuario,
+            password: servidor.clave,
             clean: true,
             keepalive: 15,
             reconnectPeriod: 2500,

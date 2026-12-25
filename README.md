@@ -17,7 +17,7 @@ Es una página estática, sin servidor propio.
 
 - `index.html`, `css/`, `js/`: el juego.
 - `audio/`: la voz del presentador, pregrabada (una pregunta y su respuesta por archivo).
-- `js/red.js`: la conexión entre móviles. Usa a la vez varios servidores MQTT públicos y gratuitos; si uno falla, la partida sigue por los demás. Por ellos solo viajan el código de la sala, los nombres, los puntos y los toques, y no son privados.
+- `js/red.js`: la conexión entre móviles. Usa a la vez tres servidores MQTT públicos y gratuitos (HiveMQ, EMQX y shiftr.io); si uno falla, la partida sigue por los demás. `herramientas/comprobar-en-vivo.js` los comprueba, y también se ejecuta en GitHub Actions. Por ellos solo viajan el código de la sala, los nombres, los puntos y los toques, y no son privados.
 - `vendor/`: bibliotecas de terceros (MQTT.js y un generador de códigos QR), con sus licencias.
 - `herramientas/`: el guion que genera los datos y el audio, y las pruebas automáticas.
 

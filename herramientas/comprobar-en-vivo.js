@@ -2,14 +2,17 @@
 // 1) Cada servidor: conecta, guarda estado, lo entrega en directo y avisa si alguien desaparece.
 // 2) En un navegador: un móvil abre la sala, otro entra con el enlace, elige color y pulsa.
 const mqtt = require('mqtt');
-const URLS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+// Los mismos servidores que usa js/red.js.
+const URLS = [{ url: 'wss://broker.hivemq.com:8884/mqtt' }, { url: 'wss://broker.emqx.io:8084/mqtt' }, { url: 'wss://public.cloud.shiftr.io', usuario: 'public', clave: 'public' }];
 const espera = ms => new Promise(r => setTimeout(r, ms));
 const sala = 'tesuena/1/prueba' + Math.random().toString(36).slice(2, 10) + '/';
-const cliente = (url, will) => mqtt.connect(url, { clientId: 'tsp' + Math.random().toString(36).slice(2, 12), clean: true, keepalive: 15, reconnectPeriod: 0, connectTimeout: 12000, will });
+const cliente = (s, will) => mqtt.connect(s.url, { clientId: 'tsp' + Math.random().toString(36).slice(2, 12), username: s.usuario, password: s.clave, clean: true, keepalive: 15, reconnectPeriod: 0, connectTimeout: 12000, will });
 const conectar = c => new Promise((ok, mal) => { c.once('connect', ok); c.once('error', mal); setTimeout(() => mal(new Error('sin conexión en 13 s')), 13000); });
 
-async function servidor(url) {
-  const r = { url, ok: false };
+async function servidor(s) {
+  if (typeof s === 'string') s = { url: s };
+  const url = s;
+  const r = { url: s.url, ok: false };
   const A = cliente(url); const visto = [];
   try {
     const t0 = Date.now(); await conectar(A); r.conectaMs = Date.now() - t0;
@@ -28,7 +31,7 @@ async function servidor(url) {
     const aviso = visto.slice(antes).find(v => v.t === 'bbb' && v.texto === '');
     r.avisaCaidaMs = aviso ? aviso.en - corte : null;
     await new Promise(ok => A.publish(sala + 'bbb', '', { qos: 1, retain: true }, ok));
-    r.ok = !!(r.guardaEstado && lat.length >= 5);
+    r.ok = lat.length >= 5 && r.avisaCaidaMs !== null;   // guardar el estado es un extra: el juego lo repite cada pocos segundos
     A.end(true); B.end(true);
   } catch (e) { r.error = e.message; try { A.end(true); } catch (x) { /* ya cerrado */ } }
   return r;
@@ -87,7 +90,7 @@ const CANDIDATOS = ['wss://test.mosquitto.org:8081', 'wss://mqtt.eclipseprojects
     console.log('== Candidatos');
     (await Promise.all(CANDIDATOS.map(servidor))).forEach(r => console.log(JSON.stringify(r)));
     // el estado guardado en EMQX: ¿llega si se espera más?
-    const url = 'wss://broker.emqx.io:8084/mqtt'; const B = cliente(url); await conectar(B);
+    const url = { url: 'wss://broker.emqx.io:8084/mqtt' }; const B = cliente(url); await conectar(B);
     await new Promise(ok => B.publish(sala + 'ret', JSON.stringify({ n: 1 }), { qos: 1, retain: true }, ok)); await espera(4000);
     const A = cliente(url); await conectar(A); let visto = null; A.on('message', (t, p, pk) => { visto = { ret: pk.retain, texto: p.toString() }; });
     await new Promise(ok => A.subscribe(sala + 'ret', { qos: 1 }, ok)); await espera(3000);
@@ -102,7 +105,7 @@ const CANDIDATOS = ['wss://test.mosquitto.org:8081', 'wss://mqtt.eclipseprojects
   console.log('Servidores que funcionan: ' + vivos + ' de ' + URLS.length);
   let nav = { ok: true, omitido: true };
   if (process.argv[2] !== 'solo-servidores') { console.log('== Navegador'); nav = await navegador(); console.log(JSON.stringify(nav)); }
-  const bien = vivos >= 1 && nav.ok;
+  const bien = vivos >= 2 && nav.ok;
   console.log(bien ? 'RESULTADO: BIEN' : 'RESULTADO: MAL');
   process.exit(bien ? 0 : 1);
 })();

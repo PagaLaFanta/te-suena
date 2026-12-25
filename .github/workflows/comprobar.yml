@@ -27,7 +27,3 @@ jobs:
       - name: Comprobar en vivo
         working-directory: herramientas
         run: node comprobar-en-vivo.js
-      - name: Probar servidores candidatos
-        if: always()
-        working-directory: herramientas
-        run: node comprobar-en-vivo.js candidatos
