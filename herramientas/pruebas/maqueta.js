@@ -1,0 +1,76 @@
+// Comprueba que en cada tamaño de pantalla nada se corta ni se sale, en los estados con más contenido.
+const { navegador, abrir, est, espera, enFase, pulsa, clic, prepara, comprueba } = require('./comun');
+const TAM = (process.argv[2] || '320x568,360x520,360x640,390x844,430x932,768x1024,1280x720,844x390,640x360').split(',').map(t => t.split('x').map(Number));
+const CAP = process.argv[3] === 'cap';
+(async () => {
+  const b = await navegador(); const problemas = [];
+  for (const [ancho, alto] of TAM) {
+    const { p, ctx, errores } = await abrir(b, { vel: 3, ancho, alto });
+    const etiqueta = ancho + 'x' + alto;
+    const revisa = async (estado, extra = {}) => {
+      await p.waitForTimeout(350);
+      const r = await p.evaluate(() => {
+        const W = window.innerWidth, H = window.innerHeight, out = [];
+        const visible = e => { const c = e.getBoundingClientRect(); return c.width > 0 && c.height > 0; };
+        if (document.documentElement.scrollWidth > W + 1) out.push('desborde horizontal ' + document.documentElement.scrollWidth);
+        const pant = document.querySelector('.pantalla.activa');
+        if (pant.id === 'p-juego' && pant.scrollHeight > pant.clientHeight + 1) out.push('la partida no cabe en alto: ' + pant.scrollHeight + '>' + pant.clientHeight);
+        const capa = [...document.querySelectorAll('.capa')].find(c => !c.hidden);
+        const raiz = capa || pant;
+        raiz.querySelectorAll('button').forEach(e => {
+          if (!visible(e)) return; const c = e.getBoundingClientRect(); const n = e.id || e.className;
+          const scroller = e.closest('.ajustes-cuerpo, .final-cuerpo, .hoja, #p-portada, #p-final');
+          if (!scroller && (c.left < -0.5 || c.right > W + 0.5 || c.top < -0.5 || c.bottom > H + 0.5)) out.push('botón fuera de pantalla: ' + n + ' ' + [c.left, c.top, c.right, c.bottom].map(Math.round));
+          if (e.scrollWidth > e.clientWidth + 1) out.push('texto de botón cortado: ' + n);
+          const min = e.classList.contains('pulsador') ? 46 : e.classList.contains('enlace') ? 30 : 38;
+          if (c.height < min || c.width < 38) out.push('botón pequeño: ' + n + ' ' + Math.round(c.width) + 'x' + Math.round(c.height));
+        });
+        // botones solapados entre sí
+        const aLaVista = e => { const s = e.closest('.ajustes-cuerpo, .final-cuerpo, .hoja'); if (!s) return true; const c = e.getBoundingClientRect(), m = s.getBoundingClientRect(); return c.bottom > m.top + 1 && c.top < m.bottom - 1; };
+        const recorte = e => { const c = e.getBoundingClientRect(); const s = e.closest('.ajustes-cuerpo, .final-cuerpo, .hoja'); if (!s) return c; const m = s.getBoundingClientRect(); return { left: c.left, right: c.right, top: Math.max(c.top, m.top), bottom: Math.min(c.bottom, m.bottom) }; };
+        const bs = [...raiz.querySelectorAll('button')].filter(visible).filter(aLaVista).map(e => [e.id || e.className, recorte(e)]);
+        for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const a = bs[i][1], c = bs[j][1]; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) out.push('botones solapados: ' + bs[i][0] + ' y ' + bs[j][0]); }
+        if (pant.id === 'p-juego' && !capa) {
+          const pc = document.getElementById('panel-contenido'); if (pc.scrollHeight > pc.clientHeight + 1) out.push('la pregunta no cabe en el panel: ' + pc.scrollHeight + '>' + pc.clientHeight);
+          const z = [...document.querySelectorAll('.zona-capa')].find(x => !x.hidden); if (z.scrollHeight > z.clientHeight + 1) out.push('la zona no cabe: ' + z.id + ' ' + z.scrollHeight + '>' + z.clientHeight);
+          const pan = document.getElementById('panel').getBoundingClientRect();
+          document.querySelectorAll('#panel .bombillas i').forEach(l => { const c = l.getBoundingClientRect(); if (c.left < pan.left || c.right > pan.right || c.top < pan.top || c.bottom > pan.bottom) out.push('bombilla fuera del panel'); });
+          const t0 = document.getElementById('panel-texto').getBoundingClientRect(), m0 = document.getElementById('panel-contenido').getBoundingClientRect(); const txt = { width: t0.width, left: t0.left, right: t0.right, top: Math.max(t0.top, m0.top), bottom: Math.min(t0.bottom, m0.bottom) };
+          document.querySelectorAll('#panel .bombillas i').forEach(l => { const c = l.getBoundingClientRect(); if (txt.width && c.left < txt.right && c.right > txt.left && c.top < txt.bottom && c.bottom > txt.top) out.push('bombilla sobre el texto'); });
+          document.querySelectorAll('.marca-puntos, .hud-numero, .juez-quien, .res-titulo').forEach(e => { if (visible(e) && e.scrollWidth > e.clientWidth + 1) out.push('texto cortado: ' + e.className); });
+        }
+        if (capa) { const h = capa.querySelector('.hoja').getBoundingClientRect(); if (h.left < 0 || h.right > W || h.top < 0 || h.bottom > H) out.push('la hoja se sale'); }
+        return [...new Set(out)];
+      });
+      r.forEach(x => problemas.push(etiqueta + ' ' + estado + ': ' + x));
+      if (CAP) await p.screenshot({ path: `cap/m-${etiqueta}-${estado}.png` });
+    };
+    await revisa('portada');
+    await clic(p, 'btn-ayuda'); await revisa('ayuda'); await clic(p, 'btn-ayuda-cerrar');
+    await prepara(p, 5, 10, 'mixto');
+    await p.fill('#nombre-amarillo', 'Maricarmen12'); await p.fill('#nombre-verde', 'WWWWWWWWWWWW'); await p.fill('#nombre-azul', 'Íñigo'); await p.fill('#nombre-morado', 'Guillermina');
+    await revisa('ajustes');
+    await clic(p, 'btn-empezar'); await espera(p, () => TSJuego.estado().fase === 'entrada');
+    await revisa('entrada');
+    await p.evaluate(() => {
+      const pa = TSJuego.estado().partida; const larga = TS_PREGUNTAS.reduce((a, q) => q.p.length > a.p.length ? q : a); const resp = TS_PREGUNTAS.reduce((a, q) => q.r.length > a.r.length ? q : a);
+      pa.rondas[0] = { tipo: 'duelo', a: 0, b: 1, q: larga.id }; pa.rondas[1] = { tipo: 'reto', j: 1, q: 'musica_ode_alegria' }; pa.rondas[2] = { tipo: 'normal', q: resp.id }; pa.rondas[3] = { tipo: 'normal', q: TS_PREGUNTAS.find(q => q.c === 'frases').id };
+      pa.jugadores[1].racha = 2; pa.jugadores[0].puntos = -1200; pa.jugadores[1].puntos = 2350; pa.jugadores[2].puntos = 2350;
+    });
+    await clic(p, 'btn-saltar'); await espera(p, () => TSJuego.estado().armado);
+    await revisa('pregunta-larga-duelo');
+    await enFase(p, ['abierta']); await p.waitForTimeout(400); await revisa('cuenta');
+    await clic(p, 'btn-pausa'); await revisa('pausa'); await clic(p, 'btn-terminar'); await revisa('dialogo'); await clic(p, 'dialogo-no'); await clic(p, 'btn-reanudar');
+    await pulsa(p, 1); await revisa('juez'); await clic(p, 'btn-ver'); await revisa('juez-respuesta'); await clic(p, 'btn-acierto'); await revisa('resultado-racha');
+    await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().armado); await p.waitForTimeout(500); await revisa('melodia-reto');
+    await pulsa(p, 1); await clic(p, 'btn-ver'); await revisa('juez-melodia'); await clic(p, 'btn-fallo'); await revisa('resultado-fallo');
+    await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().armado); await pulsa(p, 4); await clic(p, 'btn-ver'); await revisa('juez-respuesta-larga'); await clic(p, 'btn-acierto'); await revisa('resultado-largo');
+    await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().armado); await revisa('frase');
+    await clic(p, 'btn-pausa'); await clic(p, 'btn-terminar'); await clic(p, 'dialogo-si'); await p.waitForTimeout(900); await revisa('final');
+    comprueba(errores.length === 0, etiqueta + ' errores: ' + errores.join(' | '));
+    await ctx.close();
+  }
+  console.log(problemas.length ? 'PROBLEMAS ' + problemas.length + '\n' + problemas.join('\n') : 'OK maqueta ' + TAM.length + ' tamaños');
+  await b.close();
+  if (problemas.length) process.exit(1);
+})().catch(e => { console.error('FALLO maqueta', e.message.split('\n').slice(0, 2).join(' ')); process.exit(1); });

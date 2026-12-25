@@ -1,0 +1,16 @@
+{
+  "name": "te-suena-herramientas",
+  "private": true,
+  "description": "Pruebas y comprobaciones de ¿Te suena?",
+  "scripts": {
+    "en-vivo": "node comprobar-en-vivo.js"
+  },
+  "dependencies": {
+    "mqtt": "^5.18.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0",
+    "aedes": "^0.51.3",
+    "ws": "^8.18.0"
+  }
+}

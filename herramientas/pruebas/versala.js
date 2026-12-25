@@ -1,0 +1,25 @@
+const { navegador, abrir, est, clic, pulsa } = require('./comun'); const { crearSala } = require('./salafalsa');
+(async () => {
+  const [ancho, alto] = [Number(process.argv[2] || 390), Number(process.argv[3] || 780)];
+  const b = await navegador(); const sala = crearSala(); const movil = () => abrir(b, { vel: 4, ancho, alto, ruta: p => sala.unir(p) });
+  const hasta = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 15000, polling: 20 });
+  const cap = (p, n) => p.screenshot({ path: `cap/s-${ancho}-${n}.png` });
+  const tocar = p => p.evaluate(() => document.getElementById('mando-boton').dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', button: 0, bubbles: true, cancelable: true })));
+  const H = await movil(); await clic(H.p, 'btn-jugar'); await hasta(H.p, () => TSJuego.estado().redEstado === 'lista');
+  const P1 = await movil(), P2 = await movil();
+  await P1.p.screenshot({ path: `cap/s-${ancho}-0-portada.png` });
+  await clic(P1.p, 'btn-unirse'); await hasta(P1.p, () => TSJuego.estado().vista && document.getElementById('color-azul'));
+  await P1.p.fill('#nombre-mando', 'Maricarmen'); await P1.p.click('#color-azul'); await hasta(P1.p, () => TSJuego.estado().pantalla === 'p-mando');
+  await clic(P2.p, 'btn-unirse'); await hasta(P2.p, () => TSJuego.estado().vista && document.getElementById('color-azul') && document.getElementById('color-azul').disabled);
+  await P2.p.fill('#nombre-mando', 'Beto'); await P2.p.waitForTimeout(300); await cap(P2.p, '1-unirse');
+  await P2.p.click('#color-morado'); await hasta(P2.p, () => TSJuego.estado().pantalla === 'p-mando'); await P2.p.waitForTimeout(300); await cap(P2.p, '2-mando-sala');
+  await H.p.waitForTimeout(300); await cap(H.p, '3-anfitrion-sala');
+  await clic(H.p, 'modo-mixto'); await clic(H.p, 'btn-empezar'); await clic(H.p, 'btn-saltar');
+  await hasta(P1.p, () => document.getElementById('mando-boton').dataset.estado === 'listo'); await P1.p.waitForTimeout(250); await cap(P1.p, '4-mando-listo');
+  await tocar(P1.p); await hasta(P1.p, () => document.getElementById('mando-boton').dataset.estado === 'mio'); await P1.p.waitForTimeout(600); await cap(P1.p, '5-mando-mio'); await cap(P2.p, '6-mando-otro'); await cap(H.p, '7-anfitrion-juez');
+  await clic(H.p, 'btn-ver'); await clic(H.p, 'btn-acierto'); await hasta(P1.p, () => document.getElementById('mando-boton').dataset.estado === 'acierto'); await P1.p.waitForTimeout(300); await cap(P1.p, '8-mando-acierto');
+  await clic(H.p, 'btn-pausa'); await clic(H.p, 'btn-terminar'); await clic(H.p, 'dialogo-si'); await hasta(P2.p, () => document.getElementById('mando-boton').dataset.estado === 'final'); await P2.p.waitForTimeout(300); await cap(P2.p, '9-mando-final');
+  const medidas = await P1.p.evaluate(() => { const b = document.getElementById('mando-boton').getBoundingClientRect(); const pant = document.getElementById('p-mando'); return { boton: [Math.round(b.width), Math.round(b.height)], desborda: pant.scrollHeight > pant.clientHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1 }; });
+  console.log(JSON.stringify(medidas), 'errores', H.errores.concat(P1.errores, P2.errores).length);
+  await b.close();
+})().catch(e => { console.error('FALLO', e.message.split('\n')[0]); process.exit(1); });

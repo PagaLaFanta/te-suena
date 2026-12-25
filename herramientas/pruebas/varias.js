@@ -1,0 +1,215 @@
+// Pausa, recuperación de partida, fallos de audio y ajustes.
+const { navegador, abrir, est, espera, enFase, pulsa, clic, prepara, comprueba } = require('./comun');
+const cual = process.argv[2];
+const dormir = ms => new Promise(r => setTimeout(r, ms));
+async function hastaElFinal(p, limite = 220) {   // juega de la forma más simple hasta el podio
+  for (let k = 0; k < limite; k++) {
+    await enFase(p, ['leyendo', 'abierta', 'resultado', 'juzgando', 'respondiendo', 'entrada']);
+    const e = await est(p); if (e.pantalla === 'p-final') return;
+    if (e.fase === 'entrada') await clic(p, 'btn-saltar');
+    else if (e.fase === 'resultado') await clic(p, 'btn-siguiente');
+    else if (e.fase === 'respondiendo') await clic(p, 'btn-ver');
+    else if (e.fase === 'juzgando') await clic(p, 'btn-acierto');
+    else { await espera(p, () => TSJuego.estado().armado || TSJuego.estado().fase === 'resultado'); const r = e.partida.rondas[e.partida.i]; await pulsa(p, r.tipo === 'duelo' ? r.a : r.tipo === 'reto' ? r.j : 0); }
+  }
+  throw new Error('la partida no termina');
+}
+const pruebas = {
+  async pausa(b) {
+    const { p, errores } = await abrir(b, { vel: 4 });
+    await prepara(p, 3, 10, 'mixto'); await clic(p, 'btn-empezar'); await clic(p, 'btn-saltar');
+    // 1) pausa durante la lectura: la voz y la ronda se detienen
+    await espera(p, () => TSJuego.estado().fase === 'leyendo' && TSJuego.estado().armado);
+    await clic(p, 'btn-pausa');
+    let e = await est(p); comprueba(e.enPausa && !(await p.locator('#capa-pausa').isHidden()), 'no se abrió la pausa');
+    await dormir(2500);
+    e = await est(p); comprueba(e.fase === 'leyendo' && e.enPausa, 'la lectura siguió en pausa: ' + e.fase);
+    await pulsa(p, 0); comprueba((await est(p)).quien === null, 'se pudo pulsar en pausa');
+    await p.keyboard.press('1'); comprueba((await est(p)).quien === null, 'se pudo pulsar con teclado en pausa');
+    await clic(p, 'btn-reanudar');
+    await espera(p, () => TSJuego.estado().fase === 'abierta');
+    // 2) pausa durante la cuenta atrás: el número no cambia
+    await dormir(600);
+    await clic(p, 'btn-pausa');
+    const n1 = await p.evaluate(() => [document.getElementById('panel-estado').textContent, document.querySelectorAll('#panel .apagada').length]);
+    await dormir(3000);
+    const n2 = await p.evaluate(() => [document.getElementById('panel-estado').textContent, document.querySelectorAll('#panel .apagada').length]);
+    comprueba(n1.join() === n2.join() && (await est(p)).fase === 'abierta', 'la cuenta siguió en pausa: ' + n1 + ' -> ' + n2);
+    // interruptores de sonido
+    await clic(p, 'int-voz'); await clic(p, 'int-efectos');
+    e = await est(p); comprueba(e.ajustes.voz === false && e.ajustes.efectos === false, 'interruptores');
+    comprueba((await p.getAttribute('#int-voz', 'aria-checked')) === 'false', 'aria del interruptor');
+    // cancelar «terminar» vuelve a la pausa, sin reanudar
+    await clic(p, 'btn-terminar'); await clic(p, 'dialogo-no');
+    e = await est(p); comprueba(e.enPausa && e.pantalla === 'p-juego' && !(await p.locator('#capa-pausa').isHidden()), 'cancelar terminar');
+    await p.keyboard.press('Escape');   // Escape reanuda
+    e = await est(p); comprueba(!e.enPausa && (await p.locator('#capa-pausa').isHidden()), 'Escape no reanudó');
+    await enFase(p, ['resultado']);   // sin voz, la cuenta termina y nadie puntúa
+    e = await est(p); comprueba(e.partida.jugadores.every(j => j.puntos === 0), 'puntos tras agotar');
+    // 3) la pestaña pasa a segundo plano: pausa sola
+    await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().fase === 'leyendo');
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    e = await est(p); comprueba(e.enPausa, 'no pausó al ocultarse');
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+    comprueba((await est(p)).enPausa, 'se reanudó sola al volver');
+    // 4) salir a la portada desde la pausa: la partida queda guardada y los relojes vuelven a andar
+    await clic(p, 'btn-salir'); await clic(p, 'dialogo-si');
+    e = await est(p); comprueba(e.pantalla === 'p-portada' && !e.enPausa && e.guardada && e.fase === null, 'salir a portada: ' + JSON.stringify([e.pantalla, e.enPausa, !!e.guardada, e.fase]));
+    comprueba(!(await p.locator('#btn-continuar').isHidden()), 'no ofrece continuar');
+    await clic(p, 'btn-continuar'); await espera(p, () => TSJuego.estado().fase === 'leyendo');
+    e = await est(p); comprueba(e.partida.i === 1, 'continuó en otra ronda: ' + e.partida.i);
+    // 5) terminar desde la pausa lleva al podio
+    await clic(p, 'btn-pausa'); await clic(p, 'btn-terminar'); await clic(p, 'dialogo-si');
+    e = await est(p); comprueba(e.pantalla === 'p-final' && !e.enPausa, 'terminar desde pausa');
+    await clic(p, 'btn-final-inicio'); e = await est(p); comprueba(e.pantalla === 'p-portada' && !e.guardada, 'portada tras el final');
+    comprueba(await p.locator('#btn-continuar').isHidden(), 'ofrece continuar una partida terminada');
+    comprueba(errores.length === 0, 'errores: ' + errores.join(' | '));
+  },
+  async recarga(b) {
+    const { p, ctx, errores } = await abrir(b, { vel: 40 });
+    await p.fill('#nombre-amarillo', '  Ana   María  de las Mercedes ').catch(() => {});
+    await prepara(p, 4, 10, 'mixto');
+    await p.fill('#nombre-amarillo', '  Ana   María  de las Mercedes '); await p.fill('#nombre-rojo', '<b>x</b>');
+    let e = await est(p); comprueba(e.ajustes.jugadores[0].nombre === 'Ana Marí', 'nombre saneado: ' + JSON.stringify(e.ajustes.jugadores[0].nombre));
+    await clic(p, 'btn-empezar'); await clic(p, 'btn-saltar');
+    await espera(p, () => TSJuego.estado().armado); await pulsa(p, 3); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto');
+    comprueba((await p.evaluate(() => document.getElementById('res-puntos').innerHTML)).includes('&lt;b&gt;x&lt;/b&gt;'), 'el nombre se interpretó como HTML');
+    await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().armado); await pulsa(p, 0);
+    e = await est(p); const q1 = e.partida.rondas[1].q;
+    // recarga a mitad de una ronda sin resolver: se repite esa ronda
+    await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
+    e = await est(p); comprueba(e.pantalla === 'p-portada' && e.guardada && e.guardada.i === 1 && !e.guardada.resuelta, 'guardada tras recargar');
+    comprueba((await p.textContent('#continuar-detalle')) === 'Pregunta 2 de 10', 'detalle: ' + await p.textContent('#continuar-detalle'));
+    comprueba((await p.textContent('#btn-jugar')) === 'Partida nueva', 'texto de jugar');
+    await clic(p, 'btn-continuar'); await espera(p, () => TSJuego.estado().fase === 'leyendo');
+    e = await est(p); comprueba(e.partida.i === 1 && e.partida.rondas[1].q === q1 && e.partida.jugadores[3].puntos === 100 && e.partida.jugadores[3].nombre === '<b>x</b>', 'estado recuperado');
+    await espera(p, () => TSJuego.estado().armado); await pulsa(p, 1); await clic(p, 'btn-ver'); await clic(p, 'btn-fallo');
+    // recarga con la ronda ya resuelta: continúa en la siguiente
+    await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
+    comprueba((await p.textContent('#continuar-detalle')) === 'Pregunta 3 de 10', 'detalle 2');
+    await clic(p, 'btn-continuar'); await espera(p, () => TSJuego.estado().fase === 'leyendo');
+    e = await est(p); comprueba(e.partida.i === 2 && e.partida.jugadores[1].puntos === -100, 'continuar tras resuelta');
+    // «Partida nueva» con una a medias pide confirmación
+    await clic(p, 'btn-pausa'); await clic(p, 'btn-salir'); await clic(p, 'dialogo-si');
+    await clic(p, 'btn-jugar'); comprueba(!(await p.locator('#capa-dialogo').isHidden()), 'no pidió confirmación');
+    await clic(p, 'dialogo-no'); e = await est(p); comprueba(e.pantalla === 'p-portada' && e.guardada, 'cancelar partida nueva');
+    await clic(p, 'btn-jugar'); await clic(p, 'dialogo-si'); e = await est(p); comprueba(e.pantalla === 'p-ajustes' && !e.guardada, 'aceptar partida nueva');
+    comprueba((await p.evaluate(() => localStorage.getItem('tesuena.partida.v1'))) === null, 'no borró la guardada');
+    // los ajustes se recuerdan
+    await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
+    e = await est(p); comprueba(e.ajustes.jugadores.length === 4 && e.ajustes.modo === 'mixto' && e.ajustes.total === 10 && e.ajustes.jugadores[3].nombre === '<b>x</b>', 'ajustes recordados');
+    // datos guardados corruptos: arranca igual
+    for (const basura of ['{', 'null', '[]', '"x"', '{"v":1,"jugadores":[1,2],"rondas":[{}],"i":0}', '{"v":1,"jugadores":[{"color":0},{"color":0}],"rondas":[{"tipo":"normal","q":"nope"}],"i":0}', '{"v":1,"jugadores":[{"color":0},{"color":9}],"rondas":[],"i":5}']) {
+      await p.evaluate(x => { localStorage.setItem('tesuena.partida.v1', x); localStorage.setItem('tesuena.ajustes.v1', x); localStorage.setItem('tesuena.usadas.v1', x); }, basura);
+      await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
+      e = await est(p); comprueba(e.pantalla === 'p-portada' && !e.guardada && e.ajustes.jugadores.length === 4 && e.ajustes.categorias.length === 12, 'arranque con datos corruptos: ' + basura);
+    }
+    // una partida guardada a falta solo del podio
+    await prepara(p, 2, 10, 'familiar'); await clic(p, 'btn-empezar'); await clic(p, 'btn-saltar');
+    await p.evaluate(() => { const pa = TSJuego.estado().partida; pa.i = pa.rondas.length - 1; });
+    await espera(p, () => TSJuego.estado().armado);
+    e = await est(p); { const r = e.partida.rondas[e.partida.i]; await pulsa(p, r.tipo === 'reto' ? r.j : r.tipo === 'duelo' ? r.a : 0); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto'); }
+    e = await est(p); comprueba(e.fase === 'resultado', 'última ronda sin resolver: ' + e.fase);
+    await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
+    comprueba((await p.textContent('#continuar-detalle')) === 'Solo falta ver el podio', 'detalle podio: ' + await p.textContent('#continuar-detalle'));
+    await clic(p, 'btn-continuar'); e = await est(p); comprueba(e.pantalla === 'p-final', 'continuar directo al podio');
+    comprueba(errores.length === 0, 'errores: ' + errores.join(' | '));
+    await ctx.close();
+    // recarga en caliente (republicación): la página recibe su estado y lo conserva
+    const partida = { v: 1, jugadores: [{ color: 2, nombre: 'Uno', puntos: 250, racha: 1, aciertos: 2, fallos: 0 }, { color: 4, nombre: 'Dos', puntos: -100, racha: 0, aciertos: 0, fallos: 1 }], rondas: [], i: 3, resuelta: false };
+    const h = await abrir(b, { vel: 40, antes: pa => { window.__pa = pa; window.claude = { hot: { ready(fn) { const ids = TS_PREGUNTAS.slice(0, 6).map(q => q.id); const d = JSON.parse(JSON.stringify(window.__pa)); d.rondas = ids.map((q, k) => k === 3 ? { tipo: 'duelo', a: 0, b: 1, q } : { tipo: 'normal', q }); fn({ pantalla: 'p-portada', partida: d, ajustes: { jugadores: [{ color: 2, nombre: 'Uno' }, { color: 4, nombre: 'Dos' }], modo: 'adultos', total: 24, categorias: ['cultura'] } }); }, snapshot(fn) { window.__foto = fn; } } }; }, antesArg: partida });
+    e = await est(h.p); comprueba(e.guardada && e.guardada.i === 3 && e.ajustes.modo === 'adultos' && e.ajustes.categorias.join() === 'cultura', 'estado en caliente');
+    await clic(h.p, 'btn-continuar'); await espera(h.p, () => TSJuego.estado().fase === 'leyendo');
+    e = await est(h.p); comprueba(e.partida.jugadores[0].puntos === 250 && e.partida.rondas[3].tipo === 'duelo', 'partida en caliente');
+    const foto = await h.p.evaluate(() => JSON.parse(JSON.stringify(window.__foto())));
+    comprueba(foto.partida && foto.partida.i === 3 && foto.pantalla === 'p-portada' && foto.ajustes.modo === 'adultos', 'instantánea');
+    await hastaElFinal(h.p);
+    comprueba(h.errores.length === 0, 'errores en caliente: ' + h.errores.join(' | '));
+  },
+  async sinaudio(b) {
+    // a) los archivos de voz no cargan: aviso una vez y la partida sigue
+    const a = await abrir(b, { vel: 40, fallosEsperados: /\/audio\//, ruta: p => p.route('**/audio/**', r => r.abort()) });
+    await prepara(a.p, 3, 10, 'mixto'); await clic(a.p, 'btn-empezar');
+    await hastaElFinal(a.p);
+    comprueba((await a.p.textContent('#aviso')).includes('No se ha podido cargar la voz'), 'no avisó del fallo de voz');
+    comprueba(a.errores.length === 0, 'errores sin archivos de voz: ' + a.errores.join(' | '));
+    // b) los archivos llegan corruptos
+    const c = await abrir(b, { vel: 40, ruta: p => p.route('**/audio/**', r => r.fulfill({ status: 200, contentType: 'audio/mpeg', body: Buffer.from('esto no es un mp3 '.repeat(3000)) })) });
+    await prepara(c.p, 2, 10, 'familiar'); await clic(c.p, 'btn-empezar'); await hastaElFinal(c.p);
+    comprueba(c.errores.length === 0, 'errores con audio corrupto: ' + c.errores.join(' | '));
+    // c) el navegador no tiene audio: sin melodías y con relojes en lugar de voz
+    const d = await abrir(b, { vel: 40, antes: () => { delete window.AudioContext; delete window.webkitAudioContext; window.AudioContext = undefined; window.webkitAudioContext = undefined; } });
+    await prepara(d.p, 5, 24, 'mixto');
+    const banco = await d.p.evaluate(() => TSJuego.banco().filter(q => q.m).length); comprueba(banco === 0, 'hay melodías sin audio');
+    await clic(d.p, 'btn-empezar'); await hastaElFinal(d.p);
+    comprueba(d.errores.length === 0, 'errores sin AudioContext: ' + d.errores.join(' | '));
+    // d) sin almacenamiento local
+    const s = await abrir(b, { vel: 40, antes: () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('bloqueado'); } }); } });
+    await prepara(s.p, 2, 10, 'adultos'); await clic(s.p, 'btn-empezar'); await hastaElFinal(s.p);
+    await clic(s.p, 'btn-revancha'); await hastaElFinal(s.p);
+    comprueba(s.errores.length === 0, 'errores sin localStorage: ' + s.errores.join(' | '));
+    // e) red muy lenta para la voz: la ronda no se queda colgada
+    const l = await abrir(b, { vel: 40, ruta: p => p.route('**/audio/q/**', async r => { await dormir(1500); r.continue().catch(() => {}); }) });
+    await prepara(l.p, 2, 10, 'mixto'); await clic(l.p, 'btn-empezar'); await hastaElFinal(l.p);
+    comprueba(l.errores.length === 0, 'errores con red lenta: ' + l.errores.join(' | '));
+  },
+  async ajustes(b) {
+    const { p, errores } = await abrir(b, { vel: 40 });
+    await clic(p, 'btn-ayuda'); comprueba(!(await p.locator('#capa-ayuda').isHidden()), 'ayuda'); await p.keyboard.press('Escape'); comprueba(await p.locator('#capa-ayuda').isHidden(), 'cerrar ayuda con Escape');
+    await clic(p, 'btn-jugar');
+    const filas = () => p.locator('#lista-jugadores li').count();
+    comprueba(await filas() === 4, 'jugadores por defecto');
+    await clic(p, 'btn-mas-jugador'); await clic(p, 'btn-mas-jugador'); await clic(p, 'btn-mas-jugador');
+    comprueba(await filas() === 5 && await p.isDisabled('#btn-mas-jugador'), 'máximo de jugadores');
+    for (let k = 0; k < 6; k++) await p.evaluate(() => document.querySelector('.boton-quitar').click());
+    comprueba(await filas() === 2 && await p.evaluate(() => [...document.querySelectorAll('.boton-quitar')].every(x => x.disabled)), 'mínimo de jugadores');
+    let e = await est(p); comprueba(e.ajustes.jugadores.map(j => j.color).join() === '3,4', 'colores restantes: ' + e.ajustes.jugadores.map(j => j.color));
+    await clic(p, 'btn-mas-jugador'); e = await est(p); comprueba(e.ajustes.jugadores.map(j => j.color).join() === '3,4,0', 'color libre al añadir');
+    await clic(p, 'btn-cat-ninguna'); comprueba(await p.isDisabled('#btn-empezar') && (await p.textContent('#ajustes-aviso')).includes('al menos una categoría'), 'sin categorías');
+    await p.evaluate(() => document.getElementById('btn-empezar').click()); comprueba((await est(p)).pantalla === 'p-ajustes', 'empezó sin categorías');
+    await clic(p, 'cat-primaria'); await clic(p, 'modo-adultos');
+    comprueba(await p.isDisabled('#btn-empezar') && (await p.textContent('#ajustes-aviso')).includes('solo hay 0 preguntas'), 'aviso de pocas preguntas: ' + await p.textContent('#ajustes-aviso'));
+    await clic(p, 'modo-familiar'); await clic(p, 'cat-primaria'); await clic(p, 'cat-economia'); await clic(p, 'total-24');
+    comprueba(!(await p.isDisabled('#btn-empezar')) && (await p.textContent('#ajustes-aviso')).includes('hay 6 preguntas'), 'aviso de partida corta: ' + await p.textContent('#ajustes-aviso'));
+    // tres partidas seguidas con solo seis preguntas: se reciclan sin colgarse
+    for (let k = 0; k < 3; k++) {
+      await clic(p, k ? 'btn-revancha' : 'btn-empezar'); await espera(p, () => TSJuego.estado().pantalla === 'p-juego');
+      e = await est(p); comprueba(e.partida.rondas.length === 6 && new Set(e.partida.rondas.map(r => r.q)).size === 6, 'partida de seis');
+      await hastaElFinal(p);
+    }
+    await clic(p, 'btn-final-ajustes'); e = await est(p); comprueba(e.pantalla === 'p-ajustes', 'cambiar ajustes');
+    await clic(p, 'btn-cat-todas');
+    // planificación: mil partidas de cada tamaño
+    const plan = await p.evaluate(() => {
+      const fallos = []; const cats = TS_CATEGORIAS.map(c => c.id); let seguidas = 0, rondas = 0;
+      for (let n = 2; n <= 5; n++) for (const total of [10, 16, 24]) for (const modo of ['familiar', 'adultos', 'mixto']) for (let k = 0; k < 25; k++) {
+        const a = { jugadores: Array.from({ length: n }, (_, c) => ({ color: c, nombre: '' })), modo, total, categorias: cats };
+        const rs = TSJuego.planificar(a);
+        if (rs.length !== total) fallos.push('longitud ' + rs.length);
+        if (new Set(rs.map(r => r.q)).size !== rs.length) fallos.push('repetidas');
+        const porId = new Map(TS_PREGUNTAS.map(q => [q.id, q]));
+        rs.forEach((r, i) => {
+          const q = porId.get(r.q); if (!q) fallos.push('pregunta inexistente');
+          if (modo !== 'mixto' && q.d !== modo) fallos.push('dificultad');
+          if ((r.tipo === 'duelo') !== ((i + 1) % 4 === 0)) fallos.push('duelo mal colocado');
+          if (r.tipo === 'duelo' && !(r.a >= 0 && r.b < n && r.a < r.b)) fallos.push('pareja');
+          if (r.tipo === 'reto' && !(r.j >= 0 && r.j < n)) fallos.push('retado');
+          if (i && porId.get(rs[i - 1].q).c === q.c) seguidas++;
+          rondas++;
+        });
+        const retos = rs.filter(r => r.tipo === 'reto').map(r => r.j);
+        if (retos.length <= n && new Set(retos).size !== retos.length) fallos.push('reto repetido antes de que pasen todos');
+      }
+      return { fallos: [...new Set(fallos)], seguidas, rondas };
+    });
+    comprueba(plan.fallos.length === 0, 'planificación: ' + plan.fallos);
+    comprueba(plan.seguidas / plan.rondas < 0.03, 'demasiadas categorías seguidas: ' + plan.seguidas + '/' + plan.rondas);
+    comprueba(errores.length === 0, 'errores: ' + errores.join(' | '));
+  },
+};
+(async () => {
+  const b = await navegador();
+  await pruebas[cual](b);
+  console.log('OK', cual);
+  await b.close();
+})().catch(e => { console.error('FALLO', cual, e.message.split('\n').slice(0, 3).join(' ')); process.exit(1); });

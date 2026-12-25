@@ -1,0 +1,417 @@
+// Sonido de ¿Te suena?: contexto de audio, efectos sintetizados, melodías
+// y la voz pregrabada del presentador.
+//
+// La voz va en archivos MP3:
+//   audio/frases.mp3      todas las frases fijas, una detrás de otra
+//   audio/q/<id>.mp3      la pregunta y, a continuación, su respuesta
+// Los cortes en bytes están en TS_FRASES (js/frases.js) y en el campo "s" de
+// cada pregunta (js/preguntas.js).
+(function () {
+  'use strict';
+
+  const T = window.TSTiempo;
+  const VEL = T.VEL;
+  const FRASES = window.TS_FRASES || {};
+  const RUTA = 'audio/';
+  const PAUSA_ENTRE_CLIPS = 140;   // ms de silencio entre dos frases seguidas
+  const ESPERA_CLIP = 2500;        // ms máximos esperando a que cargue un clip
+
+  const cortes = {};
+  (window.TS_PREGUNTAS || []).forEach(function (q) { cortes[q.id] = q.s || 0; });
+
+  let ctx = null;
+  let canalVoz = null, canalFx = null, canalMusica = null;
+  const prefs = { voz: true, efectos: true };
+
+  // ---------- contexto ----------
+
+  function disponible() {
+    return !!(window.AudioContext || window.webkitAudioContext);
+  }
+
+  function crear() {
+    if (ctx) return ctx;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      ctx = new AC();
+      // Compresor suave: evita que voz, efectos y melodía saturen al coincidir.
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -12;
+      comp.knee.value = 12;
+      comp.ratio.value = 3;
+      comp.attack.value = 0.005;
+      comp.release.value = 0.2;
+      comp.connect(ctx.destination);
+      canalVoz = ctx.createGain();
+      canalFx = ctx.createGain();
+      canalFx.gain.value = 0.9;
+      // Las melodías pasan por un filtro que redondea las ondas más ásperas.
+      const filtro = ctx.createBiquadFilter();
+      filtro.type = 'lowpass';
+      filtro.frequency.value = 3200;
+      canalMusica = ctx.createGain();
+      canalMusica.gain.value = 0.9;
+      canalMusica.connect(filtro);
+      filtro.connect(comp);
+      canalVoz.connect(comp);
+      canalFx.connect(comp);
+    } catch (e) {
+      ctx = null;
+    }
+    return ctx;
+  }
+
+  function sinError(promesa) {
+    if (promesa && promesa.catch) promesa.catch(function () {});
+  }
+
+  // Hay que llamarla desde un toque del usuario: el navegador no deja sonar antes.
+  function desbloquear() {
+    const c = crear();
+    if (c && c.state !== 'running') {
+      try { sinError(c.resume()); } catch (e) { /* el navegador lo impide: se juega sin sonido */ }
+    }
+  }
+
+  function activo() {
+    return !!ctx && ctx.state === 'running';
+  }
+
+  function suspender() {
+    if (ctx && ctx.state === 'running') {
+      try { sinError(ctx.suspend()); } catch (e) { /* nada que hacer */ }
+    }
+  }
+
+  // ---------- efectos ----------
+
+  function nota(f, t, dur, o) {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    const vol = o.vol || 0.2;
+    const subida = Math.min(0.012, dur * 0.3);
+    const bajada = Math.max(subida, dur * (o.cola || 0.6));
+    osc.type = o.tipo || 'sine';
+    osc.frequency.setValueAtTime(f, t);
+    if (o.hasta) osc.frequency.exponentialRampToValueAtTime(o.hasta, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + subida);
+    g.gain.setValueAtTime(vol, t + bajada);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g);
+    g.connect(o.canal || canalFx);
+    osc.start(t);
+    osc.stop(t + dur + 0.03);
+    return osc;
+  }
+
+  function efecto(fn) {
+    if (!activo() || !prefs.efectos) return;
+    try { fn(ctx.currentTime + 0.01); } catch (e) { /* un efecto perdido no detiene el juego */ }
+  }
+
+  const fx = {
+    toque: function () {
+      efecto(function (t) { nota(880, t, 0.05, { tipo: 'triangle', vol: 0.06 }); });
+    },
+    // Cada jugador tiene su propio tono al pulsar.
+    pulsador: function (i) {
+      efecto(function (t) {
+        const f = 330 * Math.pow(2, (i * 2) / 12);
+        nota(f, t, 0.09, { tipo: 'square', vol: 0.15 });
+        nota(f * 1.5, t + 0.09, 0.24, { tipo: 'square', vol: 0.15 });
+      });
+    },
+    acierto: function () {
+      efecto(function (t) {
+        [523.25, 659.25, 783.99, 1046.5].forEach(function (f, k) {
+          nota(f, t + k * 0.085, k === 3 ? 0.36 : 0.1, { tipo: 'triangle', vol: 0.2 });
+        });
+      });
+    },
+    fallo: function () {
+      efecto(function (t) {
+        nota(196, t, 0.22, { tipo: 'sawtooth', vol: 0.13, hasta: 170 });
+        nota(146.8, t + 0.24, 0.42, { tipo: 'sawtooth', vol: 0.13, hasta: 110 });
+      });
+    },
+    tic: function (urgente) {
+      efecto(function (t) {
+        nota(urgente ? 1320 : 880, t, 0.045, { tipo: 'square', vol: urgente ? 0.085 : 0.045 });
+      });
+    },
+    entrada: function () {
+      efecto(function (t) {
+        [392, 523.25, 659.25].forEach(function (f, k) {
+          nota(f, t + k * 0.07, 0.14, { tipo: 'triangle', vol: 0.14 });
+        });
+      });
+    },
+    fanfarria: function () {
+      efecto(function (t) {
+        const sec = [[392, 0.16], [523.25, 0.16], [659.25, 0.16], [783.99, 0.34], [659.25, 0.16], [783.99, 0.7]];
+        let cuando = t;
+        sec.forEach(function (par) {
+          nota(par[0], cuando, par[1], { tipo: 'sawtooth', vol: 0.11, cola: 0.8 });
+          nota(par[0] / 2, cuando, par[1], { tipo: 'triangle', vol: 0.12, cola: 0.8 });
+          cuando += par[1];
+        });
+      });
+    },
+  };
+
+  // ---------- melodías ----------
+
+  const SEMITONOS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+  function frecuencia(nombre) {
+    const m = /^([A-G])([#b]?)(-?\d)$/.exec(nombre);
+    if (!m) return 0;
+    const alteracion = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0;
+    const midi = 12 * (parseInt(m[3], 10) + 1) + SEMITONOS[m[1]] + alteracion;
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  let melodia = null;
+
+  function pararMelodia() {
+    if (!melodia) return;
+    const m = melodia;
+    melodia = null;
+    m.nodos.forEach(function (n) {
+      try { n.onended = null; n.stop(); } catch (e) { /* ya había terminado */ }
+    });
+  }
+
+  // Formato: { tempo, wave, notas: [[nota | [nota, bajo] | 'REST', tiempos], ...] }.
+  // Devuelve lo que dura en milisegundos, o false si no puede sonar. Suena
+  // aunque los efectos estén apagados, porque la melodía es la pregunta.
+  function tocarMelodia(m, alTerminar) {
+    pararMelodia();
+    if (!m || !ctx) return false;
+    try {
+      const negra = 60 / m.tempo / VEL;
+      const volumen = m.wave === 'triangle' ? 0.26 : 0.12;
+      const nodos = [];
+      const inicio = ctx.currentTime;
+      let t = inicio + 0.08;
+      m.notas.forEach(function (par) {
+        const n = par[0];
+        const dur = par[1] * negra;
+        if (n !== 'REST') {
+          const alta = Array.isArray(n) ? n[0] : n;
+          const baja = Array.isArray(n) ? n[1] : null;
+          const fa = frecuencia(alta);
+          if (fa) nodos.push(nota(fa, t, dur * 0.96, { tipo: m.wave, vol: volumen, canal: canalMusica, cola: 0.75 }));
+          const fb = baja ? frecuencia(baja) : 0;
+          if (fb) nodos.push(nota(fb, t, dur, { tipo: 'triangle', vol: 0.15, canal: canalMusica, cola: 0.8 }));
+        }
+        t += dur;
+      });
+      // Marcador mudo: su final avisa de que la melodía ha terminado, y se
+      // detiene con el contexto cuando el juego está en pausa.
+      const fin = ctx.createOscillator();
+      const mudo = ctx.createGain();
+      mudo.gain.value = 0;
+      fin.connect(mudo);
+      mudo.connect(ctx.destination);
+      fin.start();
+      fin.stop(t + 0.2);
+      nodos.push(fin);
+      const yo = { nodos: nodos };
+      melodia = yo;
+      fin.onended = function () {
+        if (melodia !== yo) return;
+        melodia = null;
+        if (alTerminar) alTerminar();
+      };
+      // Duración en milisegundos de juego, para que quien llama pueda poner una guardia.
+      return Math.round((t - inicio) * 1000 * VEL);
+    } catch (e) {
+      pararMelodia();
+      return false;
+    }
+  }
+
+  // ---------- voz ----------
+
+  const brutos = new Map();   // url   -> Promise<ArrayBuffer|null>
+  const clips = new Map();    // clave -> Promise<AudioBuffer|null>
+  let alFallar = null;
+  let avisado = false;
+
+  function descargar(url, reintento) {
+    return fetch(url)
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.arrayBuffer();
+      })
+      .catch(function () {
+        if (reintento) return null;
+        return new Promise(function (res) { setTimeout(res, 700); })
+          .then(function () { return descargar(url, true); });
+      });
+  }
+
+  function bruto(url) {
+    if (!brutos.has(url)) {
+      brutos.set(url, descargar(url, false).then(function (b) {
+        if (!b) {
+          brutos.delete(url);   // se volverá a intentar la próxima vez
+          if (!avisado && alFallar) { avisado = true; alFallar(); }
+        }
+        return b;
+      }));
+    }
+    return brutos.get(url);
+  }
+
+  function decodificar(trozo) {
+    return new Promise(function (res) {
+      if (!ctx || !trozo || !trozo.byteLength) { res(null); return; }
+      let hecho = false;
+      const fin = function (b) { if (!hecho) { hecho = true; res(b || null); } };
+      try {
+        const p = ctx.decodeAudioData(trozo, fin, function () { fin(null); });
+        if (p && p.then) p.then(fin, function () { fin(null); });
+      } catch (e) {
+        fin(null);
+      }
+    });
+  }
+
+  function urlDe(clave) {
+    return clave[0] === 'f' ? RUTA + 'frases.mp3' : RUTA + 'q/' + clave.slice(2) + '.mp3';
+  }
+
+  // Claves: 'f:<frase>', 'p:<id de pregunta>', 'r:<id de pregunta>'.
+  function clip(clave) {
+    if (clips.has(clave)) return clips.get(clave);
+    const tipo = clave[0];
+    const id = clave.slice(2);
+    let p;
+    if (tipo === 'f') {
+      const tramo = FRASES[id];
+      p = !tramo ? Promise.resolve(null) : bruto(urlDe(clave)).then(function (b) {
+        return b ? decodificar(b.slice(tramo[0], tramo[1])) : null;
+      });
+    } else {
+      const corte = cortes[id] || 0;
+      p = bruto(urlDe(clave)).then(function (b) {
+        if (!b) return null;
+        return decodificar(tipo === 'p' ? b.slice(0, corte) : b.slice(corte));
+      });
+    }
+    p = p.then(function (buf) {
+      if (!buf && clips.get(clave) === p) clips.delete(clave);   // permite reintentar
+      return buf;
+    });
+    clips.set(clave, p);
+    return p;
+  }
+
+  // Adelanta la descarga (y la decodificación, si ya hay contexto de audio).
+  function precargar(claves) {
+    claves.forEach(function (clave) {
+      if (ctx) clip(clave); else bruto(urlDe(clave));
+    });
+  }
+
+  // Libera lo que ocupa una pregunta que ya no va a sonar.
+  function soltar(id) {
+    clips.delete('p:' + id);
+    clips.delete('r:' + id);
+    brutos.delete(RUTA + 'q/' + id + '.mp3');
+  }
+
+  function conLimite(promesa, ms) {
+    return new Promise(function (res) {
+      const reloj = setTimeout(function () { res(null); }, ms / VEL);
+      promesa.then(function (v) { clearTimeout(reloj); res(v); });
+    });
+  }
+
+  let turno = 0;
+  let sonando = null;   // { fuente, guardia }
+
+  function callar() {
+    turno++;
+    if (!sonando) return;
+    const s = sonando;
+    sonando = null;
+    if (s.guardia) s.guardia.cancelar();
+    try { s.fuente.onended = null; s.fuente.stop(); } catch (e) { /* ya había terminado */ }
+  }
+
+  function hayVoz() {
+    return prefs.voz && !!ctx;
+  }
+
+  // Dice una lista de clips seguidos y avisa al terminar. Si un clip no está
+  // disponible se lo salta: el juego nunca se queda esperando a la voz.
+  function decir(claves, alTerminar) {
+    callar();
+    const mio = turno;
+    let i = 0;
+    const fin = function () { if (mio === turno && alTerminar) alTerminar(); };
+    if (!hayVoz()) { T.despues(0, fin); return; }
+
+    const siguiente = function () {
+      if (mio !== turno) return;
+      if (i >= claves.length) { fin(); return; }
+      const clave = claves[i++];
+      conLimite(clip(clave), ESPERA_CLIP).then(function (buf) {
+        if (mio !== turno) return;
+        if (!buf) { siguiente(); return; }
+        let fuente;
+        try {
+          fuente = ctx.createBufferSource();
+          fuente.buffer = buf;
+          fuente.playbackRate.value = VEL;
+          fuente.connect(canalVoz);
+        } catch (e) {
+          siguiente();
+          return;
+        }
+        const yo = { fuente: fuente, guardia: null };
+        let hecho = false;
+        const seguir = function () {
+          if (hecho) return;
+          hecho = true;
+          if (yo.guardia) yo.guardia.cancelar();
+          if (sonando === yo) sonando = null;
+          if (mio === turno) T.despues(PAUSA_ENTRE_CLIPS, siguiente);
+        };
+        fuente.onended = seguir;
+        // Por si el navegador no deja sonar o no avisa del final: el juego sigue.
+        yo.guardia = T.despues(buf.duration * 1000 + 1500, function () {
+          try { fuente.onended = null; fuente.stop(); } catch (e) { /* no llegó a empezar */ }
+          seguir();
+        });
+        sonando = yo;
+        try { fuente.start(); } catch (e) { seguir(); }
+      });
+    };
+    siguiente();
+  }
+
+  window.TSSonido = {
+    disponible: disponible,
+    desbloquear: desbloquear,
+    activo: activo,
+    suspender: suspender,
+    reanudar: desbloquear,
+    prefs: prefs,
+    fx: fx,
+    tocarMelodia: tocarMelodia,
+    pararMelodia: pararMelodia,
+    decir: decir,
+    callar: callar,
+    hayVoz: hayVoz,
+    precargar: precargar,
+    soltar: soltar,
+    alFallarCarga: function (fn) { alFallar = fn; },
+    rearmarAviso: function () { avisado = false; },
+  };
+})();

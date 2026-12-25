@@ -1,0 +1,131 @@
+"""Construye los datos y el audio de ¿Te suena? a partir del banco de preguntas y de los WAV de la voz.
+
+Uso: python construir.py <questions.js> <textos.json> <carpeta_wav> <carpeta_del_juego> [--estricto]
+
+Genera en la carpeta del juego:
+  js/preguntas.js    categorías, melodías y preguntas (con el corte en bytes de su audio)
+  js/frases.js       cortes en bytes de cada frase fija dentro de audio/frases.mp3
+  audio/frases.mp3   todas las frases fijas seguidas
+  audio/q/<id>.mp3   pregunta y respuesta de cada pregunta, seguidas
+"""
+import json, os, re, subprocess, sys, hashlib
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np, soundfile as sf
+
+FUENTE, TEXTOS, WAV, SALIDA = sys.argv[1:5]
+ESTRICTO = '--estricto' in sys.argv
+CACHE = os.path.join(os.path.dirname(os.path.abspath(TEXTOS)), 'mp3')
+OBJETIVO_DB = -21.0     # volumen medio de la voz
+PICO_MAX = 0.89
+
+
+def limpiar(x, sr):
+    """Recorta silencios, iguala el volumen y suaviza los bordes."""
+    if x.ndim > 1:
+        x = x.mean(axis=1)
+    x = x.astype(np.float32)
+    v = int(sr * 0.01)
+    n = len(x) // v
+    if n < 5:
+        return x
+    energia = np.sqrt((x[:n * v].reshape(n, v) ** 2).mean(axis=1) + 1e-12)
+    activas = np.where(energia > max(0.004, energia.max() * 0.03))[0]
+    if not len(activas):
+        return x
+    a = max(0, activas[0] * v - int(0.05 * sr))
+    b = min(len(x), (activas[-1] + 1) * v + int(0.14 * sr))
+    y = x[a:b].copy()
+    ganancia = 10 ** (OBJETIVO_DB / 20) / np.sqrt((energia[activas] ** 2).mean())
+    pico = float(np.abs(y).max()) * ganancia
+    if pico > PICO_MAX:
+        ganancia *= PICO_MAX / pico
+    y *= ganancia
+    fi, fo = int(0.008 * sr), int(0.04 * sr)
+    y[:fi] *= np.linspace(0, 1, fi, dtype=np.float32)
+    y[-fo:] *= np.linspace(1, 0, fo, dtype=np.float32)
+    return y
+
+
+def a_mp3(clave):
+    """Devuelve los bytes MP3 de un clip (o None si aún no existe su WAV)."""
+    wav = os.path.join(WAV, clave + '.wav')
+    if not os.path.exists(wav):
+        return None
+    sello = '%s-%d' % (clave, os.path.getmtime(wav) * 1000)
+    destino = os.path.join(CACHE, hashlib.sha1(sello.encode()).hexdigest()[:16] + '.mp3')
+    if not os.path.exists(destino):
+        x, sr = sf.read(wav, dtype='float32')
+        y = limpiar(x, sr)
+        # Sin etiquetas ni cabecera Xing: solo tramas MP3, para poder unir clips y cortarlos por bytes.
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(sr), '-ac', '1', '-i', '-',
+                        '-ar', '24000', '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '48k', '-write_xing', '0',
+                        '-id3v2_version', '0', '-map_metadata', '-1', '-f', 'mp3', destino + '.tmp'],
+                       input=y.tobytes(), check=True)
+        os.replace(destino + '.tmp', destino)
+    with open(destino, 'rb') as f:
+        return f.read()
+
+
+def comillas(s):
+    return re.sub(r'"([^"]*)"', r'«\1»', s)
+
+
+datos = json.loads(subprocess.run(
+    ['node', '-e', "const m=require(process.argv[1]);process.stdout.write(JSON.stringify({q:m.QUESTIONS,m:m.MELODIES,c:m.CATEGORIAS}))",
+     os.path.abspath(FUENTE)], capture_output=True, text=True, check=True).stdout)
+claves = [o['k'] for o in json.load(open(TEXTOS, encoding='utf-8'))]
+os.makedirs(CACHE, exist_ok=True)
+os.makedirs(os.path.join(SALIDA, 'audio', 'q'), exist_ok=True)
+os.makedirs(os.path.join(SALIDA, 'js'), exist_ok=True)
+
+with ThreadPoolExecutor(int(os.environ.get('HILOS', '4'))) as grupo:
+    mp3 = dict(zip(claves, grupo.map(a_mp3, claves)))
+faltan = [k for k, v in mp3.items() if v is None]
+
+# preguntas
+preguntas, sin_audio = [], []
+for cat in datos['c']:
+    for q in datos['q'][cat['id']]:
+        p = mp3.get('p/' + q['id']) or b''
+        r = mp3.get('r/' + q['id']) or b''
+        musical = q.get('clueTipo') == 'audio'
+        if not r or (not p and not musical):
+            sin_audio.append(q['id'])
+        with open(os.path.join(SALIDA, 'audio', 'q', q['id'] + '.mp3'), 'wb') as f:
+            f.write(p + r)
+        ficha = {'id': q['id'], 'c': q['categoria'], 'd': q['dificultad'],
+                 'p': comillas(q['pregunta']), 'r': comillas(q['respuesta']).replace(' — ', ', de '), 's': len(p)}
+        if musical:
+            ficha['m'] = q['melodyId']
+            assert q['melodyId'] in datos['m'], q['melodyId']
+        preguntas.append(ficha)
+assert len({q['id'] for q in preguntas}) == len(preguntas), 'ids repetidos'
+
+# frases fijas
+frases, cursor, trozos = {}, 0, []
+for k in claves:
+    if k.startswith('f/') and mp3[k]:
+        frases[k[2:]] = [cursor, cursor + len(mp3[k])]
+        cursor += len(mp3[k])
+        trozos.append(mp3[k])
+with open(os.path.join(SALIDA, 'audio', 'frases.mp3'), 'wb') as f:
+    f.write(b''.join(trozos))
+
+def js(v):
+    return json.dumps(v, ensure_ascii=False, separators=(',', ':'))
+
+with open(os.path.join(SALIDA, 'js', 'preguntas.js'), 'w', encoding='utf-8') as f:
+    f.write('// Banco de preguntas de ¿Te suena? Archivo generado por construir.py: no editar a mano.\n')
+    f.write('// p: pregunta, r: respuesta, c: categoría, d: dificultad, m: melodía,\n')
+    f.write('// s: byte donde acaba la pregunta y empieza la respuesta en audio/q/<id>.mp3\n')
+    f.write('window.TS_CATEGORIAS = [\n' + ',\n'.join('  ' + js({'id': c['id'], 'nombre': c['nombre'], 'color': c['color']}) for c in datos['c']) + '\n];\n')
+    f.write('window.TS_MELODIAS = {\n' + ',\n'.join('  %s: %s' % (js(k), js({'tempo': m['tempo'], 'wave': m['wave'], 'notas': m['notas']})) for k, m in datos['m'].items()) + '\n};\n')
+    f.write('window.TS_PREGUNTAS = [\n' + ',\n'.join('  ' + js(q) for q in preguntas) + '\n];\n')
+with open(os.path.join(SALIDA, 'js', 'frases.js'), 'w', encoding='utf-8') as f:
+    f.write('// Cortes en bytes de cada frase fija dentro de audio/frases.mp3. Generado por construir.py.\n')
+    f.write('window.TS_FRASES = {\n' + ',\n'.join('  %s: %s' % (js(k), js(v)) for k, v in frases.items()) + '\n};\n')
+
+total = sum(len(v) for v in mp3.values() if v)
+print('preguntas', len(preguntas), 'frases', len(frases), 'audio %.1f MB' % (total / 1e6), 'faltan', len(faltan), 'preguntas sin audio', len(sin_audio))
+if ESTRICTO and (faltan or sin_audio):
+    sys.exit('Faltan clips: %s' % (faltan[:10],))

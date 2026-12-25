@@ -1,0 +1,23 @@
+Bibliotecas de terceros incluidas en esta carpeta
+
+mqtt.min.js — MQTT.js 5.18.1
+  Copyright (c) 2015-2016 MQTT.js contributors; Copyright 2011-2014 by Adam Rudd
+  Licencia MIT. https://github.com/mqttjs/MQTT.js
+
+qrcode.js — QR Code Generator for JavaScript 1.5.2
+  Copyright (c) 2009 Kazuhiko Arase
+  Licencia MIT. https://github.com/kazuhikoarase/qrcode-generator
+  «QR Code» es marca registrada de DENSO WAVE INCORPORATED.
+
+Licencia MIT
+
+Se concede permiso, de forma gratuita, a cualquier persona que obtenga una copia de este software y de
+los archivos de documentación asociados, para utilizarlo sin restricción, incluidos los derechos de usar,
+copiar, modificar, fusionar, publicar, distribuir, sublicenciar o vender copias, siempre que el aviso de
+copyright anterior y este aviso de permiso se incluyan en todas las copias o partes sustanciales.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+THE USE OR OTHER DEALINGS IN THE SOFTWARE.

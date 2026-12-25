@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>¿Te suena?</title>
+<meta name="claude:search" content="¿Te suena? es un concurso de preguntas para jugar varias personas con un solo móvil. Un presentador lee cada pregunta en voz alta, los jugadores pulsan su botón de color y un juez marca acierto o fallo. Tiene aspecto de plató de televisión con bombillas, cinco pulsadores de colores, duelos, retos y podio final. Juego de trivial, quiz o party game en español.">
+<meta name="theme-color" content="#0a0f24">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Concurso de preguntas con presentador para jugar en casa. Un móvil lee las preguntas y cada jugador pulsa en el suyo.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="¿Te suena?">
+<meta property="og:description" content="Concurso de preguntas con presentador. Entra con tu móvil y coge tu pulsador.">
+<meta property="og:url" content="https://pagalafanta.github.io/te-suena/">
+<meta property="og:image" content="https://pagalafanta.github.io/te-suena/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="es_ES">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Figtree:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="css/juego.css">
+</head>
+<body>
+
+<main id="app" class="app">
+
+  <!-- ================= PORTADA ================= -->
+  <section id="p-portada" class="pantalla activa" aria-labelledby="titulo-portada">
+    <div class="portada-barra"><claude-share></claude-share></div>
+    <div class="portada-centro">
+      <div class="rotulo marco" id="rotulo" data-bombillas="26">
+        <h1 id="titulo-portada" class="rotulo-texto" tabindex="-1"><span>¿Te</span> <span>suena?</span></h1>
+      </div>
+      <p class="lema">El concurso con presentador para jugar en un solo móvil</p>
+      <svg class="micro" viewBox="0 0 200 250" aria-hidden="true">
+        <g class="ondas" fill="none" stroke-linecap="round">
+          <path d="M40 46a80 80 0 0 0 0 78"/><path d="M160 46a80 80 0 0 1 0 78"/>
+          <path d="M22 28a108 108 0 0 0 0 114"/><path d="M178 28a108 108 0 0 1 0 114"/>
+        </g>
+        <path class="micro-pie" d="M100 164v50M70 236h60M82 236c0-14 8-22 18-22s18 8 18 22"/>
+        <path class="micro-horquilla" d="M58 96v22a42 42 0 0 0 84 0V96"/>
+        <rect class="micro-cuerpo" x="66" y="18" width="68" height="126" rx="34"/>
+        <g class="micro-rejilla">
+          <path d="M72 46h56M68 62h64M68 78h64M68 94h64M70 110h60M76 126h48"/>
+          <path d="M100 22v118M84 26v112M116 26v112"/>
+        </g>
+        <rect class="micro-banda" x="66" y="72" width="68" height="14"/>
+      </svg>
+    </div>
+    <div class="portada-acciones">
+      <button type="button" id="btn-continuar" class="boton boton-principal" hidden>Continuar partida</button>
+      <p id="continuar-detalle" class="nota" hidden></p>
+      <button type="button" id="btn-jugar" class="boton boton-principal boton-grande">Jugar</button>
+      <button type="button" id="btn-unirse" class="boton boton-linea">Unirme con mi móvil</button>
+      <button type="button" id="btn-ayuda" class="boton boton-linea">Cómo se juega</button>
+      <p class="nota">Sube el volumen: las preguntas se leen en voz alta.</p>
+    </div>
+  </section>
+
+  <!-- ================= AJUSTES ================= -->
+  <section id="p-ajustes" class="pantalla" aria-labelledby="titulo-ajustes">
+    <header class="cabecera">
+      <button type="button" id="btn-ajustes-atras" class="boton-icono" aria-label="Volver a la portada">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <h2 id="titulo-ajustes" tabindex="-1">Nueva partida</h2>
+      <span class="cabecera-hueco"></span>
+    </header>
+
+    <div class="ajustes-cuerpo">
+      <div id="sala-info" class="sala-info" data-estado="buscando">
+        <div class="sala-linea">
+          <p id="sala-texto" class="sala-texto" role="status"></p>
+          <claude-share></claude-share>
+        </div>
+        <div id="sala-invitar" class="sala-invitar" hidden>
+          <canvas id="sala-qr" class="sala-qr" width="148" height="148" role="img" aria-label="Código QR para entrar en la partida"></canvas>
+          <div class="sala-acciones">
+            <p class="sala-codigo">Código <strong id="sala-codigo"></strong></p>
+            <a id="btn-whatsapp" class="boton boton-whatsapp" href="#" target="_blank" rel="noopener">Invitar por WhatsApp</a>
+            <button type="button" id="btn-compartir" class="boton boton-linea">Copiar enlace</button>
+          </div>
+        </div>
+      </div>
+
+      <fieldset class="bloque">
+        <legend>Jugadores</legend>
+        <ul id="lista-jugadores" class="lista-jugadores"></ul>
+        <button type="button" id="btn-mas-jugador" class="boton boton-linea boton-ancho">Añadir jugador</button>
+      </fieldset>
+
+      <fieldset class="bloque">
+        <legend>Dificultad</legend>
+        <div class="segmentos" role="radiogroup" aria-label="Dificultad" id="grupo-modo">
+          <button type="button" role="radio" id="modo-familiar" data-modo="familiar">Familiar</button>
+          <button type="button" role="radio" id="modo-adultos" data-modo="adultos">Adultos</button>
+          <button type="button" role="radio" id="modo-mixto" data-modo="mixto">Mixta</button>
+        </div>
+        <p id="modo-detalle" class="nota"></p>
+      </fieldset>
+
+      <fieldset class="bloque">
+        <legend>Duración</legend>
+        <div class="segmentos" role="radiogroup" aria-label="Número de preguntas" id="grupo-total">
+          <button type="button" role="radio" id="total-10" data-total="10">10 preguntas</button>
+          <button type="button" role="radio" id="total-16" data-total="16">16 preguntas</button>
+          <button type="button" role="radio" id="total-24" data-total="24">24 preguntas</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="bloque">
+        <legend>Categorías</legend>
+        <div class="fila-enlaces">
+          <button type="button" id="btn-cat-todas" class="enlace">Todas</button>
+          <button type="button" id="btn-cat-ninguna" class="enlace">Ninguna</button>
+        </div>
+        <div id="lista-categorias" class="fichas"></div>
+      </fieldset>
+    </div>
+
+    <footer class="pie-fijo">
+      <p id="ajustes-aviso" class="nota" role="status"></p>
+      <button type="button" id="btn-empezar" class="boton boton-principal boton-grande">Empezar</button>
+    </footer>
+  </section>
+
+  <!-- ================= UNIRSE: este móvil será un pulsador ================= -->
+  <section id="p-unirse" class="pantalla" aria-labelledby="titulo-unirse">
+    <header class="cabecera">
+      <button type="button" id="btn-unirse-atras" class="boton-icono" aria-label="Salir y volver a la portada">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <h2 id="titulo-unirse" tabindex="-1">Mi pulsador</h2>
+      <span class="cabecera-hueco"></span>
+    </header>
+    <div class="ajustes-cuerpo">
+      <p id="unirse-estado" class="unirse-estado" role="status"></p>
+      <form id="unirse-codigo" class="bloque" hidden>
+        <label for="codigo-sala" class="rotulo-campo">Código de la partida</label>
+        <div class="fila-codigo">
+          <input type="text" id="codigo-sala" class="campo campo-codigo" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="K7M2QP">
+          <button type="submit" id="btn-codigo" class="boton boton-principal">Entrar</button>
+        </div>
+      </form>
+      <div id="unirse-salas" class="fichas" hidden></div>
+      <fieldset class="bloque" id="unirse-datos" hidden>
+        <legend><label for="nombre-mando">Tu nombre</label></legend>
+        <input type="text" id="nombre-mando" class="campo" maxlength="12" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Escribe tu nombre">
+      </fieldset>
+      <fieldset class="bloque" id="unirse-eleccion" hidden>
+        <legend>Elige tu color</legend>
+        <div id="unirse-colores" class="colores"></div>
+      </fieldset>
+    </div>
+  </section>
+
+  <!-- ================= MANDO: el pulsador de este móvil ================= -->
+  <section id="p-mando" class="pantalla" aria-label="Mi pulsador">
+    <header class="hud">
+      <div class="mando-quien">
+        <span id="mando-nombre" class="mando-nombre"></span>
+        <span id="mando-puntos" class="mando-puntos"></span>
+      </div>
+      <span id="mando-ronda" class="hud-numero"></span>
+      <button type="button" id="btn-mando-salir" class="boton-icono" aria-label="Salir de la partida">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <p id="mando-aviso" class="mando-aviso" role="status" aria-live="polite"></p>
+    <button type="button" id="mando-boton" class="mando-boton" data-estado="espera"><span id="mando-texto"></span></button>
+  </section>
+
+  <!-- ================= JUEGO ================= -->
+  <section id="p-juego" class="pantalla" aria-label="Partida">
+    <header class="hud">
+      <div class="hud-progreso">
+        <span id="hud-numero" class="hud-numero">1/16</span>
+        <span class="barra"><span id="hud-barra" class="barra-relleno"></span></span>
+      </div>
+      <button type="button" id="btn-pausa" class="boton-icono" aria-label="Pausa">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+      </button>
+    </header>
+
+    <ul id="marcador" class="marcador" aria-label="Marcador"></ul>
+
+    <div id="cartel" class="cartel" hidden></div>
+
+    <div class="panel marco" id="panel" data-bombillas="30">
+      <div id="panel-contenido" class="panel-contenido" aria-live="polite">
+        <p id="panel-rotulo" class="panel-rotulo"></p>
+        <p id="panel-texto" class="panel-texto"></p>
+        <div id="panel-melodia" class="melodia" hidden>
+          <div class="ecualizador" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <button type="button" id="btn-repetir" class="boton boton-linea">Oír otra vez</button>
+        </div>
+        <p id="panel-estado" class="panel-estado"></p>
+      </div>
+    </div>
+
+    <div class="zona">
+      <!-- pulsadores -->
+      <div id="zona-pulsadores" class="zona-capa">
+        <div id="pulsadores" class="pulsadores"></div>
+        <button type="button" id="btn-nadie" class="enlace enlace-zona">Nadie lo sabe</button>
+      </div>
+
+      <!-- alguien ha pulsado: responde y el juez decide -->
+      <div id="zona-juez" class="zona-capa" hidden>
+        <p id="juez-quien" class="juez-quien"></p>
+        <p id="juez-guia" class="juez-guia"></p>
+        <div id="juez-respuesta" class="respuesta" hidden>
+          <span class="respuesta-rotulo">Respuesta</span>
+          <strong id="juez-respuesta-texto"></strong>
+        </div>
+        <div class="fila-botones">
+          <button type="button" id="btn-ver" class="boton boton-principal boton-ancho">Ver la respuesta</button>
+          <button type="button" id="btn-fallo" class="boton boton-fallo" hidden>Falló</button>
+          <button type="button" id="btn-acierto" class="boton boton-acierto" hidden>Acertó</button>
+        </div>
+      </div>
+
+      <!-- resultado de la pregunta -->
+      <div id="zona-resultado" class="zona-capa" hidden>
+        <p id="res-titulo" class="res-titulo"></p>
+        <p id="res-puntos" class="res-puntos"></p>
+        <div class="respuesta">
+          <span class="respuesta-rotulo">Respuesta</span>
+          <strong id="res-respuesta"></strong>
+        </div>
+        <div class="fila-botones">
+          <button type="button" id="btn-deshacer" class="boton boton-linea">Deshacer</button>
+          <button type="button" id="btn-siguiente" class="boton boton-principal">Siguiente</button>
+        </div>
+      </div>
+
+      <!-- entrada: bienvenida del presentador -->
+      <div id="zona-entrada" class="zona-capa" hidden>
+        <p class="juez-guia">El presentador da la bienvenida</p>
+        <button type="button" id="btn-saltar" class="boton boton-linea">Saltar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FINAL ================= -->
+  <section id="p-final" class="pantalla" aria-labelledby="final-titulo">
+    <div class="final-cuerpo">
+      <p class="final-antetitulo">Fin de la partida</p>
+      <h2 id="final-titulo" class="final-titulo" tabindex="-1"></h2>
+      <ol id="podio" class="podio"></ol>
+      <ol id="clasificacion" class="clasificacion"></ol>
+    </div>
+    <footer class="pie-fijo">
+      <button type="button" id="btn-revancha" class="boton boton-principal boton-grande">Revancha</button>
+      <div class="fila-botones">
+        <button type="button" id="btn-final-ajustes" class="boton boton-linea">Cambiar ajustes</button>
+        <button type="button" id="btn-final-inicio" class="boton boton-linea">Portada</button>
+      </div>
+    </footer>
+  </section>
+</main>
+
+<!-- ================= CAPAS ================= -->
+<div id="capa-pausa" class="capa" hidden>
+  <div class="hoja" role="dialog" aria-modal="true" aria-labelledby="pausa-titulo">
+    <h2 id="pausa-titulo" tabindex="-1">Pausa</h2>
+    <button type="button" id="btn-reanudar" class="boton boton-principal boton-grande">Seguir jugando</button>
+    <div class="interruptores">
+      <button type="button" id="int-voz" class="interruptor" role="switch" aria-checked="true">
+        <span>Voz del presentador</span><i aria-hidden="true"></i>
+      </button>
+      <button type="button" id="int-efectos" class="interruptor" role="switch" aria-checked="true">
+        <span>Efectos y melodías</span><i aria-hidden="true"></i>
+      </button>
+    </div>
+    <p id="pausa-sala" class="nota" hidden></p>
+    <button type="button" id="btn-terminar" class="boton boton-linea boton-ancho">Terminar y ver el podio</button>
+    <button type="button" id="btn-salir" class="boton boton-linea boton-ancho">Salir a la portada</button>
+  </div>
+</div>
+
+<div id="capa-dialogo" class="capa" hidden>
+  <div class="hoja" role="alertdialog" aria-modal="true" aria-labelledby="dialogo-texto">
+    <p id="dialogo-texto" class="dialogo-texto" tabindex="-1"></p>
+    <div class="fila-botones">
+      <button type="button" id="dialogo-no" class="boton boton-linea">Cancelar</button>
+      <button type="button" id="dialogo-si" class="boton boton-principal">Aceptar</button>
+    </div>
+  </div>
+</div>
+
+<div id="capa-ayuda" class="capa" hidden>
+  <div class="hoja hoja-alta" role="dialog" aria-modal="true" aria-labelledby="ayuda-titulo">
+    <h2 id="ayuda-titulo" tabindex="-1">Cómo se juega</h2>
+    <ol class="pasos">
+      <li><strong>Dejad el móvil en el centro.</strong> Cada jugador tiene un pulsador de su color.</li>
+      <li><strong>El presentador lee la pregunta.</strong> Quien sepa la respuesta pulsa. Solo cuenta el primero, y se puede pulsar antes de que termine de leer.</li>
+      <li><strong>Responde en voz alta.</strong> Después tocad «Ver la respuesta» y marcad si acertó o falló.</li>
+      <li><strong>Acertar suma 100 puntos y fallar resta 100.</strong> Con tres aciertos seguidos, cada acierto vale 150.</li>
+      <li><strong>Duelo:</strong> solo pueden pulsar dos jugadores. <strong>Reto:</strong> un jugador tiene que responder sí o sí.</li>
+      <li><strong>Cada uno con su móvil:</strong> un móvil lleva la partida y lee las preguntas. Los demás entran con el enlace o el código de la sala y eligen su color.</li>
+    </ol>
+    <button type="button" id="btn-ayuda-cerrar" class="boton boton-principal boton-grande">Entendido</button>
+  </div>
+</div>
+
+<div id="destello" class="destello" aria-hidden="true"></div>
+<canvas id="confeti" class="confeti" aria-hidden="true"></canvas>
+<div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+
+<script src="js/tiempo.js"></script>
+<script src="js/preguntas.js"></script>
+<script src="js/frases.js"></script>
+<script src="js/sonido.js"></script>
+<script src="js/red.js"></script>
+<script src="js/juego.js"></script>
+</body>
+</html>

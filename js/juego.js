@@ -1,0 +1,2236 @@
+// ¿Te suena? — lógica de la partida e interfaz.
+//
+// Una partida se planifica entera al empezar (qué pregunta toca en cada
+// ronda y cuáles son duelos o retos). Así se puede guardar, recuperar tras
+// recargar la página y adelantar la descarga de la voz de la ronda siguiente.
+(function () {
+  'use strict';
+
+  const S = window.TSSonido;
+  const T = window.TSTiempo;
+  const PREGUNTAS = window.TS_PREGUNTAS || [];
+  const CATEGORIAS = window.TS_CATEGORIAS || [];
+  const MELODIAS = window.TS_MELODIAS || {};
+
+  const COLORES = [
+    { id: 'amarillo', nombre: 'Amarillo', css: '#f5d90a', tinta: '#2b2200' },
+    { id: 'verde', nombre: 'Verde', css: '#22c55e', tinta: '#03260f' },
+    { id: 'azul', nombre: 'Azul', css: '#4f8ff7', tinta: '#06173a' },
+    { id: 'rojo', nombre: 'Rojo', css: '#f25757', tinta: '#3a0606' },
+    { id: 'morado', nombre: 'Morado', css: '#b06cf8', tinta: '#22073f' },
+  ];
+
+  const PUNTOS_ACIERTO = 100;
+  const PUNTOS_FALLO = -100;
+  const RACHA_MINIMA = 3;       // desde el tercer acierto seguido hay premio
+  const BONUS_RACHA = 50;
+  const CADA_DUELO = 4;         // una de cada cuatro preguntas es un duelo
+  const CADA_RETO = 5;          // una de cada cinco, un reto
+  const SEG_PULSAR = 15;
+  const SEG_RESPONDER = 10;
+  const ARMADO_MS = 700;        // los pulsadores ignoran toques al aparecer la pregunta
+  const GUARDA_MS = 450;        // tras cambiar de panel se ignoran toques de rebote
+  const MIN_JUGADORES = 2;
+  const MAX_JUGADORES = COLORES.length;
+  const MIN_PREGUNTAS = 5;
+  const MAX_NOMBRE = 12;
+  const TOTALES = [10, 16, 24];
+  const MODOS = ['familiar', 'adultos', 'mixto'];
+  const TEXTO_MODO = {
+    familiar: 'Preguntas para todas las edades.',
+    adultos: 'Cultura general más difícil.',
+    mixto: 'Mezcla de fáciles y difíciles.',
+  };
+  const ENUNCIADO = {
+    musica: 'Escucha y adivina la obra',
+    frases: '¿A qué te suena?',
+    peliculas: '¿Qué película es?',
+    tv: '¿Qué serie es?',
+  };
+
+  const K_AJUSTES = 'tesuena.ajustes.v1';
+  const K_USADAS = 'tesuena.usadas.v1';
+  const K_PARTIDA = 'tesuena.partida.v1';
+  const K_MANDO = 'tesuena.mando.v1';
+  const K_SALA = 'tesuena.sala.v1';
+  const SALA_CADUCA_MS = 12 * 60 * 60 * 1000;   // el enlace de invitación de este móvil vale medio día
+  const MANDO_CADUCA_MS = 2 * 60 * 60 * 1000;   // un pulsador guardado vuelve a entrar solo durante dos horas
+
+  const porId = new Map(PREGUNTAS.map(function (q) { return [q.id, q]; }));
+  const catPorId = new Map(CATEGORIAS.map(function (c) { return [c.id, c]; }));
+  const $ = function (id) { return document.getElementById(id); };
+  const sinMovimiento = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- memoria del navegador (puede no existir) ----------
+
+  const Memoria = {
+    leer: function (clave) {
+      try {
+        const v = localStorage.getItem(clave);
+        return v == null ? null : JSON.parse(v);
+      } catch (e) {
+        return null;
+      }
+    },
+    guardar: function (clave, valor) {
+      try { localStorage.setItem(clave, JSON.stringify(valor)); } catch (e) { /* se juega sin guardar */ }
+    },
+    borrar: function (clave) {
+      try { localStorage.removeItem(clave); } catch (e) { /* nada que borrar */ }
+    },
+  };
+
+  // ---------- estado ----------
+
+  let ajustes = null;
+  let usadas = new Set();   // preguntas que ya han salido en este navegador
+  let partida = null;       // partida en curso (o la última terminada, para la revancha)
+  let guardada = null;      // partida a medias que se puede continuar
+  let pantalla = 'p-portada';
+
+  // estado de la ronda (no se guarda: al recuperar una partida la ronda empieza de nuevo)
+  let fase = null;          // null | entrada | leyendo | abierta | respondiendo | juzgando | resultado
+  let armado = false;
+  let quien = null;         // jugador que ha pulsado
+  let ultimo = null;        // último juicio, para poder deshacerlo
+  let serie = 0;            // cambia en cada paso: invalida relojes y voces del paso anterior
+  let relojes = [];
+  let relojCuenta = null;
+  let serieCuenta = 0;
+  let guardaHasta = 0;
+
+  // sala en red (varios móviles)
+  let canal = null;             // conexión con los demás móviles; null si aquí no hay sala
+  let redEstado = 'buscando';   // buscando | lista | no
+  let rol = null;               // null: la partida se lleva aquí | 'jugador': este móvil es un pulsador
+  let salaId = '';              // identifica la partida que lleva este móvil
+  let llave = '';               // cambia en cada pregunta: descarta toques atrasados
+  let paresActuales = [];
+  let ultimoResultado = null;
+  let ultimoDifundido = '';
+  const remotos = new Map();        // color -> móvil que lleva ese pulsador
+  const toquesVistos = new Map();   // móvil -> último toque atendido
+  const caidos = new Set();         // colores cuyo móvil se desconectó durante la partida
+  let mando = { sala: null, color: null, nombre: '', toque: null, n: 0, dentro: false };
+  let vista = null;                 // lo último que se sabe de la partida a la que se ha unido este móvil
+  let salasVistas = [];
+  let avisoUnirse = '';
+  let relojPerdido = 0;
+  let relojEntrada = 0;
+  let relojBusqueda = 0;
+  let busquedaLarga = false;
+
+  function limpiarNombre(n) {
+    return typeof n === 'string' ? n.replace(/\s+/g, ' ').trim().slice(0, MAX_NOMBRE) : '';
+  }
+
+  function ajustesIniciales() {
+    return {
+      jugadores: [0, 1, 2, 3].map(function (c) { return { color: c, nombre: '' }; }),
+      modo: 'familiar',
+      total: 16,
+      categorias: CATEGORIAS.map(function (c) { return c.id; }),
+      voz: true,
+      efectos: true,
+    };
+  }
+
+  function sanearAjustes(a) {
+    const b = ajustesIniciales();
+    if (!a || typeof a !== 'object') return b;
+    if (Array.isArray(a.jugadores)) {
+      const vistos = new Set();
+      const lista = [];
+      a.jugadores.forEach(function (j) {
+        if (!j || !Number.isInteger(j.color) || !COLORES[j.color]) return;
+        if (vistos.has(j.color) || lista.length >= MAX_JUGADORES) return;
+        vistos.add(j.color);
+        lista.push({ color: j.color, nombre: limpiarNombre(j.nombre) });
+      });
+      if (lista.length >= MIN_JUGADORES) b.jugadores = lista;
+    }
+    if (MODOS.indexOf(a.modo) >= 0) b.modo = a.modo;
+    if (TOTALES.indexOf(a.total) >= 0) b.total = a.total;
+    if (Array.isArray(a.categorias)) {
+      b.categorias = CATEGORIAS.map(function (c) { return c.id; })
+        .filter(function (id) { return a.categorias.indexOf(id) >= 0; });
+    }
+    b.voz = a.voz !== false;
+    b.efectos = a.efectos !== false;
+    return b;
+  }
+
+  function sanearPartida(p) {
+    if (!p || typeof p !== 'object' || p.v !== 1) return null;
+    if (!Array.isArray(p.jugadores) || !Array.isArray(p.rondas) || !p.rondas.length) return null;
+    const n = p.jugadores.length;
+    if (n < MIN_JUGADORES || n > MAX_JUGADORES) return null;
+    const colores = new Set();
+    for (let k = 0; k < n; k++) {
+      const j = p.jugadores[k];
+      if (!j || !Number.isInteger(j.color) || !COLORES[j.color] || colores.has(j.color)) return null;
+      colores.add(j.color);
+      j.nombre = limpiarNombre(j.nombre) || COLORES[j.color].nombre;
+      ['puntos', 'racha', 'aciertos', 'fallos'].forEach(function (campo) {
+        if (!Number.isFinite(j[campo])) j[campo] = 0;
+      });
+    }
+    const valido = function (x) { return Number.isInteger(x) && x >= 0 && x < n; };
+    for (let k = 0; k < p.rondas.length; k++) {
+      const r = p.rondas[k];
+      if (!r || !porId.has(r.q)) return null;
+      if (r.tipo === 'duelo') {
+        if (!valido(r.a) || !valido(r.b) || r.a === r.b) return null;
+      } else if (r.tipo === 'reto') {
+        if (!valido(r.j)) return null;
+      } else if (r.tipo !== 'normal') {
+        return null;
+      }
+    }
+    if (!Number.isInteger(p.i) || p.i < 0 || p.i >= p.rondas.length) return null;
+    p.resuelta = !!p.resuelta;
+    if (typeof p.sala !== 'string' || !/^[a-z0-9]{4,12}$/.test(p.sala)) p.sala = nuevaClave();
+    return p;
+  }
+
+  function guardarAjustes() { Memoria.guardar(K_AJUSTES, ajustes); }
+  function guardarUsadas() { Memoria.guardar(K_USADAS, Array.from(usadas)); }
+  function guardarPartida() { if (partida) Memoria.guardar(K_PARTIDA, partida); }
+
+  function nombreDe(j) { return j.nombre || COLORES[j.color].nombre; }
+  function inicial(nombre) { return (nombre.trim().charAt(0) || '?').toUpperCase(); }
+  function puntosTexto(n) { return n < 0 ? '\u2212' + Math.abs(n) : String(n); }
+  function conSigno(n) { return n < 0 ? '\u2212' + Math.abs(n) : '+' + n; }
+
+  function crear(etiqueta, clase, texto) {
+    const el = document.createElement(etiqueta);
+    if (clase) el.className = clase;
+    if (texto != null) el.textContent = texto;
+    return el;
+  }
+
+  // ---------- marcos de bombillas ----------
+
+  const marcos = {};
+
+  function crearMarco(el) {
+    const n = parseInt(el.dataset.bombillas, 10) || 24;
+    const caja = crear('div', 'bombillas');
+    caja.setAttribute('aria-hidden', 'true');
+    const luces = [];
+    for (let i = 0; i < n; i++) {
+      const b = document.createElement('i');
+      caja.appendChild(b);
+      luces.push(b);
+    }
+    el.insertBefore(caja, el.firstChild);
+
+    const marco = {
+      // Reparte las bombillas por el contorno, empezando arriba en el centro
+      // y en el sentido de las agujas del reloj.
+      colocar: function () {
+        const ancho = el.clientWidth, alto = el.clientHeight;
+        if (!ancho || !alto) return;
+        const margen = 10;
+        const W = ancho - 2 * margen, H = alto - 2 * margen;
+        if (W <= 0 || H <= 0) return;
+        const R = Math.min(18, W / 2, H / 2);
+        const arco = Math.PI * R / 2;
+        const tramos = [W / 2 - R, arco, H - 2 * R, arco, W - 2 * R, arco, H - 2 * R, arco, W / 2 - R];
+        const total = tramos.reduce(function (a, b) { return a + b; }, 0);
+        luces.forEach(function (luz, i) {
+          let s = (i + 0.5) * total / n;
+          let k = 0;
+          while (k < tramos.length - 1 && s > tramos[k]) { s -= tramos[k]; k++; }
+          const giro = tramos[k] ? (s / tramos[k]) * (Math.PI / 2) : 0;
+          let x, y;
+          switch (k) {
+            case 0: x = W / 2 + s; y = 0; break;
+            case 1: x = W - R + R * Math.sin(giro); y = R - R * Math.cos(giro); break;
+            case 2: x = W; y = R + s; break;
+            case 3: x = W - R + R * Math.cos(giro); y = H - R + R * Math.sin(giro); break;
+            case 4: x = W - R - s; y = H; break;
+            case 5: x = R - R * Math.sin(giro); y = H - R + R * Math.cos(giro); break;
+            case 6: x = 0; y = H - R - s; break;
+            case 7: x = R - R * Math.cos(giro); y = R - R * Math.sin(giro); break;
+            default: x = R + s; y = 0;
+          }
+          luz.style.left = (x + margen).toFixed(1) + 'px';
+          luz.style.top = (y + margen).toFixed(1) + 'px';
+        });
+      },
+      // Apaga las primeras "apagadas" bombillas (cuenta atrás).
+      apagar: function (apagadas) {
+        luces.forEach(function (luz, i) { luz.classList.toggle('apagada', i < apagadas); });
+      },
+      // modo: reposo | baile | cuenta | urgente | acierto | fallo | jugador
+      modo: function (nombre, colorCss) {
+        caja.className = 'bombillas ' + nombre;
+        if (colorCss) caja.style.setProperty('--luz', colorCss); else caja.style.removeProperty('--luz');
+        if (nombre !== 'cuenta' && nombre !== 'urgente') marco.apagar(0);
+      },
+      total: n,
+    };
+    marco.colocar();
+    if (window.ResizeObserver) new ResizeObserver(marco.colocar).observe(el);
+    return marco;
+  }
+
+  function recolocarMarcos() {
+    Object.keys(marcos).forEach(function (k) { marcos[k].colocar(); });
+  }
+
+  // ---------- pantallas, capas y avisos ----------
+
+  function guarda() { guardaHasta = performance.now() + GUARDA_MS / T.VEL; }
+
+  // Registra un botón. Ignora los toques de rebote justo después de un cambio
+  // de panel: el dedo que pulsó lo anterior no debe activar lo que aparece.
+  function alTocar(id, fn) {
+    $(id).addEventListener('click', function (e) {
+      if (performance.now() < guardaHasta && e.detail !== 0) return;
+      fn(e);
+    });
+  }
+
+  function mostrar(id) {
+    pantalla = id;
+    document.querySelectorAll('.pantalla').forEach(function (s) {
+      s.classList.toggle('activa', s.id === id);
+    });
+    guarda();
+    recolocarMarcos();
+    const foco = document.querySelector('#' + id + ' [tabindex="-1"]');
+    if (foco) { try { foco.focus({ preventScroll: true }); } catch (e) { /* sin foco */ } }
+    if (rol !== 'jugador') {
+      if (alojando()) abrirSala(salaId);
+      if (canal) atenderMoviles();
+    }
+  }
+
+  function abrirCapa(id) {
+    const capa = $(id);
+    capa.hidden = false;
+    guarda();
+    const foco = capa.querySelector('[tabindex="-1"]');
+    if (foco) { try { foco.focus({ preventScroll: true }); } catch (e) { /* sin foco */ } }
+  }
+
+  function cerrarCapa(id) {
+    $(id).hidden = true;
+    guarda();
+  }
+
+  let cierreDialogo = null;
+
+  // Sustituye a confirm(), que la página no puede usar. Devuelve una promesa.
+  function confirmar(texto, textoSi) {
+    if (cierreDialogo) cierreDialogo(false);
+    $('dialogo-texto').textContent = texto;
+    $('dialogo-si').textContent = textoSi || 'Aceptar';
+    abrirCapa('capa-dialogo');
+    return new Promise(function (resolver) {
+      cierreDialogo = function (respuesta) {
+        cierreDialogo = null;
+        cerrarCapa('capa-dialogo');
+        resolver(respuesta);
+      };
+    });
+  }
+
+  let relojAviso = 0;
+
+  function avisar(texto) {
+    const a = $('aviso');
+    a.textContent = texto;
+    a.classList.add('visible');
+    clearTimeout(relojAviso);
+    relojAviso = setTimeout(function () { a.classList.remove('visible'); }, 5000);
+  }
+
+  function vibrar(ms) {
+    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* sin vibración */ }
+  }
+
+  function destello(colorCss) {
+    const d = $('destello');
+    d.style.setProperty('--c', colorCss);
+    d.classList.remove('activo');
+    void d.offsetWidth;   // reinicia la animación
+    d.classList.add('activo');
+  }
+
+  let cerrojo = null;
+
+  function pedirPantallaEncendida() {
+    try {
+      if (!navigator.wakeLock || cerrojo) return;
+      navigator.wakeLock.request('screen').then(function (c) {
+        cerrojo = c;
+        c.addEventListener('release', function () { if (cerrojo === c) cerrojo = null; });
+      }, function () { /* no permitido: el móvil se apagará como siempre */ });
+    } catch (e) { /* sin bloqueo de pantalla */ }
+  }
+
+  function soltarPantalla() {
+    const c = cerrojo;
+    cerrojo = null;
+    try { if (c) c.release().catch(function () {}); } catch (e) { /* ya estaba suelto */ }
+  }
+
+  // ---------- banco de preguntas y planificación ----------
+
+  function banco(a) {
+    const cats = new Set(a.categorias);
+    const conMelodias = S.disponible();
+    return PREGUNTAS.filter(function (q) {
+      return cats.has(q.c) && (a.modo === 'mixto' || q.d === a.modo) && (!q.m || conMelodias);
+    });
+  }
+
+  function barajar(v) {
+    for (let i = v.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const x = v[i]; v[i] = v[j]; v[j] = x;
+    }
+    return v;
+  }
+
+  // Mazo variado: evita repetir categoría dos veces seguidas y no repite
+  // preguntas ya vistas hasta que se agota su categoría.
+  function construirMazo(a, cuantas) {
+    const todo = banco(a);
+    const mazo = [];
+    const dentro = new Set();
+    let ultimaCat = null;
+
+    const apilar = function () {
+      const grupos = new Map();
+      todo.forEach(function (q) {
+        if (dentro.has(q.id)) return;
+        if (!grupos.has(q.c)) grupos.set(q.c, []);
+        grupos.get(q.c).push(q);
+      });
+      const pilas = [];
+      grupos.forEach(function (lista) {
+        let libres = lista.filter(function (q) { return !usadas.has(q.id); });
+        if (!libres.length) {
+          lista.forEach(function (q) { usadas.delete(q.id); });
+          libres = lista.slice();
+        }
+        pilas.push(barajar(libres));
+      });
+      return pilas;
+    };
+
+    const robar = function (pilas) {
+      while (mazo.length < cuantas) {
+        const vivas = pilas.filter(function (p) { return p.length; });
+        if (!vivas.length) return;
+        let candidatas = vivas.filter(function (p) { return p[0].c !== ultimaCat; });
+        if (!candidatas.length) candidatas = vivas;
+        // Las categorías con más preguntas pendientes salen algo más a menudo.
+        const pesos = candidatas.map(function (p) { return Math.sqrt(p.length); });
+        let tirada = Math.random() * pesos.reduce(function (x, y) { return x + y; }, 0);
+        let k = 0;
+        while (k < candidatas.length - 1 && tirada > pesos[k]) { tirada -= pesos[k]; k++; }
+        const q = candidatas[k].shift();
+        mazo.push(q);
+        dentro.add(q.id);
+        ultimaCat = q.c;
+      }
+    };
+
+    robar(apilar());
+    if (mazo.length < cuantas && mazo.length < todo.length) {
+      // No quedaban suficientes sin usar: se recuperan las ya vistas.
+      todo.forEach(function (q) { if (!dentro.has(q.id)) usadas.delete(q.id); });
+      robar(apilar());
+    }
+    return mazo;
+  }
+
+  function elegirSinRepetir(opciones, vistos, clave) {
+    let libres = opciones.filter(function (o) { return vistos.indexOf(clave(o)) < 0; });
+    if (!libres.length) {
+      vistos.length = 0;
+      libres = opciones;
+    }
+    const elegido = libres[Math.floor(Math.random() * libres.length)];
+    vistos.push(clave(elegido));
+    return elegido;
+  }
+
+  function planificar(a) {
+    const n = a.jugadores.length;
+    const mazo = construirMazo(a, Math.min(a.total, banco(a).length));
+    const pares = [];
+    const todos = [];
+    for (let x = 0; x < n; x++) {
+      todos.push(x);
+      for (let y = x + 1; y < n; y++) pares.push([x, y]);
+    }
+    const duelosVistos = [], retosVistos = [];
+    const rondas = [];
+    let paraDuelo = 0, paraReto = 0;
+    while (mazo.length) {
+      paraDuelo++;
+      paraReto++;
+      if (paraDuelo >= CADA_DUELO) {
+        paraDuelo = 0;
+        const par = elegirSinRepetir(pares, duelosVistos, function (p) { return p[0] + '-' + p[1]; });
+        rondas.push({ tipo: 'duelo', a: par[0], b: par[1], q: mazo.shift().id });
+      } else if (paraReto >= CADA_RETO) {
+        paraReto = 0;
+        const retado = elegirSinRepetir(todos, retosVistos, String);
+        // El reto usa una pregunta difícil si queda alguna en el mazo.
+        let k = mazo.findIndex(function (q) { return q.d === 'adultos'; });
+        if (k < 0) k = 0;
+        rondas.push({ tipo: 'reto', j: retado, q: mazo.splice(k, 1)[0].id });
+      } else {
+        rondas.push({ tipo: 'normal', q: mazo.shift().id });
+      }
+    }
+    return rondas;
+  }
+
+  // ---------- portada ----------
+
+  function pintarPortada() {
+    const hay = !!guardada;
+    $('btn-continuar').hidden = !hay;
+    $('continuar-detalle').hidden = !hay;
+    if (hay) {
+      const hecha = guardada.i + (guardada.resuelta ? 1 : 0);
+      $('continuar-detalle').textContent = hecha >= guardada.rondas.length
+        ? 'Solo falta ver el podio'
+        : 'Pregunta ' + (hecha + 1) + ' de ' + guardada.rondas.length;
+    }
+    $('btn-jugar').textContent = hay ? 'Partida nueva' : 'Jugar';
+    $('btn-jugar').classList.toggle('boton-grande', !hay);
+    $('btn-jugar').classList.toggle('boton-principal', !hay);
+    $('btn-jugar').classList.toggle('boton-linea', hay);
+  }
+
+  function irAPortada() {
+    pintarPortada();
+    mostrar('p-portada');
+  }
+
+  // ---------- ajustes ----------
+
+  function pintarJugadores() {
+    const lista = $('lista-jugadores');
+    // Si llega un móvil mientras se escribe un nombre, el cursor no se pierde.
+    const activo = document.activeElement;
+    const foco = activo && lista.contains(activo) ? { id: activo.id, a: activo.selectionStart, b: activo.selectionEnd } : null;
+    lista.textContent = '';
+    ajustes.jugadores.forEach(function (j, pos) {
+      const c = COLORES[j.color];
+      const li = crear('li', 'fila-jugador');
+      li.style.setProperty('--c', c.css);
+      const etiqueta = crear('label', 'fila-color');
+      etiqueta.htmlFor = 'nombre-' + c.id;
+      etiqueta.appendChild(crear('span', 'oculto', 'Nombre del jugador ' + c.nombre.toLowerCase()));
+      const campo = document.createElement('input');
+      campo.type = 'text';
+      campo.id = 'nombre-' + c.id;
+      campo.maxLength = MAX_NOMBRE;
+      campo.placeholder = c.nombre;
+      campo.value = j.nombre;
+      campo.autocomplete = 'off';
+      campo.spellcheck = false;
+      campo.enterKeyHint = 'done';
+      campo.addEventListener('input', function () {
+        j.nombre = limpiarNombre(campo.value);
+        guardarAjustes();
+        difundir();   // los móviles conectados ven el nombre al momento
+      });
+      campo.addEventListener('keydown', function (e) { if (e.key === 'Enter') campo.blur(); });
+      campo.addEventListener('blur', function () { campo.value = j.nombre; });
+      const quitar = crear('button', 'boton-icono boton-quitar');
+      quitar.type = 'button';
+      quitar.id = 'quitar-' + c.id;
+      quitar.setAttribute('aria-label', 'Quitar al jugador ' + c.nombre.toLowerCase());
+      quitar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      const conMovil = remotos.has(j.color);
+      campo.disabled = conMovil;   // el nombre lo pone esa persona desde su móvil
+      quitar.disabled = conMovil || ajustes.jugadores.length <= MIN_JUGADORES;
+      quitar.addEventListener('click', function () {
+        if (ajustes.jugadores.length <= MIN_JUGADORES) return;
+        ajustes.jugadores.splice(pos, 1);
+        guardarAjustes();
+        pintarJugadores();
+      });
+      li.append(etiqueta, campo);
+      if (conMovil) li.appendChild(crear('span', 'fila-movil', 'Con su móvil'));
+      li.appendChild(quitar);
+      lista.appendChild(li);
+    });
+    const lleno = ajustes.jugadores.length >= MAX_JUGADORES;
+    $('btn-mas-jugador').disabled = lleno;
+    $('btn-mas-jugador').textContent = lleno ? 'Máximo de ' + MAX_JUGADORES + ' jugadores' : 'Añadir jugador';
+    if (foco && foco.id && $(foco.id) && !$(foco.id).disabled) {
+      const campo = $(foco.id);
+      try { campo.focus({ preventScroll: true }); campo.setSelectionRange(foco.a, foco.b); } catch (e) { /* sin cursor */ }
+    }
+    difundir();
+  }
+
+  function pintarSegmentos() {
+    document.querySelectorAll('#grupo-modo button').forEach(function (b) {
+      b.setAttribute('aria-checked', String(b.dataset.modo === ajustes.modo));
+    });
+    document.querySelectorAll('#grupo-total button').forEach(function (b) {
+      b.setAttribute('aria-checked', String(Number(b.dataset.total) === ajustes.total));
+    });
+    $('modo-detalle').textContent = TEXTO_MODO[ajustes.modo];
+  }
+
+  function pintarCategorias() {
+    const caja = $('lista-categorias');
+    if (!caja.childElementCount) {
+      CATEGORIAS.forEach(function (c) {
+        const b = crear('button', 'ficha', c.nombre);
+        b.type = 'button';
+        b.id = 'cat-' + c.id;
+        b.style.setProperty('--cat', c.color);
+        b.addEventListener('click', function () {
+          const k = ajustes.categorias.indexOf(c.id);
+          if (k >= 0) ajustes.categorias.splice(k, 1); else ajustes.categorias.push(c.id);
+          guardarAjustes();
+          pintarCategorias();
+        });
+        caja.appendChild(b);
+      });
+    }
+    CATEGORIAS.forEach(function (c) {
+      $('cat-' + c.id).setAttribute('aria-pressed', String(ajustes.categorias.indexOf(c.id) >= 0));
+    });
+    pintarAvisoAjustes();
+  }
+
+  function pintarAvisoAjustes() {
+    const hay = banco(ajustes).length;
+    const aviso = $('ajustes-aviso');
+    let texto, puede = true;
+    if (!ajustes.categorias.length) {
+      texto = 'Elige al menos una categoría.';
+      puede = false;
+    } else if (hay < MIN_PREGUNTAS) {
+      texto = 'Con estos ajustes solo hay ' + hay + (hay === 1 ? ' pregunta' : ' preguntas') + '. Añade categorías o cambia la dificultad.';
+      puede = false;
+    } else if (hay < ajustes.total) {
+      texto = 'Con estos ajustes hay ' + hay + ' preguntas: la partida será más corta.';
+    } else {
+      texto = hay + ' preguntas disponibles';
+    }
+    aviso.textContent = texto;
+    aviso.classList.toggle('nota-alerta', !puede);
+    $('btn-empezar').disabled = !puede;
+  }
+
+  function pintarAjustes() {
+    pintarJugadores();
+    pintarSegmentos();
+    pintarCategorias();
+  }
+
+  // ---------- partida ----------
+
+  function colorDe(j) { return COLORES[partida.jugadores[j].color]; }
+  function ronda() { return partida.rondas[partida.i]; }
+  function preguntaActual() { return porId.get(ronda().q); }
+  function esUltima() { return partida.i >= partida.rondas.length - 1; }
+  function enJuego() { return pantalla === 'p-juego' && fase !== null; }
+
+  function puedePulsar(j) {
+    const r = ronda();
+    if (r.tipo === 'duelo') return j === r.a || j === r.b;
+    if (r.tipo === 'reto') return j === r.j;
+    return true;
+  }
+
+  // Corta todo lo que estuviera en marcha del paso anterior.
+  function limpiarRonda() {
+    serie++;
+    pararCuenta();
+    relojes.forEach(function (r) { r.cancelar(); });
+    relojes = [];
+    S.callar();
+    S.pararMelodia();
+  }
+
+  function luego(ms, fn) {
+    const mia = serie;
+    const r = T.despues(ms, function () { if (mia === serie) fn(); });
+    relojes.push(r);
+    return r;
+  }
+
+  // Dice los clips y sigue. Sin voz, espera lo que se tardaría en leerlo.
+  function narrar(claves, msSinVoz, fn) {
+    if (!S.hayVoz()) { luego(msSinVoz, fn); return; }
+    const mia = serie;
+    S.decir(claves, function () { if (mia === serie) fn(); });
+  }
+
+  function clavesDeRonda(k) {
+    const r = partida.rondas[k];
+    if (!r) return [];
+    const q = porId.get(r.q);
+    const claves = ['f:cat_' + q.c, 'r:' + q.id];
+    if (!q.m) claves.push('p:' + q.id);
+    if (r.tipo === 'duelo') claves.push('f:duelo_' + parDeColores(r.a, r.b));
+    if (r.tipo === 'reto') claves.push('f:reto_' + colorDe(r.j).id);
+    return claves;
+  }
+
+  function parDeColores(a, b) {
+    const x = partida.jugadores[a].color, y = partida.jugadores[b].color;
+    return COLORES[Math.min(x, y)].id + '_' + COLORES[Math.max(x, y)].id;
+  }
+
+  function empezarPartida(conBienvenida) {
+    if (ajustes.jugadores.length < MIN_JUGADORES || banco(ajustes).length < MIN_PREGUNTAS) return;
+    S.desbloquear();
+    S.rearmarAviso();
+    pedirPantallaEncendida();
+    limpiarRonda();
+    if (!salaId) salaId = nuevaClave();
+    partida = {
+      v: 1,
+      sala: salaId,
+      jugadores: ajustes.jugadores.map(function (j) {
+        return { color: j.color, nombre: nombreDe(j), puntos: 0, racha: 0, aciertos: 0, fallos: 0 };
+      }),
+      rondas: planificar(ajustes),
+      i: 0,
+      resuelta: false,
+    };
+    guardada = null;
+    guardarUsadas();
+    entrarEnJuego(conBienvenida);
+  }
+
+  function continuarPartida() {
+    if (!guardada) return;
+    S.desbloquear();
+    S.rearmarAviso();
+    pedirPantallaEncendida();
+    limpiarRonda();
+    partida = guardada;
+    guardada = null;
+    salaId = partida.sala;
+    if (partida.resuelta) {
+      if (esUltima()) { irAlFinal(); return; }
+      partida.i++;
+      partida.resuelta = false;
+    }
+    entrarEnJuego(false);
+  }
+
+  function entrarEnJuego(conBienvenida) {
+    const fijas = ['correcto', 'incorrecto', 'tiempo_agotado', 'nadie_pulso', 'suma_100', 'suma_150',
+      'resta_100', 'enhorabuena', 'empate', 'ultima', 'escucha_melodia'];
+    partida.jugadores.forEach(function (j) {
+      fijas.push('pulsa_' + COLORES[j.color].id, 'gana_' + COLORES[j.color].id);
+    });
+    S.precargar(fijas.map(function (f) { return 'f:' + f; }));
+    pintarPartida();
+    mostrar('p-juego');
+    if (conBienvenida) entrada(); else empezarRonda();
+  }
+
+  function entrada() {
+    limpiarRonda();
+    fase = 'entrada';
+    armado = false;
+    quien = null;
+    ultimo = null;
+    S.precargar(clavesDeRonda(partida.i));
+    pintarEntrada();
+    S.fx.entrada();
+    luego(350, function () { narrar(['f:bienvenida'], 1600, empezarRonda); });
+  }
+
+  function empezarRonda() {
+    limpiarRonda();
+    const r = ronda(), q = preguntaActual();
+    fase = 'leyendo';
+    armado = false;
+    quien = null;
+    ultimo = null;
+    partida.resuelta = false;
+    usadas.add(q.id);
+    guardarUsadas();
+    guardarPartida();
+    llave = nuevaClave();
+    ultimoResultado = null;
+    S.precargar(clavesDeRonda(partida.i));
+    S.precargar(clavesDeRonda(partida.i + 1));
+    pintarRonda();
+
+    const previas = [];
+    if (partida.rondas.length > 1 && esUltima()) previas.push('f:ultima');
+    if (r.tipo === 'duelo') previas.push('f:duelo_' + parDeColores(r.a, r.b));
+    if (r.tipo === 'reto') previas.push('f:reto_' + colorDe(r.j).id);
+    previas.push('f:cat_' + q.c);
+    if (q.m) previas.push('f:escucha_melodia');
+
+    // La pregunta empieza cuando ha pasado el tiempo de armado y el
+    // presentador ha terminado de anunciar la ronda.
+    let pasoArmado = false, pasoAnuncio = false;
+    const intentar = function () { if (pasoArmado && pasoAnuncio) leerPregunta(); };
+    luego(ARMADO_MS, function () { pasoArmado = true; intentar(); });
+    narrar(previas, 900, function () { pasoAnuncio = true; intentar(); });
+  }
+
+  function leerPregunta() {
+    const q = preguntaActual();
+    armado = true;
+    $('pulsadores').classList.remove('sin-armar');
+    difundir();
+    if (q.m) { sonarMelodia(); return; }
+    ponerEstado('El presentador lee la pregunta', '');
+    marcos.panel.modo('baile');
+    narrar(['p:' + q.id], 1200 + q.p.length * 55, abrirCuenta);
+  }
+
+  function sonarMelodia() {
+    const q = preguntaActual();
+    const mia = serie;
+    S.desbloquear();
+    const ms = S.tocarMelodia(MELODIAS[q.m], function () { if (mia === serie) abrirCuenta(); });
+    $('panel-melodia').classList.toggle('sonando', !!ms);
+    marcos.panel.modo('baile');
+    if (ms) {
+      ponerEstado('Suena la melodía', '');
+      // Por si el navegador no avisa del final de la melodía.
+      luego(ms + 2000, function () { S.pararMelodia(); abrirCuenta(); });
+    } else {
+      ponerEstado('No se puede reproducir la melodía. Toca «Oír otra vez».', '');
+      luego(1500, abrirCuenta);
+    }
+  }
+
+  function repetirMelodia() {
+    if ((fase !== 'leyendo' && fase !== 'abierta') || !preguntaActual().m || T.enPausa()) return;
+    limpiarRonda();
+    fase = 'leyendo';
+    armado = true;
+    $('pulsadores').classList.remove('sin-armar');
+    difundir();
+    sonarMelodia();
+  }
+
+  function abrirCuenta() {
+    if (fase !== 'leyendo') return;
+    fase = 'abierta';
+    $('panel-melodia').classList.remove('sonando');
+    difundir();
+    const r = ronda();
+    cuenta(SEG_PULSAR, function () {
+      if (r.tipo === 'reto') resolver(r.j, false, true); else nadie(false);
+    });
+  }
+
+  // Cuenta atrás: las bombillas del panel se apagan una a una.
+  function cuenta(segundos, alAgotar, colorCss) {
+    pararCuenta();
+    const mia = ++serieCuenta;
+    const n = marcos.panel.total;
+    const paso = segundos * 1000 / n;
+    let apagadas = 0;
+    let mostrado = segundos;
+    marcos.panel.modo('cuenta', colorCss);
+    ponerEstado(String(segundos), 'cuenta');
+    const avanzar = function () {
+      if (mia !== serieCuenta) return;
+      apagadas++;
+      marcos.panel.apagar(apagadas);
+      const quedan = Math.ceil(segundos * (1 - apagadas / n) - 1e-6);
+      if (quedan !== mostrado) {
+        mostrado = quedan;
+        const urgente = quedan <= 5;
+        ponerEstado(String(quedan), urgente ? 'cuenta urgente' : 'cuenta');
+        if (urgente) marcos.panel.modo('urgente');
+        marcos.panel.apagar(apagadas);
+        if (quedan > 0) S.fx.tic(urgente);
+      }
+      if (apagadas >= n) {
+        relojCuenta = null;
+        alAgotar();
+        return;
+      }
+      relojCuenta = T.despues(paso, avanzar);
+    };
+    relojCuenta = T.despues(paso, avanzar);
+  }
+
+  function pararCuenta() {
+    serieCuenta++;
+    if (relojCuenta) relojCuenta.cancelar();
+    relojCuenta = null;
+  }
+
+  function pulsar(j) {
+    if (!partida || pantalla !== 'p-juego' || T.enPausa()) return;
+    if (!armado || (fase !== 'leyendo' && fase !== 'abierta') || !puedePulsar(j)) return;
+    limpiarRonda();
+    fase = 'respondiendo';
+    quien = j;
+    const c = colorDe(j);
+    S.fx.pulsador(j);
+    vibrar(60);
+    destello(c.css);
+    pintarJuez(false);
+    narrar(['f:pulsa_' + c.id], 300, function () {
+      cuenta(SEG_RESPONDER, function () { resolver(j, false, true); }, c.css);
+    });
+  }
+
+  function verRespuesta() {
+    if (fase !== 'respondiendo') return;
+    limpiarRonda();
+    fase = 'juzgando';
+    pintarJuez(true);
+  }
+
+  function juzgar(acierto) {
+    if (fase !== 'juzgando') return;
+    resolver(quien, acierto, false);
+  }
+
+  function resolver(j, acierto, porTiempo) {
+    limpiarRonda();
+    fase = 'resultado';
+    quien = j;
+    const jug = partida.jugadores[j];
+    const antes = { puntos: jug.puntos, racha: jug.racha, aciertos: jug.aciertos, fallos: jug.fallos };
+    let delta;
+    if (acierto) {
+      jug.racha++;
+      jug.aciertos++;
+      delta = PUNTOS_ACIERTO + (jug.racha >= RACHA_MINIMA ? BONUS_RACHA : 0);
+    } else {
+      jug.racha = 0;
+      jug.fallos++;
+      delta = PUNTOS_FALLO;
+    }
+    jug.puntos += delta;
+    ultimo = { j: j, antes: antes };
+    partida.resuelta = true;
+    guardarPartida();
+    if (acierto) S.fx.acierto(); else S.fx.fallo();
+    pintarMarcador(j);
+    pintarResultado({ tipo: acierto ? 'acierto' : (porTiempo ? 'tiempo' : 'fallo'), j: j, delta: delta, racha: jug.racha });
+    const q = preguntaActual();
+    const claves = [
+      acierto ? 'f:correcto' : (porTiempo ? 'f:tiempo_agotado' : 'f:incorrecto'),
+      'r:' + q.id,
+      acierto ? (delta > PUNTOS_ACIERTO ? 'f:suma_150' : 'f:suma_100') : 'f:resta_100',
+    ];
+    luego(450, function () { narrar(claves, 0, function () {}); });
+  }
+
+  function nadie(saltada) {
+    if (fase !== 'leyendo' && fase !== 'abierta') return;
+    if (saltada && ronda().tipo === 'reto') return;
+    limpiarRonda();
+    fase = 'resultado';
+    quien = null;
+    ultimo = null;
+    partida.resuelta = true;
+    guardarPartida();
+    if (!saltada) S.fx.fallo();
+    pintarMarcador(null);
+    pintarResultado({ tipo: saltada ? 'saltada' : 'nadie' });
+    const q = preguntaActual();
+    const claves = saltada ? ['r:' + q.id] : ['f:nadie_pulso', 'r:' + q.id];
+    luego(saltada ? 150 : 450, function () { narrar(claves, 0, function () {}); });
+  }
+
+  // Si el juez se equivocó de botón: devuelve los puntos y vuelve a preguntar.
+  function deshacer() {
+    if (fase !== 'resultado' || !ultimo) return;
+    limpiarRonda();
+    const jug = partida.jugadores[ultimo.j];
+    jug.puntos = ultimo.antes.puntos;
+    jug.racha = ultimo.antes.racha;
+    jug.aciertos = ultimo.antes.aciertos;
+    jug.fallos = ultimo.antes.fallos;
+    quien = ultimo.j;
+    ultimo = null;
+    fase = 'juzgando';
+    partida.resuelta = false;
+    guardarPartida();
+    pintarMarcador(quien);
+    pintarJuez(true);
+  }
+
+  function siguiente() {
+    if (fase !== 'resultado') return;
+    S.soltar(ronda().q);
+    if (esUltima()) { irAlFinal(); return; }
+    partida.i++;
+    empezarRonda();
+  }
+
+  // ---------- pintado de la partida ----------
+
+  function ponerEstado(texto, clase) {
+    const e = $('panel-estado');
+    e.textContent = texto;
+    e.className = 'panel-estado' + (clase ? ' ' + clase : '');
+  }
+
+  function zona(nombre) {
+    ['pulsadores', 'juez', 'resultado', 'entrada'].forEach(function (z) {
+      $('zona-' + z).hidden = z !== nombre;
+    });
+    guarda();
+    difundir();
+  }
+
+  function pintarPartida() {
+    const marcador = $('marcador');
+    const caja = $('pulsadores');
+    marcador.textContent = '';
+    caja.textContent = '';
+    const n = partida.jugadores.length;
+    caja.dataset.n = String(n);
+    marcador.dataset.n = String(n);
+    partida.jugadores.forEach(function (jug, j) {
+      const c = COLORES[jug.color];
+      const li = crear('li', 'marca');
+      li.id = 'marca-' + j;
+      li.style.setProperty('--c', c.css);
+      li.style.setProperty('--tinta', c.tinta);
+      li.append(crear('span', 'marca-inicial', inicial(jug.nombre)), crear('span', 'marca-nombre', jug.nombre), crear('strong', 'marca-puntos', puntosTexto(jug.puntos)));
+      marcador.appendChild(li);
+
+      const b = crear('button', 'pulsador');
+      b.type = 'button';
+      b.id = 'pulsador-' + j;
+      b.style.setProperty('--c', c.css);
+      b.style.setProperty('--tinta', c.tinta);
+      b.appendChild(crear('span', 'pulsador-nombre', jug.nombre));
+      b.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+        pulsar(j);
+      });
+      // Con teclado no hay pointerdown: llega solo el clic.
+      b.addEventListener('click', function (e) { if (e.detail === 0) pulsar(j); });
+      b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      caja.appendChild(b);
+    });
+    pintarMarcador(null);
+  }
+
+  function pintarMarcador(cambiado) {
+    const puntos = partida.jugadores.map(function (j) { return j.puntos; });
+    const max = Math.max.apply(null, puntos), min = Math.min.apply(null, puntos);
+    partida.jugadores.forEach(function (jug, j) {
+      const li = $('marca-' + j);
+      li.querySelector('.marca-puntos').textContent = puntosTexto(jug.puntos);
+      li.classList.toggle('lider', max > min && jug.puntos === max);
+      li.classList.toggle('activo', fase !== 'resultado' && quien === j);
+      li.classList.toggle('en-racha', jug.racha >= RACHA_MINIMA);
+      li.classList.toggle('remoto', remotos.has(jug.color));
+      li.classList.toggle('caido', caidos.has(jug.color) && !remotos.has(jug.color));
+      li.setAttribute('aria-label', jug.nombre + ': ' + puntosTexto(jug.puntos) + ' puntos');
+      if (cambiado === j) {
+        li.classList.remove('cambia');
+        void li.offsetWidth;
+        li.classList.add('cambia');
+      }
+    });
+  }
+
+  function pintarCabecera(hechas) {
+    const total = partida.rondas.length;
+    $('hud-numero').textContent = (partida.i + 1) + '/' + total;
+    $('hud-barra').style.width = (hechas / total * 100).toFixed(1) + '%';
+  }
+
+  function pintarEntrada() {
+    pintarCabecera(0);
+    $('cartel').hidden = true;
+    $('panel-rotulo').textContent = 'Empieza la partida';
+    $('panel-texto').textContent = '¡Dedos en los pulsadores!';
+    $('panel-texto').className = 'panel-texto corta';
+    $('panel-melodia').hidden = true;
+    ponerEstado('', '');
+    marcos.panel.modo('baile');
+    $('pulsadores').classList.add('sin-armar');
+    zona('entrada');
+  }
+
+  function pintarRonda() {
+    const r = ronda(), q = preguntaActual(), cat = catPorId.get(q.c);
+    pintarCabecera(partida.i);
+
+    const cartel = $('cartel');
+    cartel.textContent = '';
+    cartel.hidden = r.tipo === 'normal';
+    cartel.className = 'cartel ' + r.tipo;
+    if (r.tipo === 'duelo') {
+      cartel.append(crear('strong', '', 'Duelo'), nombreConColor(r.a), crear('span', 'cartel-contra', 'contra'), nombreConColor(r.b));
+    } else if (r.tipo === 'reto') {
+      cartel.append(crear('strong', '', 'Reto'), nombreConColor(r.j), crear('span', 'cartel-contra', 'tiene que responder'));
+    }
+
+    $('panel-rotulo').textContent = cat.nombre + (ENUNCIADO[q.c] ? ' · ' + ENUNCIADO[q.c] : '');
+    const texto = $('panel-texto');
+    texto.textContent = q.m ? '' : q.p;
+    texto.className = 'panel-texto' + (q.p.length > 90 ? ' larga' : q.p.length < 40 ? ' corta' : '');
+    texto.hidden = !!q.m;
+    $('panel-melodia').hidden = !q.m;
+    $('panel-melodia').classList.remove('sonando');
+    $('btn-repetir').hidden = false;
+    ponerEstado('Atención', '');
+    marcos.panel.modo('reposo');
+
+    const caja = $('pulsadores');
+    caja.classList.add('sin-armar');
+    partida.jugadores.forEach(function (jug, j) {
+      const dentro = puedePulsar(j);
+      $('pulsador-' + j).disabled = !dentro;
+      $('marca-' + j).classList.toggle('fuera', !dentro);
+    });
+    $('btn-nadie').hidden = r.tipo === 'reto';
+    pintarMarcador(null);
+    zona('pulsadores');
+  }
+
+  function nombreConColor(j) {
+    const s = crear('span', 'cartel-jugador', partida.jugadores[j].nombre);
+    s.style.setProperty('--c', colorDe(j).css);
+    return s;
+  }
+
+  function pintarJuez(revelada) {
+    const jug = partida.jugadores[quien], c = COLORES[jug.color], q = preguntaActual();
+    const z = $('zona-juez');
+    z.style.setProperty('--c', c.css);
+    $('juez-quien').textContent = jug.nombre;
+    $('juez-guia').textContent = revelada ? '¿Ha acertado?' : 'Responde en voz alta';
+    $('juez-respuesta').hidden = !revelada;
+    $('juez-respuesta-texto').textContent = q.r;
+    $('btn-ver').hidden = revelada;
+    $('btn-fallo').hidden = !revelada;
+    $('btn-acierto').hidden = !revelada;
+    $('panel-melodia').classList.remove('sonando');
+    $('btn-repetir').hidden = true;   // ya no se puede volver a oír: alguien ha pulsado
+    ponerEstado(revelada ? '' : 'Ha pulsado ' + jug.nombre, '');
+    marcos.panel.modo('jugador', c.css);
+    pintarMarcador(null);
+    zona('juez');
+  }
+
+  function pintarResultado(info) {
+    const q = preguntaActual();
+    const titulos = {
+      acierto: '¡Correcto!',
+      fallo: 'Incorrecto',
+      tiempo: 'Se acabó el tiempo',
+      nadie: 'Nadie ha pulsado',
+      saltada: 'Pregunta saltada',
+    };
+    const z = $('zona-resultado');
+    z.dataset.tipo = info.tipo;
+    $('res-titulo').textContent = titulos[info.tipo];
+    let puntos = 'Nadie puntúa';
+    if (info.j != null) {
+      puntos = conSigno(info.delta) + ' para ' + partida.jugadores[info.j].nombre;
+      if (info.delta > PUNTOS_ACIERTO) puntos += ', racha de ' + info.racha + ' aciertos';
+    }
+    $('res-puntos').textContent = puntos;
+    $('res-respuesta').textContent = q.r;
+    $('btn-deshacer').hidden = !ultimo;
+    $('btn-siguiente').textContent = esUltima() ? 'Ver el podio' : 'Siguiente';
+    $('panel-melodia').classList.remove('sonando');
+    $('btn-repetir').hidden = true;
+    ponerEstado('', '');
+    marcos.panel.modo(info.tipo === 'acierto' ? 'acierto' : (info.tipo === 'saltada' ? 'reposo' : 'fallo'));
+    pintarCabecera(partida.i + 1);
+    ultimoResultado = { tipo: info.tipo, j: info.j == null ? null : info.j, delta: info.delta || 0 };
+    zona('resultado');
+  }
+
+  // ---------- final ----------
+
+  function clasificar() {
+    const orden = partida.jugadores.map(function (jug, j) { return { jug: jug, j: j, puesto: 0 }; });
+    orden.sort(function (x, y) { return y.jug.puntos - x.jug.puntos || x.j - y.j; });
+    orden.forEach(function (o, k) {
+      o.puesto = k > 0 && o.jug.puntos === orden[k - 1].jug.puntos ? orden[k - 1].puesto : k + 1;
+    });
+    return orden;
+  }
+
+  function irAlFinal() {
+    limpiarRonda();
+    fase = null;
+    guardada = null;
+    Memoria.borrar(K_PARTIDA);
+    soltarPantalla();
+    const orden = clasificar();
+    const ganadores = orden.filter(function (o) { return o.puesto === 1; });
+    $('final-titulo').textContent = ganadores.length === 1 ? '¡Gana ' + ganadores[0].jug.nombre + '!' : '¡Empate!';
+
+    const podio = $('podio');
+    podio.textContent = '';
+    // En el podio el primero va en el centro: segundo, primero, tercero.
+    [1, 0, 2].forEach(function (k) {
+      const o = orden[k];
+      if (!o) return;
+      const c = COLORES[o.jug.color];
+      const li = crear('li', 'podio-plaza puesto-' + o.puesto);
+      li.style.setProperty('--c', c.css);
+      li.style.setProperty('--tinta', c.tinta);
+      li.append(crear('span', 'podio-inicial', inicial(o.jug.nombre)), crear('span', 'podio-nombre', o.jug.nombre),
+        crear('strong', 'podio-puntos', puntosTexto(o.jug.puntos)), crear('span', 'podio-base', String(o.puesto)));
+      li.setAttribute('aria-label', 'Puesto ' + o.puesto + ': ' + o.jug.nombre + ', ' + puntosTexto(o.jug.puntos) + ' puntos');
+      podio.appendChild(li);
+    });
+
+    const lista = $('clasificacion');
+    lista.textContent = '';
+    orden.forEach(function (o) {
+      const li = crear('li', 'clasificado');
+      li.style.setProperty('--c', COLORES[o.jug.color].css);
+      const detalle = o.jug.aciertos + (o.jug.aciertos === 1 ? ' acierto' : ' aciertos') + ' · ' +
+        o.jug.fallos + (o.jug.fallos === 1 ? ' fallo' : ' fallos');
+      li.append(crear('span', 'clasificado-puesto', String(o.puesto)), crear('span', 'clasificado-nombre', o.jug.nombre),
+        crear('span', 'clasificado-detalle', detalle), crear('strong', 'clasificado-puntos', puntosTexto(o.jug.puntos)));
+      lista.appendChild(li);
+    });
+
+    mostrar('p-final');
+    S.fx.fanfarria();
+    lanzarConfeti(ganadores.map(function (o) { return COLORES[o.jug.color].css; }));
+    const claves = [ganadores.length === 1 ? 'f:gana_' + COLORES[ganadores[0].jug.color].id : 'f:empate', 'f:enhorabuena'];
+    luego(1500, function () { narrar(claves, 0, function () {}); });
+  }
+
+  let confetiVivo = 0;
+
+  function lanzarConfeti(coloresGanadores) {
+    const lienzo = $('confeti');
+    const turno = ++confetiVivo;
+    if (sinMovimiento || !lienzo.getContext) return;
+    const g = lienzo.getContext('2d');
+    const escala = Math.min(window.devicePixelRatio || 1, 2);
+    const ancho = lienzo.width = Math.round(window.innerWidth * escala);
+    const alto = lienzo.height = Math.round(window.innerHeight * escala);
+    const paleta = coloresGanadores.concat(['#ffe7b0', '#ffffff']);
+    const piezas = [];
+    for (let i = 0; i < 130; i++) {
+      piezas.push({
+        x: Math.random() * ancho,
+        y: -Math.random() * alto * 0.6,
+        vx: (Math.random() - 0.5) * 2.2 * escala,
+        vy: (2 + Math.random() * 3.5) * escala,
+        lado: (5 + Math.random() * 6) * escala,
+        giro: Math.random() * Math.PI,
+        vg: (Math.random() - 0.5) * 0.3,
+        color: paleta[i % paleta.length],
+      });
+    }
+    lienzo.classList.add('activo');
+    const inicio = performance.now();
+    const cuadro = function (ahora) {
+      if (turno !== confetiVivo) return;
+      const t = ahora - inicio;
+      g.clearRect(0, 0, ancho, alto);
+      if (t > 5200) { lienzo.classList.remove('activo'); return; }
+      g.globalAlpha = t > 4200 ? 1 - (t - 4200) / 1000 : 1;
+      piezas.forEach(function (p) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.giro += p.vg;
+        g.save();
+        g.translate(p.x, p.y);
+        g.rotate(p.giro);
+        g.fillStyle = p.color;
+        g.fillRect(-p.lado / 2, -p.lado / 4, p.lado, p.lado / 2);
+        g.restore();
+      });
+      requestAnimationFrame(cuadro);
+    };
+    requestAnimationFrame(cuadro);
+  }
+
+  function pararConfeti() {
+    confetiVivo++;
+    const lienzo = $('confeti');
+    lienzo.classList.remove('activo');
+    if (lienzo.getContext) lienzo.getContext('2d').clearRect(0, 0, lienzo.width, lienzo.height);
+  }
+
+  // ---------- pausa ----------
+
+  function pintarInterruptores() {
+    $('int-voz').setAttribute('aria-checked', String(ajustes.voz));
+    $('int-efectos').setAttribute('aria-checked', String(ajustes.efectos));
+  }
+
+  function aplicarSonido() {
+    S.prefs.voz = ajustes.voz;
+    S.prefs.efectos = ajustes.efectos;
+  }
+
+  function pausar() {
+    if (!enJuego() || T.enPausa()) return;
+    T.pausar();
+    S.suspender();
+    pintarInterruptores();
+    abrirCapa('capa-pausa');
+    difundir();
+  }
+
+  function reanudar() {
+    if (!T.enPausa()) return;
+    cerrarCapa('capa-pausa');
+    S.reanudar();
+    T.reanudar();
+    pedirPantallaEncendida();
+    difundir();
+  }
+
+  function salirDePausa(accion) {
+    cerrarCapa('capa-pausa');
+    S.reanudar();
+    T.reanudar();
+    accion();
+    difundir();
+  }
+
+  function salirAPortada() {
+    limpiarRonda();
+    fase = null;
+    soltarPantalla();
+    // La partida queda guardada: se puede continuar desde la portada.
+    guardada = sanearPartida(JSON.parse(JSON.stringify(partida)));
+    irAPortada();
+  }
+
+  // ---------- sala en red: este móvil lleva la partida ----------
+  //
+  // El móvil que lleva la partida publica el estado de la sala; los demás
+  // dicen qué color quieren y cuándo pulsan. Lo que llega de otros móviles
+  // no es de fiar: aquí se comprueba todo y este móvil decide.
+
+  // Clave fácil de dictar: sin letras ni cifras que se confundan entre sí.
+  function nuevaClave() {
+    const letras = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let s = '';
+    for (let i = 0; i < 6; i++) s += letras.charAt(Math.floor(Math.random() * letras.length));
+    return s;
+  }
+
+  function limpiarCodigo(texto) {
+    return String(texto || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
+  }
+
+  function enlaceDeSala() {
+    return window.location.href.split('#')[0] + '#sala-' + salaId;
+  }
+
+  // Abre (o cambia) la conexión con los demás móviles.
+  function abrirSala(codigo) {
+    if (!window.TSRed) { redEstado = 'no'; return; }
+    if (canal && (canal.tipo === 'claude' || canal.codigo === codigo)) return;
+    if (canal) canal.cerrar();
+    const mio = window.TSRed.abrir(codigo);
+    canal = mio;
+    ultimoDifundido = '';
+    paresActuales = [];
+    mio.alEstado(function (e) {
+      if (canal !== mio) return;
+      redEstado = e === 'conectado' ? 'lista' : (e === 'no' ? 'no' : 'buscando');
+      pintarSala();
+      if (rol === 'jugador') pintarMando();
+    });
+    mio.alCambiar(function (pares) { if (canal === mio) alCambiarPares(pares); });
+  }
+
+  // Fuera de Claude la conexión se cierra cuando ya no hace falta.
+  function cerrarSala() {
+    if (!canal || canal.tipo === 'claude') return;
+    canal.cerrar();
+    canal = null;
+    redEstado = 'buscando';
+    paresActuales = [];
+    ultimoDifundido = '';
+  }
+
+  function alojando() {
+    if (rol === 'jugador') return false;
+    return pantalla === 'p-ajustes' || ((pantalla === 'p-juego' || pantalla === 'p-final') && !!partida);
+  }
+
+  function estadoDeSala() {
+    if (!alojando()) return null;
+    if (pantalla === 'p-ajustes') {
+      return {
+        etapa: 'sala',
+        jugadores: ajustes.jugadores.map(function (j) {
+          return { c: j.color, n: nombreDe(j), p: 0, par: remotos.get(j.color) || null };
+        }),
+      };
+    }
+    const e = {
+      etapa: pantalla === 'p-final' ? 'final' : 'jugando',
+      jugadores: partida.jugadores.map(function (j) {
+        return { c: j.color, n: j.nombre, p: j.puntos, par: remotos.get(j.color) || null };
+      }),
+      ronda: partida.i,
+      total: partida.rondas.length,
+      fase: fase,
+      armado: armado,
+      quien: quien,
+      pausa: T.enPausa(),
+      llave: llave,
+    };
+    if (fase && fase !== 'entrada') {
+      e.tipo = ronda().tipo;
+      e.puede = partida.jugadores.map(function (_, j) { return puedePulsar(j); });
+    }
+    if (fase === 'resultado' && ultimoResultado) e.res = ultimoResultado;
+    return e;
+  }
+
+  // Publica el estado de la sala si ha cambiado.
+  function difundir() {
+    if (!canal || rol === 'jugador') return;
+    const e = estadoDeSala();
+    const datos = e ? { rol: 'anfitrion', v: 1, sala: salaId, e: e } : null;
+    const texto = JSON.stringify(datos);
+    if (texto === ultimoDifundido) return;
+    ultimoDifundido = texto;
+    canal.publicar(datos);
+  }
+
+  function alCambiarPares(pares) {
+    paresActuales = pares;
+    if (rol === 'jugador') atenderAnfitrion(); else atenderMoviles();
+  }
+
+  function atenderMoviles() {
+    if (!alojando()) {
+      remotos.clear();
+      caidos.clear();
+      toquesVistos.clear();
+      difundir();   // deja de anunciar la sala
+      cerrarSala();
+      pintarSala();
+      return;
+    }
+    const enSala = pantalla === 'p-ajustes';
+    const vivos = new Map();
+    paresActuales.forEach(function (p) {
+      const d = p.datos;
+      if (p.yo || !d || d.rol !== 'jugador' || d.sala !== salaId) return;
+      if (!Number.isInteger(d.c) || !COLORES[d.c]) return;
+      vivos.set(p.id, d);
+    });
+    let cambio = false;
+
+    // Quien se ha ido o ha cambiado de color deja libre su pulsador.
+    Array.from(remotos.keys()).forEach(function (color) {
+      const id = remotos.get(color);
+      const d = vivos.get(id);
+      if (d && d.c === color) return;
+      remotos.delete(color);
+      cambio = true;
+      if (!d) {
+        toquesVistos.delete(id);
+        if (!enSala && !caidos.has(color)) {
+          caidos.add(color);
+          const jug = partida.jugadores.find(function (x) { return x.color === color; });
+          if (jug && pantalla === 'p-juego') avisar('Se ha desconectado el móvil de ' + jug.nombre + '. Puede pulsar en esta pantalla.');
+        }
+      }
+    });
+
+    // Un móvil pide un color libre.
+    vivos.forEach(function (d, id) {
+      if (remotos.has(d.c)) return;
+      if (enSala) {
+        if (!ajustes.jugadores.some(function (j) { return j.color === d.c; })) {
+          if (ajustes.jugadores.length >= MAX_JUGADORES) return;
+          ajustes.jugadores.push({ color: d.c, nombre: '' });
+        }
+      } else if (!partida.jugadores.some(function (j) { return j.color === d.c; })) {
+        return;
+      }
+      remotos.set(d.c, id);
+      caidos.delete(d.c);
+      cambio = true;
+    });
+
+    // Antes de empezar, cada uno pone su nombre desde su móvil.
+    if (enSala) {
+      ajustes.jugadores.forEach(function (j) {
+        const id = remotos.get(j.color);
+        const n = id ? limpiarNombre(vivos.get(id).n) : '';
+        if (n && n !== j.nombre) { j.nombre = n; cambio = true; }
+      });
+    }
+
+    // Toques de los pulsadores. Si llegan dos en el mismo instante, a suertes.
+    if (enJuego()) {
+      const listos = [];
+      vivos.forEach(function (d, id) {
+        const t = d.toque;
+        if (!t || typeof t !== 'object') return;
+        const marca = String(t.id) + '/' + String(t.llave);
+        if (toquesVistos.get(id) === marca) return;
+        toquesVistos.set(id, marca);
+        if (t.llave !== llave) return;   // toque de una pregunta anterior
+        const j = partida.jugadores.findIndex(function (x) { return remotos.get(x.color) === id; });
+        if (j >= 0) listos.push(j);
+      });
+      barajar(listos).forEach(pulsar);
+    }
+
+    if (cambio) {
+      if (enSala) {
+        guardarAjustes();
+        pintarJugadores();
+        pintarAvisoAjustes();
+      } else if (partida) {
+        pintarMarcador(null);
+      }
+    }
+    pintarSala();
+    difundir();
+  }
+
+  function pintarSala() {
+    const web = !!window.TSRed && !window.TSRed.enClaude();
+    const n = remotos.size;
+    const cuantos = n === 1 ? 'Sala abierta: 1 móvil conectado.' : 'Sala abierta: ' + n + ' móviles conectados.';
+    let texto;
+    if (redEstado === 'no') {
+      texto = web
+        ? 'Este navegador no puede abrir la sala. Se juega solo en este móvil.'
+        : 'Ahora se juega solo en este móvil. Para que cada uno pulse en el suyo, este juego tiene que estar abierto en Claude y compartido con cada jugador.';
+    } else if (redEstado === 'buscando') {
+      texto = web ? 'Abriendo la sala para jugar con varios móviles…' : 'Buscando la sala para jugar con varios móviles…';
+    } else if (n > 0) {
+      texto = cuantos;
+    } else {
+      texto = web
+        ? 'Sala abierta. Quien quiera su propio pulsador entra con este enlace, el QR o el código.'
+        : 'Sala abierta. Quien quiera su propio pulsador abre este juego en su móvil y toca «Unirme con mi móvil».';
+    }
+    $('sala-info').dataset.estado = redEstado;
+    $('sala-texto').textContent = texto;
+
+    const invitar = web && redEstado !== 'no' && alojando();
+    $('sala-invitar').hidden = !invitar;
+    $('pausa-sala').hidden = !invitar;
+    if (!invitar) return;
+    const codigo = salaId.toUpperCase();
+    const enlace = enlaceDeSala();
+    $('sala-codigo').textContent = codigo;
+    const d = canal && canal.detalle ? canal.detalle() : null;
+    $('pausa-sala').textContent = 'Código de la sala: ' + codigo + (d ? ' · conexión ' + d.conectados + ' de ' + d.total : '');
+    $('btn-whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent('¿Jugamos a «¿Te suena?»? Abre este enlace en tu móvil y coge tu pulsador: ' + enlace);
+    $('btn-compartir').textContent = navigator.share ? 'Compartir enlace' : 'Copiar enlace';
+    pintarQr(enlace);
+  }
+
+  let qrPintado = '';
+
+  function pintarQr(texto) {
+    if (qrPintado === texto) return;
+    const lienzo = $('sala-qr');
+    const dibujar = function () {
+      if (typeof window.qrcode !== 'function' || !lienzo.getContext) return;
+      try {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(texto);
+        qr.make();
+        const modulos = qr.getModuleCount();
+        const margen = 4;
+        const celda = Math.max(2, Math.floor(296 / (modulos + margen * 2)));
+        const lado = celda * (modulos + margen * 2);
+        lienzo.width = lado;
+        lienzo.height = lado;
+        const g = lienzo.getContext('2d');
+        g.fillStyle = '#fff6e0';
+        g.fillRect(0, 0, lado, lado);
+        g.fillStyle = '#0a0f24';
+        for (let f = 0; f < modulos; f++) {
+          for (let k = 0; k < modulos; k++) {
+            if (qr.isDark(f, k)) g.fillRect((k + margen) * celda, (f + margen) * celda, celda, celda);
+          }
+        }
+        qrPintado = texto;
+        lienzo.hidden = false;
+      } catch (e) {
+        lienzo.hidden = true;
+      }
+    };
+    if (typeof window.qrcode === 'function') { dibujar(); return; }
+    lienzo.hidden = true;
+    const guion = document.createElement('script');
+    guion.src = 'vendor/qrcode.js';
+    guion.onload = dibujar;
+    document.head.appendChild(guion);
+  }
+
+  function compartirEnlace() {
+    const enlace = enlaceDeSala();
+    const copiar = function () {
+      const hecho = function () { avisar('Enlace copiado. Pégalo en el chat de tus amigos.'); };
+      const aMano = function () { avisar('Copia este enlace: ' + enlace); };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(enlace).then(hecho, aMano);
+        else aMano();
+      } catch (e) {
+        aMano();
+      }
+    };
+    if (navigator.share) {
+      try {
+        navigator.share({ title: '¿Te suena?', text: 'Entra con tu móvil y coge tu pulsador', url: enlace }).catch(function (e) {
+          if (!e || e.name !== 'AbortError') copiar();
+        });
+        return;
+      } catch (e) { /* se copia */ }
+    }
+    copiar();
+  }
+
+  // ---------- mando: este móvil es el pulsador de un jugador ----------
+
+  function mandoVacio(nombre) {
+    return { sala: null, color: null, nombre: nombre || '', toque: null, n: 0, dentro: false };
+  }
+
+  function guardarMando() {
+    Memoria.guardar(K_MANDO, { sala: mando.sala, color: mando.color, nombre: mando.nombre, t: Date.now() });
+  }
+
+  function publicarMando() {
+    if (!canal) return;
+    if (mando.color === null || !mando.sala) { canal.publicar(null); return; }
+    canal.publicar({ rol: 'jugador', v: 1, sala: mando.sala, c: mando.color, n: mando.nombre, toque: mando.toque });
+  }
+
+  // Lee con desconfianza lo que publica el móvil que lleva la partida.
+  function leerSala(d) {
+    if (!d || d.rol !== 'anfitrion' || typeof d.sala !== 'string' || !d.sala) return null;
+    const e = d.e;
+    if (!e || typeof e !== 'object' || !Array.isArray(e.jugadores)) return null;
+    const vistos = new Set();
+    const js = [];
+    e.jugadores.slice(0, MAX_JUGADORES).forEach(function (j) {
+      if (!j || !Number.isInteger(j.c) || !COLORES[j.c] || vistos.has(j.c)) return;
+      vistos.add(j.c);
+      js.push({
+        c: j.c,
+        n: limpiarNombre(j.n) || COLORES[j.c].nombre,
+        p: Number.isFinite(j.p) ? j.p : 0,
+        par: typeof j.par === 'string' ? j.par : null,
+      });
+    });
+    const indice = function (x) { return Number.isInteger(x) && x >= 0 && x < js.length ? x : null; };
+    const s = {
+      sala: d.sala.slice(0, 24),
+      etapa: e.etapa === 'jugando' || e.etapa === 'final' ? e.etapa : 'sala',
+      jugadores: js,
+      ronda: Number.isInteger(e.ronda) && e.ronda >= 0 ? e.ronda : 0,
+      total: Number.isInteger(e.total) && e.total >= 0 ? e.total : 0,
+      fase: typeof e.fase === 'string' ? e.fase : null,
+      armado: e.armado === true,
+      quien: indice(e.quien),
+      pausa: e.pausa === true,
+      llave: typeof e.llave === 'string' ? e.llave.slice(0, 12) : '',
+      tipo: e.tipo === 'duelo' || e.tipo === 'reto' ? e.tipo : 'normal',
+      puede: js.map(function (_, k) { return !Array.isArray(e.puede) || e.puede[k] === true; }),
+      res: null,
+    };
+    if (e.res && typeof e.res === 'object') {
+      s.res = { tipo: String(e.res.tipo), j: indice(e.res.j), delta: Number.isFinite(e.res.delta) ? e.res.delta : 0 };
+    }
+    return s;
+  }
+
+  function atenderAnfitrion() {
+    salasVistas = [];
+    paresActuales.forEach(function (p) {
+      if (p.yo) return;
+      const s = leerSala(p.datos);
+      if (s && !salasVistas.some(function (x) { return x.sala === s.sala; })) salasVistas.push(s);
+    });
+    if (canal && canal.tipo === 'web') {
+      // En la web cada sala tiene su código: quien lleva la partida es quien esté en ella.
+      vista = salasVistas[0] || null;
+      if (vista) mando.sala = vista.sala;
+      salasVistas = vista ? [vista] : [];
+    } else {
+      // En Claude todos comparten sala: mientras no se elige color, se sigue a la primera partida que haya.
+      if (mando.color === null && !salasVistas.some(function (s) { return s.sala === mando.sala; })) {
+        mando.sala = salasVistas.length ? salasVistas[0].sala : null;
+      }
+      vista = salasVistas.find(function (s) { return s.sala === mando.sala; }) || null;
+    }
+    if (vista) clearTimeout(relojBusqueda);
+    pintarMando();
+  }
+
+  function miHueco() {
+    if (!vista || !canal || mando.color === null) return -1;
+    const yo = canal.yo();
+    if (!yo) return -1;
+    return vista.jugadores.findIndex(function (j) { return j.c === mando.color && j.par === yo; });
+  }
+
+  function pintarMando() {
+    if (rol !== 'jugador') return;
+    const k = miHueco();
+    if (k >= 0) {
+      mando.dentro = true;
+      clearTimeout(relojPerdido);
+      relojPerdido = 0;
+      if (pantalla !== 'p-mando') mostrar('p-mando');
+      pintarPulsador(k);
+      return;
+    }
+    if (mando.dentro && mando.color !== null) {
+      // Estaba dentro y ya no figura: puede ser un corte o una recarga del
+      // otro móvil. Se espera un poco antes de darlo por perdido.
+      if (vista && !relojPerdido) {
+        relojPerdido = setTimeout(function () {
+          relojPerdido = 0;
+          if (rol !== 'jugador' || miHueco() >= 0) return;
+          mando.color = null;
+          mando.dentro = false;
+          mando.toque = null;
+          guardarMando();
+          publicarMando();
+          avisoUnirse = 'Tu pulsador ya no está en la partida. Elige color otra vez.';
+          pintarMando();
+        }, 4000);
+      }
+      if (pantalla !== 'p-mando') mostrar('p-mando');
+      pintarPulsador(-1);
+      return;
+    }
+    if (pantalla !== 'p-unirse') mostrar('p-unirse');
+    pintarUnirse();
+  }
+
+  function pintarUnirse() {
+    const web = !!window.TSRed && !window.TSRed.enClaude();
+    const codigo = (mando.sala || '').toUpperCase();
+    let texto, pedirCodigo = false;
+    if (web && !mando.sala) {
+      texto = 'Escribe el código que aparece en el móvil que lleva la partida. Si te han enviado un enlace, ábrelo y entras directamente.';
+      pedirCodigo = true;
+    } else if (redEstado === 'no') {
+      texto = web
+        ? 'Este navegador no puede conectarse a la sala. Prueba con otro navegador.'
+        : 'Aquí no se puede conectar con otros móviles. Abre este juego dentro de Claude, con tu cuenta, y pide a quien lleva la partida que lo comparta contigo.';
+    } else if (redEstado === 'buscando') {
+      texto = 'Conectando con la sala…';
+    } else if (!vista && web && busquedaLarga) {
+      texto = 'No encuentro ninguna partida con el código ' + codigo + '. Comprueba que sigue abierta en el otro móvil o escribe el código otra vez.';
+      pedirCodigo = true;
+    } else if (!vista) {
+      texto = web ? 'Buscando la partida ' + codigo + '…' : 'Todavía no hay ninguna partida abierta. Pide a quien lleva la partida que toque «Jugar» en su móvil.';
+    } else if (mando.color !== null) texto = 'Entrando en la partida…';
+    else if (avisoUnirse) texto = avisoUnirse;
+    else if (vista.etapa === 'sala') texto = 'Partida encontrada. Escribe tu nombre y elige tu color.';
+    else texto = 'La partida ya ha empezado. Puedes coger el pulsador de un jugador.';
+    $('unirse-codigo').hidden = !pedirCodigo;
+    $('unirse-estado').textContent = texto;
+
+    const salas = $('unirse-salas');
+    salas.hidden = salasVistas.length < 2;
+    salas.textContent = '';
+    if (salasVistas.length > 1) {
+      salasVistas.forEach(function (s) {
+        const b = crear('button', 'ficha ficha-sala', 'Partida de ' + s.jugadores.map(function (j) { return j.n; }).join(', '));
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(s.sala === mando.sala));
+        b.addEventListener('click', function () {
+          if (mando.color !== null) return;
+          mando.sala = s.sala;
+          atenderAnfitrion();
+        });
+        salas.appendChild(b);
+      });
+    }
+
+    $('unirse-datos').hidden = !vista;
+    $('unirse-eleccion').hidden = !vista;
+    const caja = $('unirse-colores');
+    caja.textContent = '';
+    if (!vista) return;
+    const yo = canal ? canal.yo() : null;
+    COLORES.forEach(function (c, color) {
+      const hueco = vista.jugadores.find(function (j) { return j.c === color; });
+      const b = crear('button', 'color-opcion');
+      b.type = 'button';
+      b.id = 'color-' + c.id;
+      b.style.setProperty('--c', c.css);
+      b.style.setProperty('--tinta', c.tinta);
+      let detalle = 'Libre', libre = true;
+      if (hueco && hueco.par && hueco.par !== yo) { detalle = 'Ocupado'; libre = false; }
+      else if (!hueco && (vista.etapa !== 'sala' || vista.jugadores.length >= MAX_JUGADORES)) { detalle = 'No juega'; libre = false; }
+      if (mando.color === color) detalle = 'Entrando…';
+      b.append(crear('span', '', hueco ? hueco.n : c.nombre), crear('small', '', detalle));
+      b.disabled = !libre || mando.color !== null;
+      b.setAttribute('aria-pressed', String(mando.color === color));
+      b.addEventListener('click', function () { elegirColor(color); });
+      caja.appendChild(b);
+    });
+  }
+
+  function elegirColor(color) {
+    if (rol !== 'jugador' || !vista || mando.color !== null) return;
+    S.desbloquear();
+    pedirPantallaEncendida();
+    mando.color = color;
+    mando.sala = vista.sala;
+    mando.nombre = limpiarNombre($('nombre-mando').value);
+    mando.toque = null;
+    mando.dentro = false;
+    avisoUnirse = '';
+    guardarMando();
+    publicarMando();
+    pintarMando();
+    // Si quien lleva la partida no contesta, se puede volver a elegir.
+    clearTimeout(relojEntrada);
+    relojEntrada = setTimeout(function () {
+      if (rol !== 'jugador' || mando.color !== color || mando.dentro) return;
+      mando.color = null;
+      guardarMando();
+      publicarMando();
+      avisoUnirse = 'No se ha podido coger ese color. Prueba otra vez.';
+      pintarMando();
+    }, 8000);
+  }
+
+  // k: posición de este jugador en la partida, o -1 si ahora no se sabe.
+  function pintarPulsador(k) {
+    const c = COLORES[mando.color];
+    const seccion = $('p-mando');
+    seccion.style.setProperty('--c', c.css);
+    seccion.style.setProperty('--tinta', c.tinta);
+    const yo = k >= 0 ? vista.jugadores[k] : null;
+    $('mando-nombre').textContent = yo ? yo.n : (mando.nombre || c.nombre);
+    $('mando-puntos').textContent = yo && vista.etapa !== 'sala' ? puntosTexto(yo.p) + ' puntos' : '';
+    $('mando-ronda').textContent = yo && vista.etapa === 'jugando' && vista.total ? (vista.ronda + 1) + '/' + vista.total : '';
+
+    let estado = 'espera', aviso = 'Esperando a quien lleva la partida…', texto = 'Espera';
+    if (yo && vista.etapa === 'sala') {
+      aviso = 'Estás dentro. La partida empieza cuando lo diga quien la lleva.';
+      texto = 'Listo';
+    } else if (yo && vista.etapa === 'final') {
+      const mejores = vista.jugadores.filter(function (j) { return j.p > yo.p; }).length;
+      estado = 'final';
+      aviso = 'Fin de la partida. Has quedado en el puesto ' + (mejores + 1) + ' con ' + puntosTexto(yo.p) + ' puntos.';
+      texto = mejores === 0 ? '¡Bien!' : String(mejores + 1);
+    } else if (yo && vista.pausa) {
+      aviso = 'Partida en pausa';
+      texto = 'Pausa';
+    } else if (yo && vista.fase === 'entrada') {
+      aviso = 'Empieza la partida';
+      texto = 'Atento';
+    } else if (yo && (vista.fase === 'leyendo' || vista.fase === 'abierta')) {
+      if (!vista.puede[k]) {
+        estado = 'fuera';
+        aviso = (vista.tipo === 'duelo' ? 'Duelo' : 'Reto') + ': esta pregunta no es para ti.';
+      } else if (!vista.armado) {
+        aviso = vista.tipo === 'reto' ? '¡Reto! Esta pregunta es para ti.' : (vista.tipo === 'duelo' ? '¡Duelo! Prepárate.' : 'Atento a la pregunta');
+        texto = 'Atento';
+      } else if (mando.toque && mando.toque.llave === vista.llave) {
+        estado = 'enviado';
+        aviso = 'Enviado…';
+        texto = 'Pulsa';
+      } else {
+        estado = 'listo';
+        aviso = vista.tipo === 'reto' ? 'Pulsa cuando vayas a responder' : 'Pulsa si te la sabes';
+        texto = 'Pulsa';
+      }
+    } else if (yo && (vista.fase === 'respondiendo' || vista.fase === 'juzgando')) {
+      if (vista.quien === k) {
+        estado = 'mio';
+        aviso = '¡Has pulsado primero! Responde en voz alta.';
+        texto = '¡Tú!';
+      } else {
+        estado = 'otro';
+        aviso = vista.quien !== null ? 'Ha pulsado ' + vista.jugadores[vista.quien].n : 'Alguien ha pulsado';
+      }
+    } else if (yo && vista.fase === 'resultado') {
+      const r = vista.res;
+      if (r && r.j === k) {
+        estado = r.tipo === 'acierto' ? 'acierto' : 'fallo';
+        aviso = r.tipo === 'acierto' ? '¡Correcto!' : (r.tipo === 'tiempo' ? 'Se acabó el tiempo' : 'Incorrecto');
+        texto = conSigno(r.delta);
+      } else {
+        estado = 'otro';
+        if (r && r.j !== null) aviso = (r.tipo === 'acierto' ? 'Acierta ' : 'Falla ') + vista.jugadores[r.j].n;
+        else aviso = r && r.tipo === 'saltada' ? 'Pregunta saltada' : 'Nadie ha pulsado';
+      }
+    }
+
+    const boton = $('mando-boton');
+    if (estado === 'mio' && boton.dataset.estado !== 'mio') {
+      vibrar([90, 50, 90]);
+      destello(c.css);
+    }
+    boton.dataset.estado = estado;
+    boton.disabled = !(estado === 'listo' || estado === 'enviado');
+    $('mando-texto').textContent = texto;
+    $('mando-aviso').textContent = aviso;
+  }
+
+  function pulsarMando() {
+    if (rol !== 'jugador' || !vista || !canal || $('mando-boton').disabled) return;
+    if (miHueco() < 0) return;
+    mando.n++;
+    mando.toque = { id: mando.n + '-' + Date.now().toString(36), llave: vista.llave };
+    publicarMando();
+    S.desbloquear();
+    S.fx.pulsador(mando.color);
+    vibrar(40);
+    pintarMando();
+  }
+
+  function entrarComoJugador() {
+    S.desbloquear();
+    limpiarRonda();
+    rol = 'jugador';
+    remotos.clear();
+    ultimoDifundido = '';
+    mando = mandoVacio(mando.nombre);
+    avisoUnirse = '';
+    $('nombre-mando').value = mando.nombre;
+    $('codigo-sala').value = '';
+    if (window.TSRed && window.TSRed.enClaude()) abrirSala('');
+    else cerrarSala();
+    if (canal) canal.publicar(null);
+    mostrar('p-unirse');
+    atenderAnfitrion();
+  }
+
+  // Fuera de Claude: entra en la sala de un código (escrito o llegado por enlace).
+  function entrarConCodigo(codigo) {
+    codigo = limpiarCodigo(codigo);
+    if (codigo.length < 4) {
+      avisar('Escribe el código completo de la partida.');
+      return;
+    }
+    S.desbloquear();
+    rol = 'jugador';
+    mando = mandoVacio(mando.nombre);
+    mando.sala = codigo;
+    vista = null;
+    salasVistas = [];
+    avisoUnirse = '';
+    abrirSala(codigo);
+    esperarPartida();
+    if (pantalla !== 'p-unirse') mostrar('p-unirse');
+    pintarMando();
+  }
+
+  // Si la partida no aparece en unos segundos, se avisa y se deja cambiar el código.
+  function esperarPartida() {
+    busquedaLarga = false;
+    clearTimeout(relojBusqueda);
+    relojBusqueda = setTimeout(function () {
+      if (rol !== 'jugador' || vista) return;
+      busquedaLarga = true;
+      pintarMando();
+    }, 9000);
+  }
+
+  function salirDelMando() {
+    clearTimeout(relojPerdido);
+    clearTimeout(relojEntrada);
+    relojPerdido = 0;
+    const nombre = mando.nombre;
+    mando = mandoVacio(nombre);
+    vista = null;
+    Memoria.guardar(K_MANDO, { sala: null, color: null, nombre: nombre, t: Date.now() });
+    if (canal) canal.publicar(null);
+    cerrarSala();
+    clearTimeout(relojBusqueda);
+    busquedaLarga = false;
+    // El enlace de invitación ya no debe volver a meter a este móvil en la sala.
+    try { if (/^#sala-/.test(window.location.hash)) window.history.replaceState(null, '', window.location.href.split('#')[0]); } catch (e) { /* se queda el enlace */ }
+    rol = null;
+    soltarPantalla();
+    irAPortada();
+  }
+
+  // ---------- arranque ----------
+
+  function conectar() {
+    // portada
+    alTocar('btn-jugar', function () {
+      S.desbloquear();
+      S.fx.toque();
+      const abrir = function () { pintarAjustes(); mostrar('p-ajustes'); };
+      if (!guardada) { abrir(); return; }
+      confirmar('Hay una partida a medias. Si empiezas otra, se pierde.', 'Empezar otra').then(function (si) {
+        if (!si) return;
+        guardada = null;
+        Memoria.borrar(K_PARTIDA);
+        pintarPortada();
+        abrir();
+      });
+    });
+    alTocar('btn-continuar', continuarPartida);
+    alTocar('btn-ayuda', function () { abrirCapa('capa-ayuda'); });
+    alTocar('btn-unirse', entrarComoJugador);
+    alTocar('btn-compartir', compartirEnlace);
+    $('unirse-codigo').addEventListener('submit', function (e) {
+      e.preventDefault();
+      entrarConCodigo($('codigo-sala').value);
+    });
+    alTocar('btn-unirse-atras', salirDelMando);
+    alTocar('btn-mando-salir', function () {
+      confirmar('¿Salir de la partida? Tu pulsador queda libre.', 'Salir').then(function (si) { if (si && rol === 'jugador') salirDelMando(); });
+    });
+    $('nombre-mando').addEventListener('input', function () {
+      mando.nombre = limpiarNombre($('nombre-mando').value);
+      guardarMando();
+      if (mando.color !== null) publicarMando();
+    });
+    $('nombre-mando').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('nombre-mando').blur(); });
+    $('mando-boton').addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      pulsarMando();
+    });
+    $('mando-boton').addEventListener('click', function (e) { if (e.detail === 0) pulsarMando(); });
+    $('mando-boton').addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    alTocar('btn-ayuda-cerrar', function () { cerrarCapa('capa-ayuda'); });
+
+    // ajustes
+    alTocar('btn-ajustes-atras', irAPortada);
+    alTocar('btn-mas-jugador', function () {
+      if (ajustes.jugadores.length >= MAX_JUGADORES) return;
+      const usados = ajustes.jugadores.map(function (j) { return j.color; });
+      for (let c = 0; c < COLORES.length; c++) {
+        if (usados.indexOf(c) < 0) { ajustes.jugadores.push({ color: c, nombre: '' }); break; }
+      }
+      guardarAjustes();
+      pintarJugadores();
+    });
+    document.querySelectorAll('#grupo-modo button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        ajustes.modo = b.dataset.modo;
+        guardarAjustes();
+        pintarSegmentos();
+        pintarAvisoAjustes();
+      });
+    });
+    document.querySelectorAll('#grupo-total button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        ajustes.total = Number(b.dataset.total);
+        guardarAjustes();
+        pintarSegmentos();
+        pintarAvisoAjustes();
+      });
+    });
+    alTocar('btn-cat-todas', function () {
+      ajustes.categorias = CATEGORIAS.map(function (c) { return c.id; });
+      guardarAjustes();
+      pintarCategorias();
+    });
+    alTocar('btn-cat-ninguna', function () {
+      ajustes.categorias = [];
+      guardarAjustes();
+      pintarCategorias();
+    });
+    alTocar('btn-empezar', function () { empezarPartida(true); });
+
+    // partida
+    alTocar('btn-pausa', pausar);
+    alTocar('btn-saltar', function () { if (fase === 'entrada') empezarRonda(); });
+    alTocar('btn-nadie', function () { nadie(true); });
+    alTocar('btn-repetir', repetirMelodia);
+    alTocar('btn-ver', verRespuesta);
+    alTocar('btn-acierto', function () { juzgar(true); });
+    alTocar('btn-fallo', function () { juzgar(false); });
+    alTocar('btn-deshacer', deshacer);
+    alTocar('btn-siguiente', siguiente);
+
+    // pausa
+    alTocar('btn-reanudar', reanudar);
+    alTocar('int-voz', function () {
+      ajustes.voz = !ajustes.voz;
+      guardarAjustes();
+      aplicarSonido();
+      pintarInterruptores();
+    });
+    alTocar('int-efectos', function () {
+      ajustes.efectos = !ajustes.efectos;
+      guardarAjustes();
+      aplicarSonido();
+      pintarInterruptores();
+    });
+    alTocar('btn-terminar', function () {
+      confirmar('¿Terminar la partida ahora? Se verá el podio con los puntos actuales.', 'Terminar').then(function (si) {
+        if (si) salirDePausa(irAlFinal);
+      });
+    });
+    alTocar('btn-salir', function () {
+      confirmar('¿Salir a la portada? La partida queda guardada para continuarla después.', 'Salir').then(function (si) {
+        if (si) salirDePausa(salirAPortada);
+      });
+    });
+
+    // diálogo
+    $('dialogo-si').addEventListener('click', function () { if (cierreDialogo) cierreDialogo(true); });
+    $('dialogo-no').addEventListener('click', function () { if (cierreDialogo) cierreDialogo(false); });
+    $('capa-dialogo').addEventListener('click', function (e) {
+      if (e.target === e.currentTarget && cierreDialogo) cierreDialogo(false);
+    });
+    $('capa-ayuda').addEventListener('click', function (e) {
+      if (e.target === e.currentTarget) cerrarCapa('capa-ayuda');
+    });
+
+    // final
+    alTocar('btn-revancha', function () { pararConfeti(); empezarPartida(false); });
+    alTocar('btn-final-ajustes', function () { pararConfeti(); limpiarRonda(); pintarAjustes(); mostrar('p-ajustes'); });
+    alTocar('btn-final-inicio', function () { pararConfeti(); limpiarRonda(); irAPortada(); });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        if (cierreDialogo) { cierreDialogo(false); return; }
+        if (!$('capa-ayuda').hidden) { cerrarCapa('capa-ayuda'); return; }
+        if (T.enPausa()) { reanudar(); return; }
+        pausar();
+        return;
+      }
+      // Con teclado, las teclas 1 a 5 son los pulsadores.
+      if (enJuego() && !T.enPausa() && /^[1-5]$/.test(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const j = Number(e.key) - 1;
+        if (partida && j < partida.jugadores.length) pulsar(j);
+      }
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { guardarPartidaEnCurso(); pausar(); }
+    });
+    window.addEventListener('pagehide', guardarPartidaEnCurso);
+    window.addEventListener('resize', recolocarMarcos);
+
+    S.alFallarCarga(function () {
+      avisar('No se ha podido cargar la voz del presentador. La partida sigue con las preguntas en pantalla.');
+    });
+  }
+
+  function guardarPartidaEnCurso() {
+    if (enJuego()) guardarPartida();
+  }
+
+  function instantanea() {
+    return {
+      pantalla: pantalla === 'p-ajustes' ? 'p-ajustes' : 'p-portada',
+      ajustes: ajustes,
+      partida: enJuego() ? partida : guardada,
+    };
+  }
+
+  function arrancar(datos) {
+    datos = datos && typeof datos === 'object' ? datos : {};
+    ajustes = sanearAjustes(datos.ajustes || Memoria.leer(K_AJUSTES));
+    const vistas = Memoria.leer(K_USADAS);
+    usadas = new Set(Array.isArray(vistas) ? vistas.filter(function (id) { return porId.has(id); }) : []);
+    guardada = sanearPartida(datos.partida) || sanearPartida(Memoria.leer(K_PARTIDA));
+    if (guardada) Memoria.guardar(K_PARTIDA, guardada);
+    aplicarSonido();
+
+    // La sala de este móvil conserva su código durante unas horas, para que
+    // el enlace de invitación siga valiendo si se recarga la página.
+    const salaGuardada = Memoria.leer(K_SALA);
+    if (salaGuardada && typeof salaGuardada.id === 'string' && /^[a-z0-9]{4,12}$/.test(salaGuardada.id) &&
+        Number.isFinite(salaGuardada.t) && Date.now() - salaGuardada.t < SALA_CADUCA_MS) {
+      salaId = salaGuardada.id;
+    } else {
+      salaId = nuevaClave();
+    }
+    Memoria.guardar(K_SALA, { id: salaId, t: Date.now() });
+
+    marcos.rotulo = crearMarco($('rotulo'));
+    marcos.panel = crearMarco($('panel'));
+    marcos.rotulo.modo('baile');
+
+    conectar();
+    pintarSala();
+    pintarAjustes();
+    pintarPortada();
+    S.precargar(['f:bienvenida']);
+
+    if (!PREGUNTAS.length || !CATEGORIAS.length) {
+      $('btn-jugar').disabled = true;
+      $('btn-continuar').hidden = true;
+      avisar('No se han podido cargar las preguntas. Recarga la página.');
+    }
+    mostrar(datos.pantalla === 'p-ajustes' && PREGUNTAS.length ? 'p-ajustes' : 'p-portada');
+
+    const web = !!window.TSRed && !window.TSRed.enClaude();
+    const delEnlace = web ? (/^#sala-([a-z0-9]{4,12})$/i.exec(window.location.hash) || [])[1] : null;
+    const previo = Memoria.leer(K_MANDO);
+    let volver = null;
+    if (previo && typeof previo === 'object') {
+      mando.nombre = limpiarNombre(previo.nombre);
+      const reciente = Number.isFinite(previo.t) && Date.now() - previo.t < MANDO_CADUCA_MS;
+      if (reciente && Number.isInteger(previo.color) && COLORES[previo.color] && typeof previo.sala === 'string' && previo.sala) volver = previo;
+    }
+    $('nombre-mando').value = mando.nombre;
+
+    if (!window.TSRed) {
+      redEstado = 'no';
+      pintarSala();
+    } else if (delEnlace && !(volver && volver.sala === limpiarCodigo(delEnlace))) {
+      // Ha llegado por un enlace de invitación.
+      entrarConCodigo(delEnlace);
+    } else if (volver) {
+      // Este móvil era un pulsador hace poco (recarga o corte): vuelve a entrar solo.
+      rol = 'jugador';
+      mando.color = volver.color;
+      mando.sala = volver.sala;
+      mando.dentro = true;
+      abrirSala(web ? volver.sala : '');
+      publicarMando();
+      pintarMando();
+    } else if (!web) {
+      abrirSala('');
+    }
+    if (rol !== 'jugador' && alojando()) abrirSala(salaId);
+
+    const caliente = window.claude && window.claude.hot;
+    if (caliente && caliente.snapshot) caliente.snapshot(instantanea);
+  }
+
+  // Para las pruebas automáticas y para depurar desde la consola.
+  window.TSJuego = {
+    estado: function () {
+      return { pantalla: pantalla, fase: fase, armado: armado, quien: quien, partida: partida, guardada: guardada, ajustes: ajustes, enPausa: T.enPausa(),
+        rol: rol, redEstado: redEstado, sala: salaId, llave: llave, remotos: Array.from(remotos.entries()), mando: mando, vista: vista,
+        enlace: enlaceDeSala(), tipoDeSala: canal ? canal.tipo : null };
+    },
+    planificar: function (a) { return planificar(a || ajustes); },
+    banco: function (a) { return banco(a || ajustes); },
+  };
+
+  const caliente = window.claude && window.claude.hot;
+  if (caliente && caliente.ready) caliente.ready(arrancar);
+  else arrancar(caliente && caliente.data ? caliente.data : {});
+})();
