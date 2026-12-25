@@ -80,7 +80,21 @@ async function navegador() {
   return r;
 }
 
+const CANDIDATOS = ['wss://test.mosquitto.org:8081', 'wss://mqtt.eclipseprojects.io', 'wss://broker-cn.emqx.io:8084/mqtt', 'wss://public.mqtthq.com:8084/mqtt', 'wss://broker.mqttdashboard.com:8884/mqtt', 'wss://public.cloud.shiftr.io:443'];
+
 (async () => {
+  if (process.argv[2] === 'candidatos') {
+    console.log('== Candidatos');
+    (await Promise.all(CANDIDATOS.map(servidor))).forEach(r => console.log(JSON.stringify(r)));
+    // el estado guardado en EMQX: ¿llega si se espera más?
+    const url = 'wss://broker.emqx.io:8084/mqtt'; const B = cliente(url); await conectar(B);
+    await new Promise(ok => B.publish(sala + 'ret', JSON.stringify({ n: 1 }), { qos: 1, retain: true }, ok)); await espera(4000);
+    const A = cliente(url); await conectar(A); let visto = null; A.on('message', (t, p, pk) => { visto = { ret: pk.retain, texto: p.toString() }; });
+    await new Promise(ok => A.subscribe(sala + 'ret', { qos: 1 }, ok)); await espera(3000);
+    console.log('EMQX estado guardado tras 4 s:', JSON.stringify(visto));
+    await new Promise(ok => B.publish(sala + 'ret', '', { qos: 1, retain: true }, ok)); A.end(true); B.end(true);
+    process.exit(0);
+  }
   console.log('== Servidores');
   const res = await Promise.all(URLS.map(servidor));
   res.forEach(r => console.log(JSON.stringify(r)));
