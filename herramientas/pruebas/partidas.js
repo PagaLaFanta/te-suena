@@ -16,12 +16,14 @@ const txt = n => n < 0 ? '\u2212' + Math.abs(n) : String(n);
     comprueba(e.partida.rondas.length === total, 'rondas ' + e.partida.rondas.length + ' vs ' + total);
     // estructura de la partida
     const ids = e.partida.rondas.map(x => x.q); comprueba(new Set(ids).size === ids.length, 'preguntas repetidas en la partida');
+    const ultimaEspecial = total - Math.max(3, Math.ceil(total * 0.25));   // después, ni duelos ni retos
     e.partida.rondas.forEach((x, k) => {
-      const esDuelo = (k + 1) % 4 === 0; comprueba((x.tipo === 'duelo') === esDuelo, 'duelo en ronda ' + (k + 1));
+      const esDuelo = (k + 1) % 4 === 0 && k < ultimaEspecial; comprueba((x.tipo === 'duelo') === esDuelo, 'duelo en ronda ' + (k + 1));
+      if (k >= ultimaEspecial) comprueba(x.tipo === 'normal', 'ronda especial en el tramo final: ' + (k + 1) + ' de ' + total + ' es ' + x.tipo);
       if (x.tipo === 'duelo') comprueba(x.a !== x.b && x.a < n && x.b < n, 'pareja de duelo');
       if (x.tipo === 'reto') comprueba(x.j < n, 'retado');
     });
-    comprueba(e.partida.rondas.filter(x => x.tipo === 'reto').length >= Math.floor(total / 5) - 1, 'retos');
+    comprueba(e.partida.rondas.filter(x => x.tipo === 'reto').length >= Math.floor(ultimaEspecial / 5) - 1 && e.partida.rondas.some(x => x.tipo === 'reto'), 'retos');
     const modelo = Array.from({ length: n }, () => ({ puntos: 0, racha: 0, aciertos: 0, fallos: 0 }));
     if (r() < 0.5) await clic(p, 'btn-saltar');
     let rondasJugadas = 0;

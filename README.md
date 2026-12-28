@@ -9,7 +9,7 @@ Concurso de preguntas con presentador para jugar en casa. Un móvil lleva la par
 3. Quien quiera su propio pulsador entra con el enlace (botón **Invitar por WhatsApp**), con el QR o escribiendo el código en **Unirme a una partida**.
 4. Cada uno elige color y nombre. Quien no tenga móvil pulsa en la pantalla principal.
 
-Reglas: acertar suma 100 puntos y fallar resta 100; con tres aciertos seguidos cada acierto vale 150. Una de cada cuatro preguntas es un duelo entre dos jugadores y una de cada cinco, un reto para uno solo.
+Reglas: acertar suma 100 puntos y fallar resta 100; con tres aciertos seguidos cada acierto vale 150. Una de cada cuatro preguntas es un duelo entre dos jugadores y una de cada cinco, un reto para uno solo; en el último cuarto de la partida no hay duelos ni retos.
 
 ## Cómo funciona
 

@@ -238,11 +238,14 @@ const pruebas = {
         const rs = TSJuego.planificar(a);
         if (rs.length !== total) fallos.push('longitud ' + rs.length);
         if (new Set(rs.map(r => r.q)).size !== rs.length) fallos.push('repetidas');
+        const ultimaEspecial = total - Math.max(3, Math.ceil(total * 0.25));
+        rs.forEach((r, i) => { if (i >= ultimaEspecial && r.tipo !== 'normal') fallos.push('ronda especial en el tramo final'); });
+        if (!rs.some(r => r.tipo === 'duelo') || !rs.some(r => r.tipo === 'reto')) fallos.push('partida sin duelos o sin retos');
         const porId = new Map(TS_PREGUNTAS.map(q => [q.id, q]));
         rs.forEach((r, i) => {
           const q = porId.get(r.q); if (!q) fallos.push('pregunta inexistente');
           if (modo !== 'mixto' && q.d !== modo) fallos.push('dificultad');
-          if ((r.tipo === 'duelo') !== ((i + 1) % 4 === 0)) fallos.push('duelo mal colocado');
+          if ((r.tipo === 'duelo') !== ((i + 1) % 4 === 0 && i < ultimaEspecial)) fallos.push('duelo mal colocado');
           if (r.tipo === 'duelo' && !(r.a >= 0 && r.b < n && r.a < r.b)) fallos.push('pareja');
           if (r.tipo === 'reto' && !(r.j >= 0 && r.j < n)) fallos.push('retado');
           if (i && porId.get(rs[i - 1].q).c === q.c) seguidas++;

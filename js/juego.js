@@ -26,6 +26,10 @@
   const BONUS_RACHA = 50;
   const CADA_DUELO = 4;         // una de cada cuatro preguntas es un duelo
   const CADA_RETO = 5;          // una de cada cinco, un reto
+  // En el último cuarto de la partida (tres preguntas como mínimo) no hay duelos
+  // ni retos: ahí decidirían el resultado a favor de quien le toque.
+  const TRAMO_FINAL = 0.25;
+  const TRAMO_FINAL_MIN = 3;
   const SEG_PULSAR = 15;
   const SEG_RESPONDER = 10;
   const ARMADO_MS = 700;        // los pulsadores ignoran toques al aparecer la pregunta
@@ -478,11 +482,16 @@
     }
     const duelosVistos = [], retosVistos = [];
     const rondas = [];
+    const total = mazo.length;
+    const ultimaEspecial = total - Math.max(TRAMO_FINAL_MIN, Math.ceil(total * TRAMO_FINAL));
     let paraDuelo = 0, paraReto = 0;
     while (mazo.length) {
       paraDuelo++;
       paraReto++;
-      if (paraDuelo >= CADA_DUELO) {
+      if (rondas.length >= ultimaEspecial) {
+        // Tramo final: todas las preguntas son para todos.
+        rondas.push({ tipo: 'normal', q: mazo.shift().id });
+      } else if (paraDuelo >= CADA_DUELO) {
         paraDuelo = 0;
         const par = elegirSinRepetir(pares, duelosVistos, function (p) { return p[0] + '-' + p[1]; });
         rondas.push({ tipo: 'duelo', a: par[0], b: par[1], q: mazo.shift().id });
