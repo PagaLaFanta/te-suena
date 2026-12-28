@@ -19,7 +19,7 @@ const pruebas = {
     const { p, errores } = await abrir(b, { vel: 4 });
     await prepara(p, 3, 10, 'mixto'); await clic(p, 'btn-empezar'); await clic(p, 'btn-saltar');
     // 1) pausa durante la lectura: la voz y la ronda se detienen
-    await espera(p, () => TSJuego.estado().fase === 'leyendo' && TSJuego.estado().armado);
+    await espera(p, () => TSJuego.estado().fase === 'leyendo');
     await clic(p, 'btn-pausa');
     let e = await est(p); comprueba(e.enPausa && !(await p.locator('#capa-pausa').isHidden()), 'no se abrió la pausa');
     await dormir(2500);
@@ -152,6 +152,57 @@ const pruebas = {
     const l = await abrir(b, { vel: 40, ruta: p => p.route('**/audio/q/**', async r => { await dormir(1500); r.continue().catch(() => {}); }) });
     await prepara(l.p, 2, 10, 'mixto'); await clic(l.p, 'btn-empezar'); await hastaElFinal(l.p);
     comprueba(l.errores.length === 0, 'errores con red lenta: ' + l.errores.join(' | '));
+  },
+  // Los pulsadores se activan cuando el presentador termina de leer la pregunta.
+  async lectura(b) {
+    const { p, errores } = await abrir(b, { vel: 3 });
+    await p.evaluate(() => { window.__avisos = 0; const o = TSSonido.fx.listo; TSSonido.fx.listo = () => { window.__avisos++; o(); }; });
+    const avisos = () => p.evaluate(() => window.__avisos);
+    await prepara(p, 3, 10, 'mixto');
+    comprueba((await est(p)).ajustes.esperar === true && (await p.getAttribute('#pulsar-final', 'aria-checked')) === 'true', 'la espera no es la opción por defecto');
+    await clic(p, 'btn-empezar');
+    await espera(p, () => TSJuego.estado().fase === 'entrada');
+    await p.evaluate(() => { const pa = TSJuego.estado().partida; const larga = TS_PREGUNTAS.reduce((a, q) => q.p.length > a.p.length ? q : a); pa.rondas[0] = { tipo: 'normal', q: larga.id }; pa.rondas[1] = { tipo: 'normal', q: 'musica_fur_elise' }; pa.rondas[2] = { tipo: 'normal', q: TS_PREGUNTAS.find(q => q.c === 'cultura').id }; });
+    await clic(p, 'btn-saltar');
+    // 1) pregunta hablada: mientras lee no se puede pulsar, ni con el dedo ni con el teclado
+    await espera(p, () => TSJuego.estado().fase === 'leyendo' && document.getElementById('panel-estado').textContent === 'Espera a que termine la pregunta');
+    let e = await est(p); comprueba(!e.armado && await p.evaluate(() => document.getElementById('pulsadores').classList.contains('sin-armar')), 'pulsadores activos durante la lectura');
+    for (let k = 0; k < 4; k++) { await pulsa(p, k % 3); await p.keyboard.press(String(1 + (k % 3))); await p.touchscreen.tap(100 + k * 60, 650); await p.waitForTimeout(350); e = await est(p); if (e.fase !== 'leyendo') break; comprueba(e.quien === null && !e.armado, 'se pudo pulsar durante la lectura'); }
+    comprueba(e.fase === 'leyendo', 'la lectura duró demasiado poco para probarla: ' + e.fase);
+    comprueba(await avisos() === 0, 'sonó el aviso antes de tiempo');
+    // 2) al terminar de leer se activan y empieza la cuenta
+    await espera(p, () => TSJuego.estado().fase === 'abierta');
+    e = await est(p); comprueba(e.armado && !(await p.evaluate(() => document.getElementById('pulsadores').classList.contains('sin-armar'))), 'no se activaron al terminar');
+    comprueba(/^1[45]$/.test(await p.textContent('#panel-estado')), 'la cuenta no empieza al terminar: ' + await p.textContent('#panel-estado'));
+    comprueba(await avisos() === 1, 'no sonó el aviso al activarse: ' + await avisos());
+    await pulsa(p, 1); e = await est(p); comprueba(e.fase === 'respondiendo' && e.quien === 1, 'no se pudo pulsar tras la lectura');
+    await clic(p, 'btn-ver'); await clic(p, 'btn-acierto'); await clic(p, 'btn-siguiente');
+    // 3) melodía: se puede pulsar mientras suena
+    await espera(p, () => TSJuego.estado().fase === 'leyendo' && document.getElementById('panel-estado').textContent === 'Suena la melodía');
+    e = await est(p); comprueba(e.armado, 'con melodía no se activan al empezar a sonar');
+    comprueba(await avisos() === 1, 'el aviso sonó encima de la melodía');
+    await pulsa(p, 2); e = await est(p); comprueba(e.fase === 'respondiendo' && e.quien === 2, 'no se pudo pulsar durante la melodía');
+    await clic(p, 'btn-ver'); await clic(p, 'btn-fallo');
+    // 4) con la voz apagada no hay que esperar a nadie
+    await clic(p, 'btn-pausa'); await clic(p, 'int-voz'); await clic(p, 'btn-reanudar'); await clic(p, 'btn-siguiente');
+    await espera(p, () => TSJuego.estado().fase === 'leyendo' && TSJuego.estado().armado && document.getElementById('panel-estado').textContent === 'Lee la pregunta');
+    await pulsa(p, 0); e = await est(p); comprueba(e.fase === 'respondiendo' && e.quien === 0, 'sin voz no se pudo pulsar durante la lectura');
+    comprueba(await avisos() === 2, 'sin voz no sonó el aviso al activarse: ' + await avisos());
+    // 5) con la opción «Desde el principio» se puede pulsar mientras el presentador lee
+    await clic(p, 'btn-pausa'); await clic(p, 'int-voz'); await clic(p, 'btn-terminar'); await clic(p, 'dialogo-si'); await clic(p, 'btn-final-ajustes');
+    await clic(p, 'pulsar-inicio');
+    e = await est(p); comprueba(e.ajustes.esperar === false && (await p.getAttribute('#pulsar-inicio', 'aria-checked')) === 'true' && (await p.textContent('#esperar-detalle')).startsWith('Se puede pulsar mientras'), 'opción desde el principio');
+    await clic(p, 'btn-empezar'); await espera(p, () => TSJuego.estado().fase === 'entrada');
+    await p.evaluate(() => { const pa = TSJuego.estado().partida; const larga = TS_PREGUNTAS.reduce((a, q) => q.p.length > a.p.length ? q : a); pa.rondas[0] = { tipo: 'normal', q: larga.id }; });
+    const antes = await avisos();
+    await clic(p, 'btn-saltar');
+    await espera(p, () => TSJuego.estado().fase === 'leyendo' && TSJuego.estado().armado && document.getElementById('panel-estado').textContent === 'El presentador lee la pregunta');
+    comprueba(await avisos() === antes + 1, 'con la opción desactivada no sonó el aviso al empezar');
+    await pulsa(p, 1); e = await est(p); comprueba(e.fase === 'respondiendo' && e.quien === 1, 'no se pudo interrumpir al presentador');
+    // la opción se recuerda
+    await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
+    comprueba((await est(p)).ajustes.esperar === false, 'la opción no se guardó');
+    comprueba(errores.length === 0, 'errores: ' + errores.join(' | '));
   },
   async ajustes(b) {
     const { p, errores } = await abrir(b, { vel: 40 });

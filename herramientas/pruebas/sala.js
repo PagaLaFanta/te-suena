@@ -28,7 +28,7 @@ let depura = async () => '';
   // --- sala de espera ---
   await clic(H.p, 'btn-jugar');
   await hasta(H.p, () => TSJuego.estado().redEstado === 'lista');
-  comprueba((await H.p.textContent('#sala-texto')).startsWith('Sala abierta. Quien quiera'), 'texto de sala: ' + await H.p.textContent('#sala-texto'));
+  comprueba((await H.p.textContent('#sala-texto')).startsWith('Sala abierta.'), 'texto de sala: ' + await H.p.textContent('#sala-texto'));
   enlace = (await est(H.p)).enlace;
   if (WEB) {
     const codigo = (await est(H.p)).sala;
@@ -56,7 +56,17 @@ let depura = async () => '';
   await P3.p.click('#color-verde'); await hasta(P3.p, () => TSJuego.estado().pantalla === 'p-mando');
   let m = await mando(P3.p); comprueba(m.estado === 'espera' && m.off && m.aviso.startsWith('Estás dentro') && m.nombre === 'Verde', 'mando en la sala: ' + JSON.stringify(m));
   await hasta(H.p, () => (document.getElementById('sala-texto').textContent || '').includes('3 móviles'));
-  // el nombre se puede cambiar desde el móvil antes de empezar
+  // el nombre se puede cambiar desde el móvil mientras se espera en la sala
+  comprueba(!(await P1.p.locator('#mando-nombre-caja').isHidden()) && (await P1.p.inputValue('#mando-campo')) === 'Ana', 'campo de nombre en la sala: ' + await P1.p.inputValue('#mando-campo'));
+  await P1.p.fill('#mando-campo', ' Anita ');
+  await hasta(H.p, () => TSJuego.estado().ajustes.jugadores.find(j => j.color === 2).nombre === 'Anita');
+  await hasta(P1.p, () => document.getElementById('mando-nombre').textContent === 'Anita');
+  await hasta(P3.p, () => TSJuego.estado().vista.jugadores.find(j => j.c === 2).n === 'Anita');
+  await P1.p.fill('#mando-campo', '');   // vaciarlo no borra el nombre
+  await dormir(250); comprueba((await est(H.p)).ajustes.jugadores.find(j => j.color === 2).nombre === 'Anita', 'vaciar el campo borró el nombre');
+  await P1.p.fill('#mando-campo', 'Ana');
+  await hasta(H.p, () => TSJuego.estado().ajustes.jugadores.find(j => j.color === 2).nombre === 'Ana');
+  await P1.p.evaluate(() => { window.__avisos = 0; const o = TSSonido.fx.listo; TSSonido.fx.listo = () => { window.__avisos++; o(); }; });
   // quitar al jugador rojo (nadie lo lleva)
   await H.p.click('#quitar-rojo');
   e = await est(H.p); comprueba(e.ajustes.jugadores.map(j => j.color).join() === '0,1,2,4', 'jugadores tras quitar: ' + e.ajustes.jugadores.map(j => j.color));
@@ -69,6 +79,8 @@ let depura = async () => '';
   // ronda 1: Ana pulsa desde su móvil
   await hasta(P1.p, () => document.getElementById('mando-boton').dataset.estado === 'listo');
   m = await mando(P1.p); comprueba(!m.off && m.texto === 'Pulsa' && m.ronda === '1/10', 'mando listo: ' + JSON.stringify(m));
+  comprueba(await P1.p.locator('#mando-nombre-caja').isHidden(), 'el nombre se puede cambiar con la partida empezada');
+  comprueba((await P1.p.evaluate(() => window.__avisos)) === 1, 'el mando no avisó al activarse: ' + await P1.p.evaluate(() => window.__avisos));
   await tocar(P1.p);
   await hasta(H.p, () => TSJuego.estado().fase === 'respondiendo');
   e = await est(H.p); const jAna = e.partida.jugadores.findIndex(j => j.color === 2);

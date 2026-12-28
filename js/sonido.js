@@ -141,6 +141,13 @@
         nota(urgente ? 1320 : 880, t, 0.045, { tipo: 'square', vol: urgente ? 0.085 : 0.045 });
       });
     },
+    // Aviso de que los pulsadores ya están activos.
+    listo: function () {
+      efecto(function (t) {
+        nota(1174.66, t, 0.09, { tipo: 'triangle', vol: 0.2 });
+        nota(1567.98, t + 0.09, 0.2, { tipo: 'triangle', vol: 0.2 });
+      });
+    },
     entrada: function () {
       efecto(function (t) {
         [392, 523.25, 659.25].forEach(function (f, k) {

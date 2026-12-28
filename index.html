@@ -104,6 +104,15 @@
       </fieldset>
 
       <fieldset class="bloque">
+        <legend>Pulsadores</legend>
+        <div class="segmentos" role="radiogroup" aria-label="Cuándo se puede pulsar" id="grupo-esperar">
+          <button type="button" role="radio" id="pulsar-final" data-esperar="1">Al terminar la pregunta</button>
+          <button type="button" role="radio" id="pulsar-inicio" data-esperar="0">Desde el principio</button>
+        </div>
+        <p id="esperar-detalle" class="nota"></p>
+      </fieldset>
+
+      <fieldset class="bloque">
         <legend>Duración</legend>
         <div class="segmentos" role="radiogroup" aria-label="Número de preguntas" id="grupo-total">
           <button type="button" role="radio" id="total-10" data-total="10">10 preguntas</button>
@@ -170,6 +179,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </header>
+    <div id="mando-nombre-caja" class="bloque" hidden>
+      <label for="mando-campo" class="rotulo-campo">Tu nombre</label>
+      <input type="text" id="mando-campo" class="campo" maxlength="12" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Escribe tu nombre">
+    </div>
     <p id="mando-aviso" class="mando-aviso" role="status" aria-live="polite"></p>
     <button type="button" id="mando-boton" class="mando-boton" data-estado="espera"><span id="mando-texto"></span></button>
   </section>
@@ -298,7 +311,7 @@
     <h2 id="ayuda-titulo" tabindex="-1">Cómo se juega</h2>
     <ol class="pasos">
       <li><strong>Dejad el móvil en el centro.</strong> Cada jugador tiene un pulsador de su color.</li>
-      <li><strong>El presentador lee la pregunta.</strong> Quien sepa la respuesta pulsa. Solo cuenta el primero, y se puede pulsar antes de que termine de leer.</li>
+      <li><strong>El presentador lee la pregunta.</strong> Cuando termina, suena un aviso, los pulsadores se encienden y quien sepa la respuesta pulsa. Solo cuenta el primero. Al crear la partida puedes elegir que se pueda pulsar desde el principio.</li>
       <li><strong>Responde en voz alta.</strong> Después tocad «Ver la respuesta» y marcad si acertó o falló.</li>
       <li><strong>Acertar suma 100 puntos y fallar resta 100.</strong> Con tres aciertos seguidos, cada acierto vale 150.</li>
       <li><strong>Duelo:</strong> solo pueden pulsar dos jugadores. <strong>Reto:</strong> un jugador tiene que responder sí o sí.</li>

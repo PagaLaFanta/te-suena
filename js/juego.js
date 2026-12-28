@@ -36,6 +36,10 @@
   const MAX_NOMBRE = 12;
   const TOTALES = [10, 16, 24];
   const MODOS = ['familiar', 'adultos', 'mixto'];
+  const TEXTO_ESPERAR = {
+    si: 'Los pulsadores se activan, con un aviso, cuando el presentador termina de leer.',
+    no: 'Se puede pulsar mientras el presentador lee, para adelantarse a los demás.',
+  };
   const TEXTO_MODO = {
     familiar: 'Preguntas para todas las edades.',
     adultos: 'Cultura general más difícil.',
@@ -130,6 +134,7 @@
       modo: 'familiar',
       total: 16,
       categorias: CATEGORIAS.map(function (c) { return c.id; }),
+      esperar: true,   // los pulsadores se activan cuando el presentador termina de leer
       voz: true,
       efectos: true,
     };
@@ -155,6 +160,7 @@
       b.categorias = CATEGORIAS.map(function (c) { return c.id; })
         .filter(function (id) { return a.categorias.indexOf(id) >= 0; });
     }
+    b.esperar = a.esperar !== false;
     b.voz = a.voz !== false;
     b.efectos = a.efectos !== false;
     return b;
@@ -584,6 +590,10 @@
     document.querySelectorAll('#grupo-total button').forEach(function (b) {
       b.setAttribute('aria-checked', String(Number(b.dataset.total) === ajustes.total));
     });
+    document.querySelectorAll('#grupo-esperar button').forEach(function (b) {
+      b.setAttribute('aria-checked', String((b.dataset.esperar === '1') === ajustes.esperar));
+    });
+    $('esperar-detalle').textContent = ajustes.esperar ? TEXTO_ESPERAR.si : TEXTO_ESPERAR.no;
     $('modo-detalle').textContent = TEXTO_MODO[ajustes.modo];
   }
 
@@ -786,13 +796,28 @@
     narrar(previas, 900, function () { pasoAnuncio = true; intentar(); });
   }
 
-  function leerPregunta() {
-    const q = preguntaActual();
+  // Activa los pulsadores. Con aviso sonoro, salvo que vaya a sonar una melodía.
+  function armar(conAviso) {
+    if (armado) return;
     armado = true;
     $('pulsadores').classList.remove('sin-armar');
+    if (conAviso) S.fx.listo();
     difundir();
-    if (q.m) { sonarMelodia(); return; }
-    ponerEstado('El presentador lee la pregunta', '');
+  }
+
+  // ¿Hay que esperar a que el presentador termine de leer para poder pulsar?
+  // Es una opción de la partida; con la voz apagada no hay a quién esperar.
+  function esperaAlPresentador() {
+    return ajustes.esperar && S.hayVoz();
+  }
+
+  function leerPregunta() {
+    const q = preguntaActual();
+    // Con una melodía se puede pulsar en cuanto empieza a sonar.
+    if (q.m) { armar(false); sonarMelodia(); return; }
+    const esperar = esperaAlPresentador();
+    if (!esperar) armar(true);
+    ponerEstado(esperar ? 'Espera a que termine la pregunta' : (S.hayVoz() ? 'El presentador lee la pregunta' : 'Lee la pregunta'), '');
     marcos.panel.modo('baile');
     narrar(['p:' + q.id], 1200 + q.p.length * 55, abrirCuenta);
   }
@@ -818,8 +843,7 @@
     if ((fase !== 'leyendo' && fase !== 'abierta') || !preguntaActual().m || T.enPausa()) return;
     limpiarRonda();
     fase = 'leyendo';
-    armado = true;
-    $('pulsadores').classList.remove('sin-armar');
+    armar(false);
     difundir();
     sonarMelodia();
   }
@@ -828,6 +852,7 @@
     if (fase !== 'leyendo') return;
     fase = 'abierta';
     $('panel-melodia').classList.remove('sonando');
+    armar(true);   // si aún no lo estaban: el presentador ha terminado y ya se puede pulsar
     difundir();
     const r = ronda();
     cuenta(SEG_PULSAR, function () {
@@ -1395,6 +1420,7 @@
       quien: quien,
       pausa: T.enPausa(),
       llave: llave,
+      esperar: esperaAlPresentador(),
     };
     if (fase && fase !== 'entrada') {
       e.tipo = ronda().tipo;
@@ -1654,6 +1680,7 @@
       armado: e.armado === true,
       quien: indice(e.quien),
       pausa: e.pausa === true,
+      esperar: e.esperar === true,
       llave: typeof e.llave === 'string' ? e.llave.slice(0, 12) : '',
       tipo: e.tipo === 'duelo' || e.tipo === 'reto' ? e.tipo : 'normal',
       puede: js.map(function (_, k) { return !Array.isArray(e.puede) || e.puede[k] === true; }),
@@ -1854,7 +1881,7 @@
         estado = 'fuera';
         aviso = (vista.tipo === 'duelo' ? 'Duelo' : 'Reto') + ': esta pregunta no es para ti.';
       } else if (!vista.armado) {
-        aviso = vista.tipo === 'reto' ? '¡Reto! Esta pregunta es para ti.' : (vista.tipo === 'duelo' ? '¡Duelo! Prepárate.' : 'Atento a la pregunta');
+        aviso = vista.tipo === 'reto' ? '¡Reto! Esta pregunta es para ti.' : (vista.tipo === 'duelo' ? '¡Duelo! Prepárate.' : (vista.esperar ? 'Espera a que termine la pregunta' : 'Atento a la pregunta'));
         texto = 'Atento';
       } else if (mando.toque && mando.toque.llave === vista.llave) {
         estado = 'enviado';
@@ -1887,10 +1914,22 @@
       }
     }
 
+    // Mientras se espera en la sala, cada uno puede cambiarse el nombre desde su móvil.
+    const enSala = !!yo && vista.etapa === 'sala';
+    const campo = $('mando-campo');
+    $('mando-nombre-caja').hidden = !enSala;
+    if (enSala && document.activeElement !== campo) campo.value = mando.nombre;
+    if (enSala) campo.placeholder = yo.n;
+
     const boton = $('mando-boton');
     if (estado === 'mio' && boton.dataset.estado !== 'mio') {
       vibrar([90, 50, 90]);
       destello(c.css);
+    }
+    if (estado === 'listo' && boton.dataset.estado !== 'listo' && boton.dataset.estado !== 'enviado') {
+      // Aviso de que ya se puede pulsar.
+      S.fx.listo();
+      vibrar(30);
     }
     boton.dataset.estado = estado;
     boton.disabled = !(estado === 'listo' || estado === 'enviado');
@@ -2012,6 +2051,16 @@
       if (mando.color !== null) publicarMando();
     });
     $('nombre-mando').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('nombre-mando').blur(); });
+    $('mando-campo').addEventListener('input', function () {
+      const nombre = limpiarNombre($('mando-campo').value);
+      if (!nombre) return;   // con el campo vacío se conserva el nombre anterior
+      mando.nombre = nombre;
+      $('nombre-mando').value = mando.nombre;
+      guardarMando();
+      if (mando.color !== null) publicarMando();
+    });
+    $('mando-campo').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('mando-campo').blur(); });
+    $('mando-campo').addEventListener('blur', function () { $('mando-campo').value = mando.nombre; });
     $('mando-boton').addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
@@ -2046,6 +2095,14 @@
         guardarAjustes();
         pintarSegmentos();
         pintarAvisoAjustes();
+      });
+    });
+    document.querySelectorAll('#grupo-esperar button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        ajustes.esperar = b.dataset.esperar === '1';
+        guardarAjustes();
+        pintarSegmentos();
+        difundir();
       });
     });
     alTocar('btn-cat-todas', function () {
