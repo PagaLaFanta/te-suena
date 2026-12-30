@@ -1565,7 +1565,10 @@
         : 'Sala abierta. Quien quiera su propio pulsador abre este juego en su móvil y toca «Unirme a una partida».';
     }
     $('sala-info').dataset.estado = redEstado;
-    $('sala-titulo').hidden = !web || redEstado === 'no';
+    // Dentro de Claude no hay enlace de invitación: se ofrece el paso a la versión web.
+    $('sala-titulo').textContent = web ? 'Invita a los jugadores' : 'Jugar con amigos';
+    $('sala-titulo').hidden = web && redEstado === 'no';
+    $('sala-web').hidden = web;
     $('sala-texto').textContent = texto;
 
     const invitar = web && redEstado !== 'no' && alojando();
@@ -2250,7 +2253,13 @@
       $('btn-continuar').hidden = true;
       avisar('No se han podido cargar las preguntas. Recarga la página.');
     }
-    mostrar(datos.pantalla === 'p-ajustes' && PREGUNTAS.length ? 'p-ajustes' : 'p-portada');
+    // «#crear» lleva derecho a «Nueva partida»: es adonde manda el botón de la
+    // versión de Claude. Con una partida a medias se queda en la portada.
+    const directo = window.location.hash === '#crear' && !!window.TSRed && !window.TSRed.enClaude() && !guardada;
+    if (window.location.hash === '#crear') {
+      try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { /* da igual */ }
+    }
+    mostrar((datos.pantalla === 'p-ajustes' || directo) && PREGUNTAS.length ? 'p-ajustes' : 'p-portada');
 
     const web = !!window.TSRed && !window.TSRed.enClaude();
     const delEnlace = web ? (/^#sala-([a-z0-9]{4,12})$/i.exec(window.location.hash) || [])[1] : null;

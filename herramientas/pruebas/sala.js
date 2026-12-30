@@ -35,7 +35,14 @@ let depura = async () => '';
     comprueba(/^[a-hjkmnp-z2-9]{6}$/.test(codigo) && enlace.endsWith('#sala-' + codigo), 'código o enlace: ' + codigo + ' ' + enlace);
     comprueba((await H.p.textContent('#sala-codigo')) === codigo.toUpperCase() && decodeURIComponent(await H.p.getAttribute('#btn-whatsapp', 'href')).endsWith(enlace), 'bloque de invitación');
     await hasta(H.p, () => !document.getElementById('sala-qr').hidden && document.getElementById('sala-qr').width > 100);
-  } else comprueba(await H.p.locator('#sala-invitar').isHidden(), 'invitación visible dentro de Claude');
+    comprueba(await H.p.locator('#sala-web').isHidden() && (await H.p.textContent('#sala-titulo')) === 'Invita a los jugadores', 'en la web no se ofrece el paso a la web');
+  } else {
+    comprueba(await H.p.locator('#sala-invitar').isHidden(), 'invitación visible dentro de Claude');
+    // dentro de Claude se ofrece el paso a la versión web, que es donde se invita
+    comprueba(!(await H.p.locator('#sala-web').isHidden()) && !(await H.p.locator('#sala-titulo').isHidden()) && (await H.p.textContent('#sala-titulo')) === 'Jugar con amigos', 'falta el paso a la versión web');
+    const a = await H.p.evaluate(() => { const e = document.getElementById('btn-version-web'); const r = e.getBoundingClientRect(); return { href: e.getAttribute('href'), alto: Math.round(r.height), dentro: r.left >= 0 && r.right <= innerWidth, tag: e.tagName }; });
+    comprueba(a.tag === 'A' && a.href === 'https://pagalafanta.github.io/te-suena/#crear' && a.alto >= 44 && a.dentro, 'botón de la versión web: ' + JSON.stringify(a));
+  }
   const P1 = await movil(), P2 = await movil(), P3 = await movil(); vivos.push(['P1', P1], ['P2', P2], ['P3', P3]);
   await unir(P1.p, 'Ana', 'azul');
   let e = await est(H.p);

@@ -204,6 +204,23 @@ const pruebas = {
     comprueba((await est(p)).ajustes.esperar === false, 'la opción no se guardó');
     comprueba(errores.length === 0, 'errores: ' + errores.join(' | '));
   },
+  // El enlace «#crear» abre derecho «Nueva partida», con la invitación a la vista.
+  async directo(b) {
+    let { p, errores, ctx } = await abrir(b, { vel: 20, hash: '#crear' });
+    let e = await est(p); comprueba(e.pantalla === 'p-ajustes', 'no abre nueva partida: ' + e.pantalla);
+    comprueba(await p.evaluate(() => location.hash) === '', 'no limpia la dirección: ' + await p.evaluate(() => location.href));
+    await p.waitForFunction(() => TSJuego.estado().redEstado === 'lista');
+    comprueba(!(await p.locator('#sala-invitar').isHidden()) && await p.locator('#sala-web').isHidden(), 'invitación en el acceso directo');
+    comprueba(/#sala-[a-z0-9]{6}$/.test((await est(p)).enlace) && !(await est(p)).enlace.includes('crear'), 'enlace de invitación: ' + (await est(p)).enlace);
+    // se puede jugar con normalidad desde ahí
+    await clic(p, 'btn-empezar'); await p.waitForFunction(() => TSJuego.estado().fase === 'entrada');
+    await clic(p, 'btn-saltar'); await p.waitForFunction(() => TSJuego.estado().fase === 'abierta' || TSJuego.estado().fase === 'leyendo');
+    // con una partida a medias, el mismo enlace se queda en la portada y no la pisa
+    await p.goto(p.url().split('#')[0] + '#crear'); await p.reload();
+    await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
+    e = await est(p); comprueba(e.pantalla === 'p-portada' && !(await p.locator('#btn-continuar').isHidden()), 'con partida a medias: ' + e.pantalla);
+    comprueba(errores.length === 0, 'errores: ' + errores.join(' | '));
+  },
   async ajustes(b) {
     const { p, errores } = await abrir(b, { vel: 40 });
     await clic(p, 'btn-ayuda'); comprueba(!(await p.locator('#capa-ayuda').isHidden()), 'ayuda'); await p.keyboard.press('Escape'); comprueba(await p.locator('#capa-ayuda').isHidden(), 'cerrar ayuda con Escape');

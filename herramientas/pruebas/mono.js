@@ -55,6 +55,8 @@ const FASES = [null, 'entrada', 'leyendo', 'abierta', 'respondiendo', 'juzgando'
   e = await est(p);
   if (e.pantalla === 'p-final') await clic(p, 'btn-final-inicio');
   e = await est(p);
+  if (e.pantalla === 'p-unirse') await clic(p, 'btn-unirse-atras');   // el caos acabó en «Unirme a una partida»
+  e = await est(p);
   if (e.pantalla === 'p-portada') { if (e.guardada) await clic(p, 'btn-continuar'); else { await clic(p, 'btn-jugar'); } }
   e = await est(p);
   if (e.pantalla === 'p-ajustes') { await clic(p, 'btn-cat-todas'); await clic(p, 'modo-mixto'); await clic(p, 'btn-empezar'); }
