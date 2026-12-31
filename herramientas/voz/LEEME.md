@@ -11,5 +11,5 @@ Aquí se guarda lo necesario para grabar frases o preguntas nuevas **con la mism
   entorno donde se grabó y hay que adaptarlas).
 
 Se grabó sin tarjeta gráfica, solo con procesador: unas horas para los 912 audios.
-Paquetes usados: 
+Paquetes usados: qwen-tts 0.1.1, torch 2.16.0, transformers 4.57.3, soundfile 0.14.0.
 Después, `../construir.py` convierte los WAV en los MP3 que usa el juego.
