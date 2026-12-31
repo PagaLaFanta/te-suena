@@ -1,3 +1,5 @@
 node_modules/
 herramientas/pruebas/cap/
 *.log
+__pycache__/
+herramientas/mp3/

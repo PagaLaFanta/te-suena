@@ -699,7 +699,7 @@
     if (!r) return [];
     const q = porId.get(r.q);
     const claves = ['f:cat_' + q.c, 'r:' + q.id];
-    if (!q.m) claves.push('p:' + q.id);
+    claves.push(q.m ? 'm:' + q.m : 'p:' + q.id);
     if (r.tipo === 'duelo') claves.push('f:duelo_' + parDeColores(r.a, r.b));
     if (r.tipo === 'reto') claves.push('f:reto_' + colorDe(r.j).id);
     return claves;
@@ -769,8 +769,7 @@
     ultimo = null;
     S.precargar(clavesDeRonda(partida.i));
     pintarEntrada();
-    S.fx.entrada();
-    luego(350, function () { narrar(['f:bienvenida'], 1600, empezarRonda); });
+    luego(S.fx.entrada() || 350, function () { narrar(['f:bienvenida'], 1600, empezarRonda); });
   }
 
   function empezarRonda() {
@@ -1005,7 +1004,7 @@
 
   function siguiente() {
     if (fase !== 'resultado') return;
-    S.soltar(ronda().q);
+    S.soltar(ronda().q, porId.get(ronda().q).m);
     if (esUltima()) { irAlFinal(); return; }
     partida.i++;
     empezarRonda();
@@ -1244,10 +1243,10 @@
     });
 
     mostrar('p-final');
-    S.fx.fanfarria();
+    const trasFanfarria = S.fx.fanfarria() || 1500;
     lanzarConfeti(ganadores.map(function (o) { return COLORES[o.jug.color].css; }));
     const claves = [ganadores.length === 1 ? 'f:gana_' + COLORES[ganadores[0].jug.color].id : 'f:empate', 'f:enhorabuena'];
-    luego(1500, function () { narrar(claves, 0, function () {}); });
+    luego(trasFanfarria, function () { narrar(claves, 0, function () {}); });
   }
 
   let confetiVivo = 0;

@@ -74,6 +74,9 @@ datos = json.loads(subprocess.run(
     ['node', '-e', "const m=require(process.argv[1]);process.stdout.write(JSON.stringify({q:m.QUESTIONS,m:m.MELODIES,c:m.CATEGORIAS}))",
      os.path.abspath(FUENTE)], capture_output=True, text=True, check=True).stdout)
 claves = [o['k'] for o in json.load(open(TEXTOS, encoding='utf-8'))]
+# Las melodías se graban aparte (herramientas/musica/musica.py); aquí solo se comprueba que están.
+grabadas = json.load(open(os.path.join(os.path.dirname(os.path.abspath(FUENTE)), 'musica', 'melodias.json'), encoding='utf-8'))
+sin_grabar = [k for k in datos['m'] if k not in grabadas or not os.path.exists(os.path.join(SALIDA, 'audio', 'm', k + '.mp3'))]
 os.makedirs(CACHE, exist_ok=True)
 os.makedirs(os.path.join(SALIDA, 'audio', 'q'), exist_ok=True)
 os.makedirs(os.path.join(SALIDA, 'js'), exist_ok=True)
@@ -119,13 +122,13 @@ with open(os.path.join(SALIDA, 'js', 'preguntas.js'), 'w', encoding='utf-8') as 
     f.write('// p: pregunta, r: respuesta, c: categoría, d: dificultad, m: melodía,\n')
     f.write('// s: byte donde acaba la pregunta y empieza la respuesta en audio/q/<id>.mp3\n')
     f.write('window.TS_CATEGORIAS = [\n' + ',\n'.join('  ' + js({'id': c['id'], 'nombre': c['nombre'], 'color': c['color']}) for c in datos['c']) + '\n];\n')
-    f.write('window.TS_MELODIAS = {\n' + ',\n'.join('  %s: %s' % (js(k), js({'tempo': m['tempo'], 'wave': m['wave'], 'notas': m['notas']})) for k, m in datos['m'].items()) + '\n};\n')
+    f.write('window.TS_MELODIAS = {\n' + ',\n'.join('  %s: %s' % (js(k), js(dict(grabadas[k], id=k))) for k in datos['m'] if k in grabadas) + '\n};\n')
     f.write('window.TS_PREGUNTAS = [\n' + ',\n'.join('  ' + js(q) for q in preguntas) + '\n];\n')
 with open(os.path.join(SALIDA, 'js', 'frases.js'), 'w', encoding='utf-8') as f:
     f.write('// Cortes en bytes de cada frase fija dentro de audio/frases.mp3. Generado por construir.py.\n')
     f.write('window.TS_FRASES = {\n' + ',\n'.join('  %s: %s' % (js(k), js(v)) for k, v in frases.items()) + '\n};\n')
 
 total = sum(len(v) for v in mp3.values() if v)
-print('preguntas', len(preguntas), 'frases', len(frases), 'audio %.1f MB' % (total / 1e6), 'faltan', len(faltan), 'preguntas sin audio', len(sin_audio))
-if ESTRICTO and (faltan or sin_audio):
-    sys.exit('Faltan clips: %s' % (faltan[:10],))
+print('preguntas', len(preguntas), 'frases', len(frases), 'audio %.1f MB' % (total / 1e6), 'faltan', len(faltan), 'preguntas sin audio', len(sin_audio), 'melodías sin grabar', len(sin_grabar))
+if ESTRICTO and (faltan or sin_audio or sin_grabar):
+    sys.exit('Faltan clips: %s' % ((faltan + sin_grabar)[:10],))

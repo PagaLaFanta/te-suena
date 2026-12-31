@@ -187,6 +187,8 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   text-align: center;
 }
 .nota-alerta { color: var(--bombilla); font-weight: 600; }
+.nota-creditos { font-size: 12.5px; margin: 0 0 12px; }
+.nota-creditos a { color: inherit; text-decoration: underline; }
 
 /* ---------- bombillas ---------- */
 

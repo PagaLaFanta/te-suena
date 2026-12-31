@@ -2,7 +2,7 @@
 const { navegador, abrir, comprueba } = require('./comun'); const fs = require('fs');
 (async () => {
   const b = await navegador(); const { p, errores } = await abrir(b, { vel: 1 });
-  const qc = JSON.parse(fs.readFileSync('qc_todo.json', 'utf8'));
+  const qc = JSON.parse(fs.readFileSync('../tts/qc_todo.json', 'utf8'));
   const r = await p.evaluate(async () => {
     const ctx = new AudioContext(); const out = { clips: {}, fallos: [] };
     const dec = async (buf, clave) => { if (!buf.byteLength) { out.fallos.push('vacío ' + clave); return; } try { const a = await ctx.decodeAudioData(buf); let pico = 0; const d = a.getChannelData(0); for (let i = 0; i < d.length; i += 7) pico = Math.max(pico, Math.abs(d[i])); out.clips[clave] = [a.duration, pico, a.sampleRate]; } catch (e) { out.fallos.push('no decodifica ' + clave); } };
@@ -14,11 +14,14 @@ const { navegador, abrir, comprueba } = require('./comun'); const fs = require('
     await Promise.all(partes.map(lote));
     out.melodias = TS_PREGUNTAS.filter(q => q.m).map(q => [q.id, !!TS_MELODIAS[q.m], TS_MELODIAS[q.m] ? TS_MELODIAS[q.m].notas.every(n => n[0] === 'REST' || [].concat(n[0]).every(x => /^[A-G][#b]?\d$/.test(x))) && TS_MELODIAS[q.m].notas.every(n => n[1] > 0) : false]);
     out.cats = TS_CATEGORIAS.map(c => c.id).filter(c => !TS_FRASES['cat_' + c]);
+    // grabaciones de las melodías y sintonías
+    for (const [k, m] of Object.entries(TS_MELODIAS)) { const res = await fetch('audio/m/' + k + '.mp3'); if (!res.ok) { out.fallos.push('falta la melodía ' + k); continue; } const a = await ctx.decodeAudioData(await res.arrayBuffer()); let pico = 0; for (let c = 0; c < a.numberOfChannels; c++) { const d = a.getChannelData(c); for (let i = 0; i < d.length; i += 5) pico = Math.max(pico, Math.abs(d[i])); } if (Math.abs(a.duration - m.d) > 0.3 || a.numberOfChannels !== 2 || pico < 0.3 || pico > 0.99 || m.id !== k) out.fallos.push('melodía rara ' + k + ' ' + a.duration.toFixed(1) + ' s, pico ' + pico.toFixed(2)); }
+    for (const k of ['entrada', 'fanfarria', 'acierto', 'fallo', 'listo']) { const res = await fetch('audio/x/' + k + '.mp3'); if (!res.ok) { out.fallos.push('falta la sintonía ' + k); continue; } const a = await ctx.decodeAudioData(await res.arrayBuffer()); if (a.duration < 0.8 || a.duration > 9) out.fallos.push('sintonía rara ' + k); }
     return out;
   });
   comprueba(r.fallos.length === 0, 'fallos: ' + r.fallos.slice(0, 8).join(' | '));
   comprueba(r.cats.length === 0, 'categorías sin frase: ' + r.cats);
-  comprueba(r.melodias.length === 15 && r.melodias.every(m => m[1] && m[2]), 'melodías: ' + JSON.stringify(r.melodias.filter(m => !m[1] || !m[2])));
+  comprueba(r.melodias.length === 25 && r.melodias.every(m => m[1] && m[2]), 'melodías: ' + JSON.stringify(r.melodias.filter(m => !m[1] || !m[2])));
   const claves = Object.keys(qc); const raros = [];
   comprueba(Object.keys(r.clips).length === claves.length, 'clips decodificados ' + Object.keys(r.clips).length + ' de ' + claves.length);
   let total = 0;

@@ -238,11 +238,13 @@ const pruebas = {
     await clic(p, 'cat-primaria'); await clic(p, 'modo-adultos');
     comprueba(await p.isDisabled('#btn-empezar') && (await p.textContent('#ajustes-aviso')).includes('solo hay 0 preguntas'), 'aviso de pocas preguntas: ' + await p.textContent('#ajustes-aviso'));
     await clic(p, 'modo-familiar'); await clic(p, 'cat-primaria'); await clic(p, 'cat-economia'); await clic(p, 'total-24');
-    comprueba(!(await p.isDisabled('#btn-empezar')) && (await p.textContent('#ajustes-aviso')).includes('hay 6 preguntas'), 'aviso de partida corta: ' + await p.textContent('#ajustes-aviso'));
-    // tres partidas seguidas con solo seis preguntas: se reciclan sin colgarse
+    const deEconomia = await p.evaluate(() => TS_PREGUNTAS.filter(q => q.c === 'economia' && q.d === 'familiar').length);
+    comprueba(deEconomia > 0 && deEconomia < 24, 'la prueba necesita menos de 24 preguntas familiares de economía: ' + deEconomia);
+    comprueba(!(await p.isDisabled('#btn-empezar')) && (await p.textContent('#ajustes-aviso')).includes('hay ' + deEconomia + ' preguntas'), 'aviso de partida corta: ' + await p.textContent('#ajustes-aviso'));
+    // tres partidas seguidas con las pocas preguntas que hay: se reciclan sin colgarse
     for (let k = 0; k < 3; k++) {
       await clic(p, k ? 'btn-revancha' : 'btn-empezar'); await espera(p, () => TSJuego.estado().pantalla === 'p-juego');
-      e = await est(p); comprueba(e.partida.rondas.length === 6 && new Set(e.partida.rondas.map(r => r.q)).size === 6, 'partida de seis');
+      e = await est(p); comprueba(e.partida.rondas.length === deEconomia && new Set(e.partida.rondas.map(r => r.q)).size === deEconomia, 'partida corta: ' + e.partida.rondas.length);
       await hastaElFinal(p);
     }
     await clic(p, 'btn-final-ajustes'); e = await est(p); comprueba(e.pantalla === 'p-ajustes', 'cambiar ajustes');
