@@ -22,17 +22,60 @@ const txt = n => n < 0 ? '\u2212' + Math.abs(n) : String(n);
       if (k >= ultimaEspecial) comprueba(x.tipo === 'normal', 'ronda especial en el tramo final: ' + (k + 1) + ' de ' + total + ' es ' + x.tipo);
       if (x.tipo === 'duelo') comprueba(x.a !== x.b && x.a < n && x.b < n, 'pareja de duelo');
       if (x.tipo === 'reto') comprueba(x.j < n, 'retado');
+      comprueba(x.tipo === 'reto' ? Array.isArray(x.op) : x.op === undefined, 'temas a elegir en la ronda ' + (k + 1));
     });
+    // temas a elegir en los retos: tres preguntas de temas distintos, con la suya entre ellas, y ninguna repetida en la partida
+    const cat = await p.evaluate(() => Object.fromEntries(TS_PREGUNTAS.map(q => [q.id, q.c])));
+    const extras = [];
+    e.partida.rondas.filter(x => x.op).forEach(x => {
+      comprueba(x.op.length === 3 && x.op.includes(x.q) && new Set(x.op.map(id => cat[id])).size === 3, 'temas del reto: ' + JSON.stringify(x.op));
+      x.op.filter(id => id !== x.q).forEach(id => extras.push(id));
+    });
+    comprueba(new Set(extras).size === extras.length && !extras.some(id => ids.includes(id)), 'preguntas de reto repetidas en la partida');
     comprueba(e.partida.rondas.filter(x => x.tipo === 'reto').length >= Math.floor(ultimaEspecial / 5) - 1 && e.partida.rondas.some(x => x.tipo === 'reto'), 'retos');
-    const modelo = Array.from({ length: n }, () => ({ puntos: 0, racha: 0, aciertos: 0, fallos: 0 }));
+    const modelo = Array.from({ length: n }, () => ({ puntos: 0, racha: 0, aciertos: 0, fallos: 0, mejor: 0 }));
+    let votaciones = 0;
     if (r() < 0.5) await clic(p, 'btn-saltar');
     let rondasJugadas = 0;
     for (;;) {
-      await enFase(p, ['leyendo', 'abierta']);
+      await enFase(p, ['votando', 'leyendo', 'abierta']);
       e = await est(p);
+      if (e.fase === 'votando') {
+        // reto: los demás votan el tema (o no), y sale el más votado
+        votaciones++;
+        const r0 = e.partida.rondas[e.partida.i], op = r0.op.slice();
+        const d0 = await p.evaluate(() => ({ zonas: ['pulsadores', 'juez', 'resultado', 'entrada', 'voto'].filter(z => !document.getElementById('zona-' + z).hidden), nombres: [...document.querySelectorAll('#voto-opciones .voto-nombre')].map(x => x.textContent), cartel: document.getElementById('cartel').textContent, cuenta: document.getElementById('voto-cuenta').textContent }));
+        comprueba(d0.zonas.join() === 'voto' && d0.nombres.length === op.length && new Set(d0.nombres).size === op.length && d0.cartel.startsWith('Reto'), 'pantalla de votación: ' + JSON.stringify(d0));
+        comprueba(d0.cuenta === 'Votos: 0 de ' + (n - 1), 'recuento inicial: ' + d0.cuenta);
+        const pre = await p.evaluate(j => { const a = TSJuego.estado().fase; document.getElementById('pulsador-' + j).dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', button: 0, bubbles: true, cancelable: true })); ['btn-acierto', 'btn-fallo', 'btn-siguiente', 'btn-ver', 'btn-deshacer', 'btn-nadie', 'btn-releer', 'btn-repetir'].forEach(id => document.getElementById(id).click()); return [a, TSJuego.estado().fase, TSJuego.estado().quien]; }, r0.j);
+        comprueba(pre[0] !== 'votando' || (pre[1] === 'votando' && pre[2] === null), 'se pudo pulsar durante la votación: ' + pre);
+        const modoVoto = elige(['todos', 'todos', 'algunos', 'nadie', 'cerrar']);
+        cuenta['voto-' + modoVoto] = (cuenta['voto-' + modoVoto] || 0) + 1;
+        const votos = op.map(() => 0);
+        const cuantos = modoVoto === 'todos' ? n - 1 + 2 : modoVoto === 'algunos' ? Math.floor(r() * (n - 1)) : modoVoto === 'cerrar' ? Math.floor(r() * 2) : 0;   // (con «todos» sobran dos toques: no deben contar)
+        for (let v = 0; v < cuantos; v++) {
+          const k = Math.floor(r() * op.length);
+          const contado = await p.evaluate(k => { const a = TSJuego.estado(); if (a.fase !== 'votando' || a.voto.elegida !== null) return null; const antes = a.voto.locales.length; document.getElementById('voto-' + k).click(); return TSJuego.estado().voto ? TSJuego.estado().voto.locales.length - antes : null; }, k);
+          if (contado === null) break;
+          comprueba(contado === (v < n - 1 ? 1 : 0), 'voto ' + (v + 1) + ' de ' + (n - 1) + ' contó ' + contado);
+          if (contado) votos[k]++;
+        }
+        if (modoVoto === 'cerrar') await p.evaluate(() => { if (TSJuego.estado().fase === 'votando') document.getElementById('btn-cerrar-voto').click(); });
+        await espera(p, i0 => { const a = TSJuego.estado(); return a.fase !== 'votando' || (a.voto && a.voto.elegida !== null) || a.partida.i !== i0; }, e.partida.i);
+        e = await est(p);
+        const r1 = e.partida.rondas[e.partida.i];
+        comprueba(r1.op === undefined && op.includes(r1.q), 'tras votar: ' + JSON.stringify(r1));
+        const max = Math.max(...votos);
+        comprueba(votos[op.indexOf(r1.q)] === max, 'no salió el tema más votado: ' + votos + ' → ' + op.indexOf(r1.q));
+        if (e.voto) comprueba(e.voto.suerte === (votos.filter(x => x === max).length > 1), 'empate mal señalado: ' + votos + ' ' + e.voto.suerte);
+        const idsAhora = e.partida.rondas.map(x => x.q); comprueba(new Set(idsAhora).size === idsAhora.length, 'pregunta repetida tras la votación');
+        await enFase(p, ['leyendo', 'abierta']);
+        e = await est(p);
+        comprueba(e.voto === null, 'la votación sigue abierta en la pregunta');
+      }
       const i = e.partida.i, ronda = e.partida.rondas[i];
       const puede = j => ronda.tipo === 'duelo' ? (j === ronda.a || j === ronda.b) : ronda.tipo === 'reto' ? j === ronda.j : true;
-      const dom = await p.evaluate(() => ({ dis: [...document.querySelectorAll('.pulsador')].map(x => x.disabled), nadie: document.getElementById('btn-nadie').hidden, num: document.getElementById('hud-numero').textContent, zonas: ['pulsadores', 'juez', 'resultado', 'entrada'].filter(z => !document.getElementById('zona-' + z).hidden) }));
+      const dom = await p.evaluate(() => ({ dis: [...document.querySelectorAll('.pulsador')].map(x => x.disabled), nadie: document.getElementById('btn-nadie').hidden, num: document.getElementById('hud-numero').textContent, zonas: ['pulsadores', 'juez', 'resultado', 'entrada', 'voto'].filter(z => !document.getElementById('zona-' + z).hidden) }));
       comprueba(dom.zonas.join() === 'pulsadores', 'zona visible ' + dom.zonas);
       comprueba(dom.num === (i + 1) + '/' + total, 'número de pregunta ' + dom.num);
       dom.dis.forEach((d, j) => comprueba(d === !puede(j), 'pulsador ' + j + ' habilitado mal'));
@@ -80,7 +123,7 @@ const txt = n => n < 0 ? '\u2212' + Math.abs(n) : String(n);
                 cuenta.deshacer = (cuenta.deshacer || 0) + 1;
                 await clic(p, 'btn-deshacer'); e = await est(p);
                 comprueba(e.fase === 'juzgando', 'tras deshacer: ' + e.fase);
-                e.partida.jugadores.forEach((jg, j) => comprueba(jg.puntos === modelo[j].puntos && jg.racha === modelo[j].racha && jg.aciertos === modelo[j].aciertos && jg.fallos === modelo[j].fallos, 'deshacer no restauró al jugador ' + j));
+                e.partida.jugadores.forEach((jg, j) => comprueba(jg.puntos === modelo[j].puntos && jg.racha === modelo[j].racha && jg.aciertos === modelo[j].aciertos && jg.fallos === modelo[j].fallos && jg.mejor === modelo[j].mejor, 'deshacer no restauró al jugador ' + j));
                 ac = !ac; await clic(p, ac ? 'btn-acierto' : 'btn-fallo');
               }
               resultado = { j: quien, acierto: ac };
@@ -89,10 +132,10 @@ const txt = n => n < 0 ? '\u2212' + Math.abs(n) : String(n);
         }
       }
       await enFase(p, ['resultado']);
-      if (resultado) { const m = modelo[resultado.j]; if (resultado.acierto) { m.racha++; m.aciertos++; m.puntos += 100 + (m.racha >= 3 ? 50 : 0); } else { m.racha = 0; m.fallos++; m.puntos -= 100; } }
+      if (resultado) { const m = modelo[resultado.j]; if (resultado.acierto) { m.racha++; m.aciertos++; m.mejor = Math.max(m.mejor, m.racha); m.puntos += 100 + (m.racha >= 3 ? 50 : 0); } else { m.racha = 0; m.fallos++; m.puntos -= 100; } }
       e = await est(p);
       comprueba(e.fase === 'resultado' && e.partida.resuelta === true, 'fase resultado');
-      e.partida.jugadores.forEach((jg, j) => comprueba(jg.puntos === modelo[j].puntos && jg.racha === modelo[j].racha && jg.aciertos === modelo[j].aciertos && jg.fallos === modelo[j].fallos, `ronda ${i + 1} jugador ${j}: ${JSON.stringify(jg)} vs ${JSON.stringify(modelo[j])} (${accion})`));
+      e.partida.jugadores.forEach((jg, j) => comprueba(jg.puntos === modelo[j].puntos && jg.racha === modelo[j].racha && jg.aciertos === modelo[j].aciertos && jg.fallos === modelo[j].fallos && jg.mejor === modelo[j].mejor && jg.pulsos >= 0 && jg.pulsos <= rondasJugadas + 1 && jg.msPulso >= 0, `ronda ${i + 1} jugador ${j}: ${JSON.stringify(jg)} vs ${JSON.stringify(modelo[j])} (${accion})`));
       const marc = await p.evaluate(() => [...document.querySelectorAll('.marca-puntos')].map(x => x.textContent));
       marc.forEach((t, j) => comprueba(t === txt(modelo[j].puntos), 'marcador ' + j + ': ' + t));
       const guardada = await p.evaluate(() => JSON.parse(localStorage.getItem('tesuena.partida.v1')));
@@ -114,9 +157,25 @@ const txt = n => n < 0 ? '\u2212' + Math.abs(n) : String(n);
     comprueba(ganadores > 1 ? fin.titulo === '¡Empate!' : fin.titulo.startsWith('¡Gana '), 'título final: ' + fin.titulo);
     for (let k = 1; k < fin.filas.length; k++) comprueba(Number(fin.filas[k][0]) >= Number(fin.filas[k - 1][0]), 'orden del final');
     comprueba(fin.filas.map(f => f[2]).join() === [...pts].sort((x, y) => y - x).map(txt).join(), 'puntos del final');
+    e = await est(p);
+    comprueba(votaciones === e.partida.rondas.filter(x => x.tipo === 'reto').length, 'retos sin votación: ' + votaciones);
+    // premios: contra el modelo, y se van descubriendo en la pantalla
+    const premios = await p.evaluate(() => TSJuego.premios());
+    const esperado = (id, valores, minimo) => { const max = Math.max(...valores); const js = valores.map((x, j) => x === max ? j : -1).filter(j => j >= 0); return max >= minimo && js.length < n ? js.join() : null; };
+    const dado = id => { const x = premios.find(q => q.id === id); return x ? x.js.join() : null; };
+    comprueba(dado('racha') === esperado('racha', modelo.map(m => m.mejor), 2), 'premio a la racha: ' + JSON.stringify(premios) + ' ' + JSON.stringify(modelo));
+    comprueba(dado('fallon') === esperado('fallon', modelo.map(m => m.fallos), 1), 'premio al fallón: ' + JSON.stringify(premios) + ' ' + JSON.stringify(modelo));
+    const rap = premios.find(q => q.id === 'rapido');
+    if (rap) { const minimo = e.partida.jugadores.some(j => j.pulsos >= 2) ? 2 : 1; const med = e.partida.jugadores.map(j => j.pulsos >= minimo ? Math.round(j.msPulso / j.pulsos / 100) : Infinity); comprueba(rap.js.join() === med.map((x, j) => x === Math.min(...med) ? j : -1).filter(j => j >= 0).join() && /^\d+,\d s de media al pulsar$/.test(rap.detalle), 'premio al más rápido: ' + JSON.stringify(rap) + ' ' + med); }
+    comprueba(premios.map(q => q.id).join() === ['rapido', 'racha', 'fallon'].filter(id => premios.some(q => q.id === id)).join(), 'orden de los premios');
+    await espera(p, k => document.querySelectorAll('#premios > li:not([hidden])').length === k, premios.length, 20000);
+    const filas = await p.evaluate(() => ({ oculto: document.getElementById('premios').hidden, t: [...document.querySelectorAll('#premios > li')].map(li => [li.querySelector('.premio-titulo').textContent, li.querySelector('.premio-nombres').textContent, li.querySelector('.premio-detalle').textContent]) }));
+    comprueba(filas.oculto === (premios.length === 0) && filas.t.length === premios.length, 'filas de premios: ' + JSON.stringify(filas));
+    premios.forEach((q, k) => comprueba(filas.t[k][0] === q.titulo && filas.t[k][2] === q.detalle && q.js.every(j => filas.t[k][1].includes(e.partida.jugadores[j].nombre)), 'fila del premio ' + q.id + ': ' + filas.t[k]));
+    cuenta.premios = (cuenta.premios || 0) + premios.length;
     // revancha: mismos jugadores, puntos a cero, preguntas distintas
     await clic(p, 'btn-revancha'); await enFase(p, ['leyendo']);
-    e = await est(p); comprueba(e.partida.jugadores.every(j => j.puntos === 0) && e.partida.i === 0, 'revancha');
+    e = await est(p); comprueba(e.partida.jugadores.every(j => j.puntos === 0 && j.mejor === 0 && j.pulsos === 0 && j.msPulso === 0 && j.fallos === 0) && e.partida.i === 0, 'revancha');
     const repetidas = e.partida.rondas.filter(x => ids.includes(x.q)).length;
     comprueba(errores.length === 0, 'errores de consola: ' + errores.slice(0, 5).join(' | '));
     console.log(`partida ${g + 1}: ${n} jugadores, ${total} preguntas, ${modo}; puntos ${pts.join('/')}; repetidas en la revancha ${repetidas}`);

@@ -3,7 +3,7 @@
 const { navegador, abrir, est, espera, enFase, pulsa, clic, comprueba, azar } = require('./comun');
 const { crearSala } = require('./salafalsa');
 const SEMILLA = Number(process.argv[2] || 1), PASOS = Number(process.argv[3] || 300);
-const FASES = [null, 'entrada', 'leyendo', 'abierta', 'respondiendo', 'juzgando', 'resultado'];
+const FASES = [null, 'entrada', 'votando', 'leyendo', 'abierta', 'respondiendo', 'juzgando', 'resultado'];
 const COL = ['amarillo', 'verde', 'azul', 'rojo', 'morado'];
 (async () => {
   const b = await navegador(); const sala = crearSala(); const r = azar(SEMILLA); const elige = v => v[Math.floor(r() * v.length)];
@@ -27,11 +27,11 @@ const COL = ['amarillo', 'verde', 'azul', 'rojo', 'morado'];
     else if (WEB && t < 0.96) { const m = elige(M); accion = 'mando:código'; codigoH = (await est(H.p)).sala; await m.p.evaluate(c => { const f = document.getElementById('unirse-codigo'); if (f && !f.hidden) { document.getElementById('codigo-sala').value = c; document.getElementById('btn-codigo').click(); } }, codigoH); }
     else { accion = 'esperar'; await H.p.waitForTimeout(40 + r() * 300); }
     hechos[accion] = (hechos[accion] || 0) + 1;
-    const v = await H.p.evaluate(() => { const e = TSJuego.estado(); const vis = id => !document.getElementById(id).hidden; return { pantalla: e.pantalla, act: [...document.querySelectorAll('.pantalla.activa')].map(x => x.id), fase: e.fase, rol: e.rol, pausa: e.enPausa, capaPausa: vis('capa-pausa'), capaDialogo: vis('capa-dialogo'), zonas: ['pulsadores', 'juez', 'resultado', 'entrada'].filter(z => vis('zona-' + z)), remotos: e.remotos, jug: e.partida ? e.partida.jugadores.map(j => [j.puntos, j.racha, j.aciertos, j.fallos, j.color]) : null, nJ: e.ajustes.jugadores.length, cols: e.ajustes.jugadores.map(j => j.color), quien: e.quien }; });
+    const v = await H.p.evaluate(() => { const e = TSJuego.estado(); const vis = id => !document.getElementById(id).hidden; return { pantalla: e.pantalla, act: [...document.querySelectorAll('.pantalla.activa')].map(x => x.id), fase: e.fase, rol: e.rol, pausa: e.enPausa, capaPausa: vis('capa-pausa'), capaDialogo: vis('capa-dialogo'), zonas: ['pulsadores', 'juez', 'resultado', 'entrada', 'voto'].filter(z => vis('zona-' + z)), remotos: e.remotos, jug: e.partida ? e.partida.jugadores.map(j => [j.puntos, j.racha, j.aciertos, j.fallos, j.color]) : null, nJ: e.ajustes.jugadores.length, cols: e.ajustes.jugadores.map(j => j.color), quien: e.quien }; });
     const ctx = ` [paso ${k}, ${accion}] ${JSON.stringify(v)}`;
     comprueba(v.act.length === 1 && v.act[0] === v.pantalla && FASES.includes(v.fase), 'pantalla o fase' + ctx);
     comprueba(v.pantalla === 'p-juego' ? v.fase !== null : v.fase === null, 'fase fuera de la partida' + ctx);
-    if (v.pantalla === 'p-juego') comprueba(v.zonas.join() === { entrada: 'entrada', leyendo: 'pulsadores', abierta: 'pulsadores', respondiendo: 'juez', juzgando: 'juez', resultado: 'resultado' }[v.fase], 'zona' + ctx);
+    if (v.pantalla === 'p-juego') comprueba(v.zonas.join() === { entrada: 'entrada', votando: 'voto', leyendo: 'pulsadores', abierta: 'pulsadores', respondiendo: 'juez', juzgando: 'juez', resultado: 'resultado' }[v.fase], 'zona' + ctx);
     comprueba(v.pausa === v.capaPausa || (v.pausa && v.capaDialogo), 'pausa' + ctx);
     comprueba(v.nJ >= 2 && v.nJ <= 5 && new Set(v.cols).size === v.nJ, 'jugadores en ajustes' + ctx);
     comprueba(new Set(v.remotos.map(x => x[0])).size === v.remotos.length && new Set(v.remotos.map(x => x[1])).size === v.remotos.length, 'un móvil con dos colores o un color con dos móviles' + ctx);

@@ -32,6 +32,8 @@
   const TRAMO_FINAL_MIN = 3;
   const SEG_PULSAR = 15;
   const SEG_RESPONDER = 10;
+  const SEG_VOTAR = 15;         // lo que tienen los demás para elegir el tema de un reto
+  const OPCIONES_RETO = 3;      // temas entre los que eligen
   const ARMADO_MS = 700;        // los pulsadores ignoran toques al aparecer la pregunta
   const GUARDA_MS = 450;        // tras cambiar de panel se ignoran toques de rebote
   const MIN_JUGADORES = 2;
@@ -97,10 +99,14 @@
   let pantalla = 'p-portada';
 
   // estado de la ronda (no se guarda: al recuperar una partida la ronda empieza de nuevo)
-  let fase = null;          // null | entrada | leyendo | abierta | respondiendo | juzgando | resultado
+  let fase = null;          // null | entrada | votando | leyendo | abierta | respondiendo | juzgando | resultado
   let armado = false;
   let quien = null;         // jugador que ha pulsado
   let ultimo = null;        // último juicio, para poder deshacerlo
+  let voto = null;          // votación del tema de un reto: { op, locales, remotos, elegida, suerte, narrado }
+  let tArmado = 0;          // cuándo se activaron los pulsadores: para saber quién pulsa más rápido
+  let tPausa = 0;
+  let premiosFinal = null;  // premios de la partida terminada, para los móviles
   let serie = 0;            // cambia en cada paso: invalida relojes y voces del paso anterior
   let relojes = [];
   let relojCuenta = null;
@@ -119,7 +125,8 @@
   const remotos = new Map();        // color -> móvil que lleva ese pulsador
   const toquesVistos = new Map();   // móvil -> último toque atendido
   const caidos = new Set();         // colores cuyo móvil se desconectó durante la partida
-  let mando = { sala: null, color: null, nombre: '', toque: null, n: 0, dentro: false };
+  let mando = { sala: null, color: null, nombre: '', toque: null, voto: null, n: 0, dentro: false };
+  let tListoMando = 0;              // cuándo se pudo pulsar en este móvil
   let vista = null;                 // lo último que se sabe de la partida a la que se ha unido este móvil
   let salasVistas = [];
   let avisoUnirse = '';
@@ -189,7 +196,7 @@
       if (!j || !Number.isInteger(j.color) || !COLORES[j.color] || colores.has(j.color)) return null;
       colores.add(j.color);
       j.nombre = limpiarNombre(j.nombre) || COLORES[j.color].nombre;
-      ['puntos', 'racha', 'aciertos', 'fallos'].forEach(function (campo) {
+      ['puntos', 'racha', 'aciertos', 'fallos', 'mejor', 'pulsos', 'msPulso'].forEach(function (campo) {
         if (!Number.isFinite(j[campo])) j[campo] = 0;
       });
     }
@@ -201,6 +208,13 @@
         if (!valido(r.a) || !valido(r.b) || r.a === r.b) return null;
       } else if (r.tipo === 'reto') {
         if (!valido(r.j)) return null;
+        // Temas entre los que eligen los demás (mientras no se haya votado).
+        if (r.op !== undefined) {
+          const bien = Array.isArray(r.op) && r.op.length >= 2 && r.op.length <= OPCIONES_RETO &&
+            new Set(r.op).size === r.op.length && r.op.indexOf(r.q) >= 0 &&
+            r.op.every(function (id) { return typeof id === 'string' && porId.has(id); });
+          if (!bien) delete r.op;
+        }
       } else if (r.tipo !== 'normal') {
         return null;
       }
@@ -479,9 +493,38 @@
     return elegido;
   }
 
+  // Temas entre los que los demás eligen la pregunta de un reto: la que ya le tocaba y otras
+  // de temas distintos que no estén en la partida. Devuelve los ids de las preguntas.
+  function opcionesDeReto(a, q0, ocupadas) {
+    const grupos = new Map();
+    banco(a).forEach(function (q) {
+      if (q.c === q0.c || ocupadas.has(q.id)) return;
+      if (!grupos.has(q.c)) grupos.set(q.c, []);
+      grupos.get(q.c).push(q);
+    });
+    // Mejor una que no haya salido aún y, como en todos los retos, de las difíciles.
+    const nota = function (q) { return (usadas.has(q.id) ? 0 : 2) + (q.d === 'adultos' ? 1 : 0); };
+    const candidatas = barajar(Array.from(grupos.keys())).map(function (c) {
+      const lista = barajar(grupos.get(c));
+      let mejor = lista[0];
+      lista.forEach(function (q) { if (nota(q) > nota(mejor)) mejor = q; });
+      return mejor;
+    });
+    // Primero los temas que tienen una pregunta difícil que ofrecer.
+    const op = [q0.id];
+    candidatas.filter(function (q) { return q.d === 'adultos'; })
+      .concat(candidatas.filter(function (q) { return q.d !== 'adultos'; }))
+      .slice(0, OPCIONES_RETO - 1).forEach(function (q) {
+        ocupadas.add(q.id);
+        op.push(q.id);
+      });
+    return barajar(op);
+  }
+
   function planificar(a) {
     const n = a.jugadores.length;
     const mazo = construirMazo(a, Math.min(a.total, banco(a).length));
+    const ocupadas = new Set(mazo.map(function (q) { return q.id; }));
     const pares = [];
     const todos = [];
     for (let x = 0; x < n; x++) {
@@ -509,7 +552,11 @@
         // El reto usa una pregunta difícil si queda alguna en el mazo.
         let k = mazo.findIndex(function (q) { return q.d === 'adultos'; });
         if (k < 0) k = 0;
-        rondas.push({ tipo: 'reto', j: retado, q: mazo.splice(k, 1)[0].id });
+        const q0 = mazo.splice(k, 1)[0];
+        const reto = { tipo: 'reto', j: retado, q: q0.id };
+        const op = opcionesDeReto(a, q0, ocupadas);
+        if (op.length >= 2) reto.op = op;
+        rondas.push(reto);
       } else {
         rondas.push({ tipo: 'normal', q: mazo.shift().id });
       }
@@ -705,9 +752,12 @@
   function clavesDeRonda(k) {
     const r = partida.rondas[k];
     if (!r) return [];
-    const q = porId.get(r.q);
-    const claves = ['f:cat_' + q.c, 'r:' + q.id];
-    claves.push(q.m ? 'm:' + q.m : 'p:' + q.id);
+    const claves = [];
+    // En un reto por votar puede salir cualquiera de los temas que se ofrecen.
+    (r.op || [r.q]).forEach(function (id) {
+      const q = porId.get(id);
+      claves.push('f:cat_' + q.c, 'r:' + q.id, q.m ? 'm:' + q.m : 'p:' + q.id);
+    });
     if (r.tipo === 'duelo') claves.push('f:duelo_' + parDeColores(r.a, r.b));
     if (r.tipo === 'reto') claves.push('f:reto_' + colorDe(r.j).id);
     return claves;
@@ -729,7 +779,7 @@
       v: 1,
       sala: salaId,
       jugadores: ajustes.jugadores.map(function (j) {
-        return { color: j.color, nombre: nombreDe(j), puntos: 0, racha: 0, aciertos: 0, fallos: 0 };
+        return { color: j.color, nombre: nombreDe(j), puntos: 0, racha: 0, aciertos: 0, fallos: 0, mejor: 0, pulsos: 0, msPulso: 0 };
       }),
       rondas: planificar(ajustes),
       i: 0,
@@ -759,9 +809,10 @@
 
   function entrarEnJuego(conBienvenida) {
     const fijas = ['correcto', 'incorrecto', 'tiempo_agotado', 'nadie_pulso', 'suma_100', 'suma_150',
-      'resta_100', 'enhorabuena', 'empate', 'ultima', 'escucha_melodia'];
+      'resta_100', 'enhorabuena', 'empate', 'ultima', 'escucha_melodia', 'reto_tema',
+      'premios', 'premio_rapido', 'premio_racha', 'premio_fallon'];
     partida.jugadores.forEach(function (j) {
-      fijas.push('pulsa_' + COLORES[j.color].id, 'gana_' + COLORES[j.color].id);
+      fijas.push('pulsa_' + COLORES[j.color].id, 'gana_' + COLORES[j.color].id, 'color_' + COLORES[j.color].id);
     });
     S.precargar(fijas.map(function (f) { return 'f:' + f; }));
     pintarPartida();
@@ -775,14 +826,18 @@
     armado = false;
     quien = null;
     ultimo = null;
+    voto = null;
     S.precargar(clavesDeRonda(partida.i));
     pintarEntrada();
     luego(S.fx.entrada() || 350, function () { narrar(['f:bienvenida'], 1600, empezarRonda); });
   }
 
-  function empezarRonda() {
+  function empezarRonda(trasVoto) {
+    // En un reto, antes de la pregunta los demás eligen el tema.
+    if (ronda().tipo === 'reto' && ronda().op && trasVoto !== true) { abrirVotacion(); return; }
     limpiarRonda();
     const r = ronda(), q = preguntaActual();
+    voto = null;
     fase = 'leyendo';
     armado = false;
     quien = null;
@@ -800,7 +855,7 @@
     const previas = [];
     if (partida.rondas.length > 1 && esUltima()) previas.push('f:ultima');
     if (r.tipo === 'duelo') previas.push('f:duelo_' + parDeColores(r.a, r.b));
-    if (r.tipo === 'reto') previas.push('f:reto_' + colorDe(r.j).id);
+    if (r.tipo === 'reto' && trasVoto !== true) previas.push('f:reto_' + colorDe(r.j).id);
     previas.push('f:cat_' + q.c);
     // En «Instrumentos» el anuncio del tema ya hace la pregunta.
     if (q.m && q.c !== 'instrumentos') previas.push('f:escucha_melodia');
@@ -813,10 +868,93 @@
     narrar(previas, 900, function () { pasoAnuncio = true; intentar(); });
   }
 
+  // ---------- reto: los demás eligen el tema ----------
+
+  function abrirVotacion() {
+    limpiarRonda();
+    const r = ronda();
+    fase = 'votando';
+    armado = false;
+    quien = null;
+    ultimo = null;
+    partida.resuelta = false;
+    guardarPartida();
+    llave = nuevaClave();
+    ultimoResultado = null;
+    voto = { op: r.op.slice(), locales: [], remotos: new Map(), elegida: null, suerte: false, narrado: false };
+    S.precargar(clavesDeRonda(partida.i));
+    pintarVotacion();
+    // Se puede votar mientras el presentador lo anuncia; la cuenta atrás empieza cuando termina.
+    narrar(['f:reto_' + colorDe(r.j).id, 'f:reto_tema'], 1200, function () {
+      voto.narrado = true;
+      const e = estadoVoto();
+      if (e.hechos >= e.total) cerrarVotacion(); else cuenta(SEG_VOTAR, cerrarVotacion);
+    });
+  }
+
+  // Quién falta por votar. Los que juegan con su móvil votan en él; el resto, en esta pantalla,
+  // un toque por persona.
+  function estadoVoto() {
+    const r = ronda();
+    let huecos = 0, moviles = 0;
+    partida.jugadores.forEach(function (jug, j) {
+      if (j === r.j || voto.remotos.has(j)) return;
+      if (remotos.has(jug.color)) moviles++; else huecos++;
+    });
+    const locales = Math.min(voto.locales.length, huecos);
+    return { huecos: huecos, faltanAqui: huecos - locales, faltanMoviles: moviles,
+      hechos: voto.remotos.size + locales, total: partida.jugadores.length - 1 };
+  }
+
+  function recuentoVotos() {
+    const n = voto.op.map(function () { return 0; });
+    voto.locales.slice(0, estadoVoto().huecos).forEach(function (k) { n[k]++; });
+    voto.remotos.forEach(function (k) { n[k]++; });
+    return n;
+  }
+
+  function votarAqui(k) {
+    if (fase !== 'votando' || !voto || voto.elegida !== null || T.enPausa()) return;
+    if (estadoVoto().faltanAqui <= 0) return;
+    voto.locales.push(k);
+    S.fx.tic(false);
+    vibrar(30);
+    revisarVotacion();
+  }
+
+  function revisarVotacion() {
+    refrescarVotacion();
+    const e = estadoVoto();
+    // Con todos los votos se cierra en cuanto el presentador termina de anunciarlo.
+    if (e.hechos >= e.total && voto.narrado) cerrarVotacion();
+  }
+
+  function cerrarVotacion() {
+    if (fase !== 'votando' || !voto || voto.elegida !== null) return;
+    limpiarRonda();
+    const n = recuentoVotos();
+    const max = Math.max.apply(null, n);
+    const empatadas = [];
+    n.forEach(function (x, k) { if (x === max) empatadas.push(k); });
+    // Con empate (o si nadie ha votado), a suertes entre los temas más votados.
+    voto.elegida = empatadas[Math.floor(Math.random() * empatadas.length)];
+    voto.suerte = empatadas.length > 1;
+    voto.cuenta = n;
+    const r = ronda();
+    voto.op.forEach(function (id, k) { if (k !== voto.elegida) S.soltar(id, porId.get(id).m); });
+    r.q = voto.op[voto.elegida];
+    delete r.op;
+    guardarPartida();
+    S.fx.listo();
+    refrescarVotacion();
+    luego(1600, function () { empezarRonda(true); });
+  }
+
   // Activa los pulsadores. Con aviso sonoro, salvo que vaya a sonar una melodía.
   function armar(conAviso) {
     if (armado) return;
     armado = true;
+    tArmado = performance.now();
     $('pulsadores').classList.remove('sin-armar');
     if (conAviso) S.fx.listo();
     difundir();
@@ -865,9 +1003,29 @@
     sonarMelodia();
   }
 
+  // «Repetir pregunta»: solo si la lee el presentador, y cuando ha terminado de leerla.
+  function pintarReleer() {
+    const cabe = !!partida && fase !== 'votando' && !preguntaActual().m && S.hayVoz();
+    $('btn-releer').hidden = !cabe;
+    $('btn-releer').disabled = fase !== 'abierta';
+  }
+
+  // El presentador lee otra vez la pregunta y la cuenta atrás vuelve a empezar.
+  function repetirPregunta() {
+    if (fase !== 'abierta' || preguntaActual().m || T.enPausa() || !S.hayVoz()) return;
+    limpiarRonda();
+    fase = 'leyendo';
+    pintarReleer();
+    ponerEstado('El presentador repite la pregunta', '');
+    marcos.panel.modo('baile');
+    difundir();
+    narrar(['p:' + preguntaActual().id], 0, abrirCuenta);
+  }
+
   function abrirCuenta() {
     if (fase !== 'leyendo') return;
     fase = 'abierta';
+    pintarReleer();
     $('panel-melodia').classList.remove('sonando');
     armar(true);   // si aún no lo estaban: el presentador ha terminado y ya se puede pulsar
     difundir();
@@ -916,12 +1074,21 @@
     relojCuenta = null;
   }
 
-  function pulsar(j) {
+  function pulsar(j, msEnSuMovil) {
     if (!partida || pantalla !== 'p-juego' || T.enPausa()) return;
     if (!armado || (fase !== 'leyendo' && fase !== 'abierta') || !puedePulsar(j)) return;
     limpiarRonda();
     fase = 'respondiendo';
     quien = j;
+    // Lo que ha tardado en pulsar, para el premio al más rápido. No cuentan los retos (no compite
+    // con nadie) ni las melodías (hay que escuchar un rato antes de saberla).
+    if (ronda().tipo !== 'reto' && !preguntaActual().m && tArmado) {
+      let ms = (performance.now() - tArmado) * T.VEL;
+      // Quien juega con su móvil manda lo que tardó allí: así no le perjudica el retraso de la red.
+      if (Number.isFinite(msEnSuMovil) && msEnSuMovil >= 0 && msEnSuMovil < ms) ms = msEnSuMovil;
+      partida.jugadores[j].pulsos++;
+      partida.jugadores[j].msPulso += Math.round(ms);
+    }
     const c = colorDe(j);
     S.fx.pulsador(j);
     vibrar(60);
@@ -949,11 +1116,12 @@
     fase = 'resultado';
     quien = j;
     const jug = partida.jugadores[j];
-    const antes = { puntos: jug.puntos, racha: jug.racha, aciertos: jug.aciertos, fallos: jug.fallos };
+    const antes = { puntos: jug.puntos, racha: jug.racha, aciertos: jug.aciertos, fallos: jug.fallos, mejor: jug.mejor };
     let delta;
     if (acierto) {
       jug.racha++;
       jug.aciertos++;
+      if (jug.racha > jug.mejor) jug.mejor = jug.racha;
       delta = PUNTOS_ACIERTO + (jug.racha >= RACHA_MINIMA ? BONUS_RACHA : 0);
     } else {
       jug.racha = 0;
@@ -1002,6 +1170,7 @@
     jug.racha = ultimo.antes.racha;
     jug.aciertos = ultimo.antes.aciertos;
     jug.fallos = ultimo.antes.fallos;
+    jug.mejor = ultimo.antes.mejor;
     quien = ultimo.j;
     ultimo = null;
     fase = 'juzgando';
@@ -1028,7 +1197,7 @@
   }
 
   function zona(nombre) {
-    ['pulsadores', 'juez', 'resultado', 'entrada'].forEach(function (z) {
+    ['pulsadores', 'juez', 'resultado', 'entrada', 'voto'].forEach(function (z) {
       $('zona-' + z).hidden = z !== nombre;
     });
     guarda();
@@ -1143,8 +1312,72 @@
       $('marca-' + j).classList.toggle('fuera', !dentro);
     });
     $('btn-nadie').hidden = r.tipo === 'reto';
+    pintarReleer();
     pintarMarcador(null);
     zona('pulsadores');
+  }
+
+  function cartelDeReto(j) {
+    const cartel = $('cartel');
+    cartel.textContent = '';
+    cartel.hidden = false;
+    cartel.className = 'cartel reto';
+    cartel.append(crear('strong', '', 'Reto'), nombreConColor(j), crear('span', 'cartel-contra', 'tiene que responder'));
+  }
+
+  function pintarVotacion() {
+    const r = ronda();
+    pintarCabecera(partida.i);
+    cartelDeReto(r.j);
+    $('panel-melodia').hidden = true;
+    $('panel-texto').hidden = false;
+    $('panel-texto').className = 'panel-texto corta';
+    ponerEstado('', '');
+    marcos.panel.modo('baile');
+    const caja = $('voto-opciones');
+    caja.textContent = '';
+    voto.op.forEach(function (id, k) {
+      const cat = catPorId.get(porId.get(id).c);
+      const b = crear('button', 'voto-opcion');
+      b.type = 'button';
+      b.id = 'voto-' + k;
+      b.style.setProperty('--c', cat.color);
+      b.append(crear('span', 'voto-nombre', cat.nombre), crear('span', 'voto-n', '0'));
+      b.addEventListener('click', function (e) {
+        if (performance.now() < guardaHasta && e.detail !== 0) return;
+        votarAqui(k);
+      });
+      caja.appendChild(b);
+    });
+    partida.jugadores.forEach(function (_, j) { $('marca-' + j).classList.remove('fuera'); });
+    pintarMarcador(null);
+    refrescarVotacion();
+    zona('voto');
+  }
+
+  function refrescarVotacion() {
+    const r = ronda(), e = estadoVoto();
+    const n = voto.cuenta || recuentoVotos();
+    const hecha = voto.elegida !== null;
+    $('panel-rotulo').textContent = hecha ? (voto.suerte ? 'Empate: se elige a suertes' : 'Tema elegido') : 'Reto para ' + partida.jugadores[r.j].nombre;
+    $('panel-texto').textContent = hecha ? catPorId.get(porId.get(voto.op[voto.elegida]).c).nombre : 'Los demás eligen el tema';
+    if (hecha) ponerEstado('', '');
+    voto.op.forEach(function (_, k) {
+      const b = $('voto-' + k);
+      b.disabled = hecha || e.faltanAqui <= 0;
+      b.classList.toggle('elegida', hecha && voto.elegida === k);
+      b.classList.toggle('descartada', hecha && voto.elegida !== k);
+      b.querySelector('.voto-n').textContent = String(n[k]);
+      b.setAttribute('aria-label', b.querySelector('.voto-nombre').textContent + ': ' + n[k] + (n[k] === 1 ? ' voto' : ' votos'));
+    });
+    let guia;
+    if (hecha) guia = 'Pregunta de ' + catPorId.get(porId.get(voto.op[voto.elegida]).c).nombre;
+    else if (e.faltanAqui > 0) guia = e.huecos === 1 ? 'Elige el tema' : 'Votad el tema: un toque cada uno';
+    else guia = e.faltanMoviles > 0 ? 'Faltan votos desde los móviles' : 'Votación completa';
+    $('voto-guia').textContent = guia;
+    $('voto-cuenta').textContent = hecha ? '' : 'Votos: ' + e.hechos + ' de ' + e.total;
+    $('btn-cerrar-voto').hidden = hecha;
+    difundir();
   }
 
   function nombreConColor(j) {
@@ -1213,9 +1446,71 @@
     return orden;
   }
 
+  // Premios de la partida: el más rápido al pulsar, la mejor racha y el que más ha fallado.
+  // Si lo comparten todos los jugadores, ese premio no se da.
+  function premios() {
+    const js = partida.jugadores;
+    const lista = [];
+    const dar = function (id, titulo, valor, medida, detalle) {
+      const quienes = [];
+      js.forEach(function (jug, j) { if (medida(jug) === valor) quienes.push(j); });
+      if (quienes.length && quienes.length < js.length) lista.push({ id: id, titulo: titulo, js: quienes, detalle: detalle });
+    };
+    // Con dos pulsaciones medidas como mínimo, si alguien las tiene: una sola puede ser suerte.
+    const minimo = js.some(function (j) { return j.pulsos >= 2; }) ? 2 : 1;
+    const decimas = function (j) { return j.pulsos >= minimo ? Math.round(j.msPulso / j.pulsos / 100) : -1; };
+    const medias = js.map(decimas).filter(function (x) { return x >= 0; });
+    if (medias.length) {
+      const mejor = Math.min.apply(null, medias);
+      dar('rapido', 'El más rápido', mejor, decimas, (mejor / 10).toFixed(1).replace('.', ',') + ' s de media al pulsar');
+    }
+    const racha = Math.max.apply(null, js.map(function (j) { return j.mejor; }));
+    if (racha >= 2) dar('racha', 'La mejor racha', racha, function (j) { return j.mejor; }, racha + ' aciertos seguidos');
+    const fallos = Math.max.apply(null, js.map(function (j) { return j.fallos; }));
+    if (fallos >= 1) dar('fallon', 'El más fallón', fallos, function (j) { return j.fallos; }, fallos + (fallos === 1 ? ' fallo' : ' fallos'));
+    return lista;
+  }
+
+  function pintarPremios(lista) {
+    const caja = $('premios');
+    caja.textContent = '';
+    caja.hidden = !lista.length;
+    lista.forEach(function (p) {
+      const li = crear('li', 'premio premio-' + p.id);
+      li.id = 'premio-' + p.id;
+      li.hidden = true;   // aparecen de uno en uno, cuando el presentador los anuncia
+      const nombres = crear('span', 'premio-nombres');
+      p.js.forEach(function (j, k) {
+        if (k) nombres.appendChild(document.createTextNode(k === p.js.length - 1 ? ' y ' : ', '));
+        nombres.appendChild(nombreConColor(j));
+      });
+      li.append(crear('span', 'premio-titulo', p.titulo), nombres, crear('span', 'premio-detalle', p.detalle));
+      li.setAttribute('aria-label', p.titulo + ': ' + p.js.map(function (j) { return partida.jugadores[j].nombre; }).join(', ') + ', ' + p.detalle);
+      caja.appendChild(li);
+    });
+  }
+
+  // Descubre los premios de uno en uno, al ritmo del presentador.
+  function anunciarPremios(lista, k) {
+    if (k >= lista.length) return;
+    const p = lista[k];
+    const uno = function () {
+      const li = $('premio-' + p.id);
+      li.hidden = false;
+      premiosFinal[p.id] = p.js;   // y cada móvil se entera del suyo
+      difundir();
+      try { li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* sin desplazamiento suave */ }
+      S.fx.tic(false);
+      const claves = ['f:premio_' + p.id].concat(p.js.map(function (j) { return 'f:color_' + colorDe(j).id; }));
+      narrar(claves, 1100, function () { anunciarPremios(lista, k + 1); });
+    };
+    if (k === 0) narrar(['f:premios'], 700, uno); else uno();
+  }
+
   function irAlFinal() {
     limpiarRonda();
     fase = null;
+    voto = null;
     guardada = null;
     Memoria.borrar(K_PARTIDA);
     soltarPantalla();
@@ -1251,11 +1546,15 @@
       lista.appendChild(li);
     });
 
+    const listaPremios = premios();
+    pintarPremios(listaPremios);
+    premiosFinal = {};
+
     mostrar('p-final');
     const trasFanfarria = S.fx.fanfarria() || 1500;
     lanzarConfeti(ganadores.map(function (o) { return COLORES[o.jug.color].css; }));
     const claves = [ganadores.length === 1 ? 'f:gana_' + COLORES[ganadores[0].jug.color].id : 'f:empate', 'f:enhorabuena'];
-    luego(trasFanfarria, function () { narrar(claves, 0, function () {}); });
+    luego(trasFanfarria, function () { narrar(claves, 600, function () { anunciarPremios(listaPremios, 0); }); });
   }
 
   let confetiVivo = 0;
@@ -1328,6 +1627,7 @@
   function pausar() {
     if (!enJuego() || T.enPausa()) return;
     T.pausar();
+    tPausa = performance.now();
     S.suspender();
     pintarInterruptores();
     abrirCapa('capa-pausa');
@@ -1339,6 +1639,7 @@
     cerrarCapa('capa-pausa');
     S.reanudar();
     T.reanudar();
+    if (tPausa) { tArmado += performance.now() - tPausa; tPausa = 0; }
     pedirPantallaEncendida();
     difundir();
   }
@@ -1347,6 +1648,7 @@
     cerrarCapa('capa-pausa');
     S.reanudar();
     T.reanudar();
+    tPausa = 0;
     accion();
     difundir();
   }
@@ -1354,6 +1656,7 @@
   function salirAPortada() {
     limpiarRonda();
     fase = null;
+    voto = null;
     soltarPantalla();
     // La partida queda guardada: se puede continuar desde la portada.
     guardada = sanearPartida(JSON.parse(JSON.stringify(partida)));
@@ -1442,8 +1745,20 @@
     if (fase && fase !== 'entrada') {
       e.tipo = ronda().tipo;
       e.puede = partida.jugadores.map(function (_, j) { return puedePulsar(j); });
+      // La pregunta, para que cada uno la lea en su móvil (en un reto, cuando ya se ha elegido el tema).
+      if (fase !== 'votando') e.q = ronda().q;
+    }
+    if (fase === 'votando' && voto) {
+      e.voto = {
+        j: ronda().j,
+        op: voto.op.map(function (id) { return porId.get(id).c; }),
+        n: voto.cuenta || recuentoVotos(),
+        hecho: partida.jugadores.map(function (_, j) { return voto.remotos.has(j); }),
+        el: voto.elegida,
+      };
     }
     if (fase === 'resultado' && ultimoResultado) e.res = ultimoResultado;
+    if (pantalla === 'p-final' && premiosFinal) e.premios = premiosFinal;
     return e;
   }
 
@@ -1536,9 +1851,23 @@
         toquesVistos.set(id, marca);
         if (t.llave !== llave) return;   // toque de una pregunta anterior
         const j = partida.jugadores.findIndex(function (x) { return remotos.get(x.color) === id; });
-        if (j >= 0) listos.push(j);
+        if (j >= 0) listos.push({ j: j, ms: t.ms });
       });
-      barajar(listos).forEach(pulsar);
+      barajar(listos).forEach(function (x) { pulsar(x.j, x.ms); });
+    }
+
+    // Votos del tema de un reto.
+    if (enJuego() && fase === 'votando' && voto && voto.elegida === null) {
+      vivos.forEach(function (d, id) {
+        const v = d.voto;
+        if (!v || typeof v !== 'object' || v.llave !== llave) return;
+        if (!Number.isInteger(v.k) || v.k < 0 || v.k >= voto.op.length) return;
+        const j = partida.jugadores.findIndex(function (x) { return remotos.get(x.color) === id; });
+        if (j < 0 || j === ronda().j || voto.remotos.has(j)) return;
+        voto.remotos.set(j, v.k);
+      });
+      // (también si alguien se ha conectado o desconectado: cambia quién vota en esta pantalla)
+      revisarVotacion();
     }
 
     if (cambio) {
@@ -1659,7 +1988,7 @@
   // ---------- mando: este móvil es el pulsador de un jugador ----------
 
   function mandoVacio(nombre) {
-    return { sala: null, color: null, nombre: nombre || '', toque: null, n: 0, dentro: false };
+    return { sala: null, color: null, nombre: nombre || '', toque: null, voto: null, n: 0, dentro: false };
   }
 
   function guardarMando() {
@@ -1669,7 +1998,7 @@
   function publicarMando() {
     if (!canal) return;
     if (mando.color === null || !mando.sala) { canal.publicar(null); return; }
-    canal.publicar({ rol: 'jugador', v: 1, sala: mando.sala, c: mando.color, n: mando.nombre, toque: mando.toque });
+    canal.publicar({ rol: 'jugador', v: 1, sala: mando.sala, c: mando.color, n: mando.nombre, toque: mando.toque, voto: mando.voto });
   }
 
   // Lee con desconfianza lo que publica el móvil que lleva la partida.
@@ -1705,7 +2034,25 @@
       tipo: e.tipo === 'duelo' || e.tipo === 'reto' ? e.tipo : 'normal',
       puede: js.map(function (_, k) { return !Array.isArray(e.puede) || e.puede[k] === true; }),
       res: null,
+      q: typeof e.q === 'string' && porId.has(e.q) ? e.q : null,
+      voto: null,
+      premios: null,
     };
+    const v = e.voto;
+    if (v && typeof v === 'object' && Array.isArray(v.op) && v.op.length >= 2 && v.op.length <= OPCIONES_RETO &&
+        v.op.every(function (c) { return typeof c === 'string' && catPorId.has(c); })) {
+      s.voto = {
+        j: indice(v.j),
+        op: v.op.slice(),
+        n: v.op.map(function (_, k) { return Array.isArray(v.n) && Number.isInteger(v.n[k]) && v.n[k] >= 0 ? v.n[k] : 0; }),
+        hecho: js.map(function (_, k) { return Array.isArray(v.hecho) && v.hecho[k] === true; }),
+        el: Number.isInteger(v.el) && v.el >= 0 && v.el < v.op.length ? v.el : null,
+      };
+    }
+    if (e.premios && typeof e.premios === 'object') {
+      const lista = function (x) { return Array.isArray(x) ? x.filter(function (j) { return indice(j) !== null; }) : []; };
+      s.premios = { rapido: lista(e.premios.rapido), racha: lista(e.premios.racha), fallon: lista(e.premios.fallon) };
+    }
     if (e.res && typeof e.res === 'object') {
       s.res = { tipo: String(e.res.tipo), j: indice(e.res.j), delta: Number.isFinite(e.res.delta) ? e.res.delta : 0 };
     }
@@ -1870,6 +2217,91 @@
   }
 
   // k: posición de este jugador en la partida, o -1 si ahora no se sabe.
+  // Marcador de todos, en pequeño, en el móvil de cada jugador.
+  function pintarMarcadorMando(k) {
+    const ul = $('mando-marcador');
+    const ver = k >= 0 && vista.etapa !== 'sala';
+    ul.hidden = !ver;
+    if (!ver) return;
+    const firma = k + '/' + vista.jugadores.map(function (j) { return j.c + ':' + j.n + ':' + j.p; }).join('|');
+    if (ul.dataset.firma === firma) return;
+    ul.dataset.firma = firma;
+    ul.dataset.n = String(vista.jugadores.length);
+    ul.textContent = '';
+    const puntos = vista.jugadores.map(function (j) { return j.p; });
+    const max = Math.max.apply(null, puntos), min = Math.min.apply(null, puntos);
+    vista.jugadores.forEach(function (j, i) {
+      const li = crear('li', 'marca' + (i === k ? ' yo' : '') + (max > min && j.p === max ? ' lider' : ''));
+      li.style.setProperty('--c', COLORES[j.c].css);
+      li.style.setProperty('--tinta', COLORES[j.c].tinta);
+      li.append(crear('span', 'marca-nombre', j.n), crear('strong', 'marca-puntos', puntosTexto(j.p)));
+      li.setAttribute('aria-label', j.n + ': ' + puntosTexto(j.p) + ' puntos');
+      ul.appendChild(li);
+    });
+  }
+
+  // La pregunta escrita, para leerla sin mirar el móvil que lleva la partida.
+  function pintarPreguntaMando(dentro) {
+    const fases = ['leyendo', 'abierta', 'respondiendo', 'juzgando', 'resultado'];
+    const q = dentro && vista.etapa === 'jugando' && !vista.pausa && vista.q && fases.indexOf(vista.fase) >= 0 ? porId.get(vista.q) : null;
+    $('mando-pregunta').hidden = !q;
+    if (!q) return;
+    const tipo = vista.tipo === 'duelo' ? 'Duelo · ' : (vista.tipo === 'reto' ? 'Reto · ' : '');
+    $('mando-tema').textContent = tipo + catPorId.get(q.c).nombre;
+    $('mando-enunciado').textContent = q.p;
+    $('mando-enunciado').className = 'mando-enunciado' + (q.p.length > 90 ? ' larga' : '');
+    // La respuesta, solo cuando ya se ha resuelto la pregunta.
+    const hecha = vista.fase === 'resultado';
+    $('mando-respuesta').hidden = !hecha;
+    $('mando-respuesta').textContent = hecha ? 'Respuesta: ' + q.r : '';
+  }
+
+  // Los temas del reto: quien no es el retado elige uno en su móvil.
+  function pintarVotoMando(k) {
+    const caja = $('mando-voto');
+    const v = k >= 0 && vista.etapa === 'jugando' && !vista.pausa && vista.fase === 'votando' ? vista.voto : null;
+    caja.hidden = !v;
+    $('mando-boton').hidden = !!v;
+    if (!v) return;
+    const firma = vista.llave + '/' + v.op.join();
+    if (caja.dataset.firma !== firma) {
+      caja.dataset.firma = firma;
+      caja.textContent = '';
+      v.op.forEach(function (c, i) {
+        const cat = catPorId.get(c);
+        const b = crear('button', 'voto-opcion');
+        b.type = 'button';
+        b.id = 'mando-voto-' + i;
+        b.style.setProperty('--c', cat.color);
+        b.append(crear('span', 'voto-nombre', cat.nombre), crear('span', 'voto-n', '0'));
+        b.addEventListener('click', function () { votarMando(i); });
+        caja.appendChild(b);
+      });
+    }
+    const mio = mando.voto && mando.voto.llave === vista.llave ? mando.voto.k : null;
+    v.op.forEach(function (_, i) {
+      const b = caja.children[i];
+      b.disabled = v.j === k || mio !== null || v.el !== null;
+      b.classList.toggle('mia', mio === i && v.el === null);
+      b.classList.toggle('elegida', v.el === i);
+      b.classList.toggle('descartada', v.el !== null && v.el !== i);
+      b.querySelector('.voto-n').textContent = String(v.n[i]);
+    });
+  }
+
+  function votarMando(i) {
+    if (rol !== 'jugador' || !vista || !canal || vista.fase !== 'votando' || !vista.voto) return;
+    const k = miHueco();
+    if (k < 0 || vista.voto.j === k || vista.voto.el !== null) return;
+    if (mando.voto && mando.voto.llave === vista.llave) return;   // un voto por persona
+    mando.voto = { llave: vista.llave, k: i };
+    publicarMando();
+    S.desbloquear();
+    S.fx.tic(false);
+    vibrar(40);
+    pintarMando();
+  }
+
   function pintarPulsador(k) {
     const c = COLORES[mando.color];
     const seccion = $('p-mando');
@@ -1889,9 +2321,23 @@
       estado = 'final';
       aviso = 'Fin de la partida. Has quedado en el puesto ' + (mejores + 1) + ' con ' + puntosTexto(yo.p) + ' puntos.';
       texto = mejores === 0 ? '¡Bien!' : String(mejores + 1);
+      const mios = [];
+      if (vista.premios) {
+        if (vista.premios.rapido.indexOf(k) >= 0) mios.push('al más rápido');
+        if (vista.premios.racha.indexOf(k) >= 0) mios.push('a la mejor racha');
+        if (vista.premios.fallon.indexOf(k) >= 0) mios.push('al más fallón');
+      }
+      if (mios.length) aviso += ' Te llevas el premio ' + (mios.length > 1 ? mios.slice(0, -1).join(', ') + ' y ' : '') + mios[mios.length - 1] + '.';
     } else if (yo && vista.pausa) {
       aviso = 'Partida en pausa';
       texto = 'Pausa';
+    } else if (yo && vista.fase === 'votando' && vista.voto) {
+      const v = vista.voto;
+      if (v.el !== null) aviso = 'Tema elegido: ' + catPorId.get(v.op[v.el]).nombre;
+      else if (v.j === k) aviso = '¡Reto para ti! Los demás eligen el tema.';
+      else if (mando.voto && mando.voto.llave === vista.llave) aviso = 'Has votado. Esperando a los demás…';
+      else aviso = 'Elige el tema del reto' + (v.j !== null ? ' de ' + vista.jugadores[v.j].n : '');
+      texto = 'Reto';
     } else if (yo && (vista.fase === 'entrada' || vista.fase === null)) {
       // (sin fase todavía: la partida acaba de arrancar en el otro móvil)
       aviso = 'Empieza la partida';
@@ -1950,7 +2396,11 @@
       // Aviso de que ya se puede pulsar.
       S.fx.listo();
       vibrar(30);
+      tListoMando = performance.now();
     }
+    pintarMarcadorMando(yo ? k : -1);
+    pintarPreguntaMando(!!yo);
+    pintarVotoMando(yo ? k : -1);
     boton.dataset.estado = estado;
     boton.disabled = !(estado === 'listo' || estado === 'enviado');
     $('mando-texto').textContent = texto;
@@ -1961,7 +2411,9 @@
     if (rol !== 'jugador' || !vista || !canal || $('mando-boton').disabled) return;
     if (miHueco() < 0) return;
     mando.n++;
-    mando.toque = { id: mando.n + '-' + Date.now().toString(36), llave: vista.llave };
+    // (con lo que ha tardado en pulsar desde que pudo, para el premio al más rápido)
+    mando.toque = { id: mando.n + '-' + Date.now().toString(36), llave: vista.llave,
+      ms: tListoMando ? Math.round((performance.now() - tListoMando) * T.VEL) : null };
     publicarMando();
     S.desbloquear();
     S.fx.pulsador(mando.color);
@@ -2141,6 +2593,8 @@
     alTocar('btn-pausa', pausar);
     alTocar('btn-saltar', function () { if (fase === 'entrada') empezarRonda(); });
     alTocar('btn-nadie', function () { nadie(true); });
+    alTocar('btn-releer', repetirPregunta);
+    alTocar('btn-cerrar-voto', function () { if (!T.enPausa()) cerrarVotacion(); });
     alTocar('btn-repetir', repetirMelodia);
     alTocar('btn-ver', verRespuesta);
     alTocar('btn-acierto', function () { juzgar(true); });
@@ -2155,6 +2609,7 @@
       guardarAjustes();
       aplicarSonido();
       pintarInterruptores();
+      if (enJuego() && fase !== 'votando') pintarReleer();
     });
     alTocar('int-efectos', function () {
       ajustes.efectos = !ajustes.efectos;
@@ -2309,9 +2764,11 @@
     estado: function () {
       return { pantalla: pantalla, fase: fase, armado: armado, quien: quien, partida: partida, guardada: guardada, ajustes: ajustes, enPausa: T.enPausa(),
         rol: rol, redEstado: redEstado, sala: salaId, llave: llave, remotos: Array.from(remotos.entries()), mando: mando, vista: vista,
+        voto: voto ? { op: voto.op.slice(), locales: voto.locales.slice(), remotos: Array.from(voto.remotos.entries()), elegida: voto.elegida, suerte: voto.suerte } : null,
         enlace: enlaceDeSala(), tipoDeSala: canal ? canal.tipo : null };
     },
     planificar: function (a) { return planificar(a || ajustes); },
+    premios: function () { return premios(); },
     banco: function (a) { return banco(a || ajustes); },
   };
 

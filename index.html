@@ -184,11 +184,18 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </header>
+    <ul id="mando-marcador" class="marcador mando-marcador" aria-label="Marcador" hidden></ul>
     <div id="mando-nombre-caja" class="bloque" hidden>
       <label for="mando-campo" class="rotulo-campo">Tu nombre</label>
       <input type="text" id="mando-campo" class="campo" maxlength="12" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Escribe tu nombre">
     </div>
+    <div id="mando-pregunta" class="mando-pregunta" hidden>
+      <p id="mando-tema" class="mando-tema"></p>
+      <p id="mando-enunciado" class="mando-enunciado"></p>
+      <p id="mando-respuesta" class="mando-respuesta" hidden></p>
+    </div>
     <p id="mando-aviso" class="mando-aviso" role="status" aria-live="polite"></p>
+    <div id="mando-voto" class="mando-voto" hidden></div>
     <button type="button" id="mando-boton" class="mando-boton" data-estado="espera"><span id="mando-texto"></span></button>
   </section>
 
@@ -224,7 +231,20 @@
       <!-- pulsadores -->
       <div id="zona-pulsadores" class="zona-capa">
         <div id="pulsadores" class="pulsadores"></div>
-        <button type="button" id="btn-nadie" class="enlace enlace-zona">Nadie lo sabe</button>
+        <div class="zona-enlaces">
+          <button type="button" id="btn-releer" class="enlace enlace-zona" disabled>Repetir pregunta</button>
+          <button type="button" id="btn-nadie" class="enlace enlace-zona">Nadie lo sabe</button>
+        </div>
+      </div>
+
+      <!-- reto: los demás eligen el tema -->
+      <div id="zona-voto" class="zona-capa" hidden>
+        <p id="voto-guia" class="juez-guia"></p>
+        <div id="voto-opciones" class="voto-opciones"></div>
+        <div class="voto-pie">
+          <span id="voto-cuenta" class="voto-cuenta"></span>
+          <button type="button" id="btn-cerrar-voto" class="enlace enlace-zona">Cerrar votación</button>
+        </div>
       </div>
 
       <!-- alguien ha pulsado: responde y el juez decide -->
@@ -270,6 +290,7 @@
       <p class="final-antetitulo">Fin de la partida</p>
       <h2 id="final-titulo" class="final-titulo" tabindex="-1"></h2>
       <ol id="podio" class="podio"></ol>
+      <ul id="premios" class="premios" aria-label="Premios" hidden></ul>
       <ol id="clasificacion" class="clasificacion"></ol>
     </div>
     <footer class="pie-fijo">
@@ -319,8 +340,9 @@
       <li><strong>El presentador lee la pregunta.</strong> Cuando termina, suena un aviso, los pulsadores se encienden y quien sepa la respuesta pulsa. Solo cuenta el primero. Al crear la partida puedes elegir que se pueda pulsar desde el principio.</li>
       <li><strong>Responde en voz alta.</strong> Después tocad «Ver la respuesta» y marcad si acertó o falló.</li>
       <li><strong>Acertar suma 100 puntos y fallar resta 100.</strong> Con tres aciertos seguidos, cada acierto vale 150.</li>
-      <li><strong>Duelo:</strong> solo pueden pulsar dos jugadores. <strong>Reto:</strong> un jugador tiene que responder sí o sí. En las últimas preguntas no hay duelos ni retos: son para todos.</li>
-      <li><strong>Cada uno con su móvil:</strong> un móvil lleva la partida y lee las preguntas. Al crear la partida aparece el botón «Invitar por WhatsApp»; los demás abren ese enlace y eligen su color.</li>
+      <li><strong>Duelo:</strong> solo pueden pulsar dos jugadores. <strong>Reto:</strong> un jugador tiene que responder sí o sí, y los demás eligen el tema entre tres. En las últimas preguntas no hay duelos ni retos: son para todos.</li>
+      <li><strong>Al final hay premios:</strong> al más rápido al pulsar, a la mejor racha y al más fallón.</li>
+      <li><strong>Cada uno con su móvil:</strong> un móvil lleva la partida y lee las preguntas. Al crear la partida aparece el botón «Invitar por WhatsApp»; los demás abren ese enlace y eligen su color. En su móvil ven la pregunta, el marcador y su pulsador.</li>
     </ol>
     <p class="nota nota-creditos">Las melodías están grabadas a partir de partituras libres del Mutopia Project. <a href="https://github.com/PagaLaFanta/te-suena/blob/main/herramientas/musica/FUENTES.md" target="_blank" rel="noopener">Créditos de la música</a></p>
     <button type="button" id="btn-ayuda-cerrar" class="boton boton-principal boton-grande">Entendido</button>

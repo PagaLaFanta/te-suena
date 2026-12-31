@@ -9410,5 +9410,45 @@
 {
 "k": "f/reto_morado",
 "t": "¡Reto para Morado! Tiene que responder sí o sí."
+},
+{
+"k": "f/reto_tema",
+"t": "Sus rivales eligen el tema."
+},
+{
+"k": "f/premios",
+"t": "Y ahora… ¡los premios!"
+},
+{
+"k": "f/premio_rapido",
+"t": "El más rápido con el pulsador…"
+},
+{
+"k": "f/premio_racha",
+"t": "La mejor racha de aciertos…"
+},
+{
+"k": "f/premio_fallon",
+"t": "Y el más fallón de la partida…"
+},
+{
+"k": "f/color_amarillo",
+"t": "¡Amarillo!"
+},
+{
+"k": "f/color_verde",
+"t": "¡Verde!"
+},
+{
+"k": "f/color_azul",
+"t": "¡Azul!"
+},
+{
+"k": "f/color_rojo",
+"t": "¡Rojo!"
+},
+{
+"k": "f/color_morado",
+"t": "¡Morado!"
 }
 ]

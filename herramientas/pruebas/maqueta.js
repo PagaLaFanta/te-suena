@@ -39,6 +39,8 @@ const CAP = process.argv[3] === 'cap';
           document.querySelectorAll('#panel .bombillas i').forEach(l => { const c = l.getBoundingClientRect(); if (txt.width && c.left < txt.right && c.right > txt.left && c.top < txt.bottom && c.bottom > txt.top) out.push('bombilla sobre el texto'); });
           document.querySelectorAll('.marca-puntos, .hud-numero, .juez-quien, .res-titulo').forEach(e => { if (visible(e) && e.scrollWidth > e.clientWidth + 1) out.push('texto cortado: ' + e.className); });
         }
+        if (pant.id === 'p-final') document.querySelectorAll('.premio:not([hidden])').forEach(li => { const c = li.getBoundingClientRect(); if (c.left < -0.5 || c.right > W + 0.5) out.push('premio fuera de pantalla'); li.querySelectorAll('span').forEach(e => { const k = e.getBoundingClientRect(); if (k.left < c.left - 0.5 || k.right > c.right + 0.5 || k.top < c.top - 0.5 || k.bottom > c.bottom + 0.5) out.push('texto del premio fuera de su caja: ' + e.className); }); });
+        document.querySelectorAll('.voto-opcion').forEach(e => { if (!visible(e)) return; if (e.getBoundingClientRect().height < 38) out.push('tema a votar pequeño: ' + Math.round(e.getBoundingClientRect().height)); const n = e.querySelector('.voto-nombre'); if (n.scrollWidth > n.clientWidth + 1) out.push('tema cortado: ' + n.textContent); });
         if (capa) { const h = capa.querySelector('.hoja').getBoundingClientRect(); if (h.left < 0 || h.right > W || h.top < 0 || h.bottom > H) out.push('la hoja se sale'); }
         return [...new Set(out)];
       });
@@ -66,7 +68,25 @@ const CAP = process.argv[3] === 'cap';
     await pulsa(p, 1); await clic(p, 'btn-ver'); await revisa('juez-melodia'); await clic(p, 'btn-fallo'); await revisa('resultado-fallo');
     await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().armado); await pulsa(p, 4); await clic(p, 'btn-ver'); await revisa('juez-respuesta-larga'); await clic(p, 'btn-acierto'); await revisa('resultado-largo');
     await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().armado); await revisa('frase');
+    // reto con votación del tema: los nombres de tema más largos
+    await p.evaluate(() => {
+      const pa = TSJuego.estado().partida; const cats = [...TS_CATEGORIAS].sort((a, b) => b.nombre.length - a.nombre.length).slice(0, 3).map(c => c.id);
+      const op = cats.map(c => TS_PREGUNTAS.find(q => q.c === c && !q.m).id);
+      pa.rondas[4] = { tipo: 'reto', j: 0, q: op[0], op };
+    });
+    await pulsa(p, 2); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto'); await clic(p, 'btn-siguiente');
+    await espera(p, () => TSJuego.estado().fase === 'votando');
+    await revisa('votacion');
+    await p.tap('#voto-0'); await p.tap('#voto-2'); await p.tap('#voto-2');
+    await revisa('votacion-votos');
+    comprueba((await est(p)).voto.locales.length === 3, etiqueta + ' no se pudo votar con el dedo: ' + JSON.stringify((await est(p)).voto));
+    await espera(p, () => TSJuego.estado().armado, null, 60000); await revisa('reto-elegido');
+    // premios con muchos nombres largos
+    await p.evaluate(() => { const js = TSJuego.estado().partida.jugadores; js.forEach((j, k) => { j.mejor = k < 4 ? 5 : 0; j.fallos = k > 0 ? 12 : 0; j.pulsos = 3; j.msPulso = k === 1 ? 2400 : 9000; }); });
     await clic(p, 'btn-pausa'); await clic(p, 'btn-terminar'); await clic(p, 'dialogo-si'); await p.waitForTimeout(900); await revisa('final');
+    await espera(p, () => document.querySelectorAll('#premios > li:not([hidden])').length === 3, null, 60000);
+    await revisa('final-premios');
+    await p.evaluate(() => document.getElementById('premios').scrollIntoView({ block: 'end' })); await revisa('final-premios-abajo');
     comprueba(errores.length === 0, etiqueta + ' errores: ' + errores.join(' | '));
     await ctx.close();
   }

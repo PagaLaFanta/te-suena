@@ -80,7 +80,7 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
     max(16px, env(safe-area-inset-left));
 }
 .pantalla.activa { display: flex; }
-#p-portada, #p-final { overflow-y: auto; }
+#p-portada, #p-final, #p-mando { overflow-y: auto; }
 
 /* ---------- botones ---------- */
 
@@ -649,6 +649,54 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   text-align: center;
   text-wrap: balance;
 }
+/* marcador, pregunta y votación en el móvil de cada jugador */
+.mando-marcador { flex: 0 0 auto; }
+.marca.yo { background: var(--telon-2); box-shadow: inset 0 0 0 2px var(--c); }
+.mando-pregunta {
+  flex: 0 0 auto;
+  padding: 10px 14px 12px;
+  border-radius: 16px;
+  background: var(--telon);
+  text-align: center;
+}
+.mando-tema {
+  color: var(--bombilla);
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.mando-enunciado {
+  margin-top: 4px;
+  font-weight: 800;
+  font-size: clamp(17px, 4.9vw, 21px);
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.mando-enunciado.larga { font-size: clamp(15px, 4.3vw, 18px); }
+.mando-respuesta {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--crema);
+  color: #17112e;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+.mando-pregunta:not([hidden]) ~ .mando-aviso { min-height: 2.4em; font-size: 17px; }
+.mando-voto {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.mando-voto .voto-opcion { min-height: 56px; font-size: clamp(18px, 5.4vw, 24px); }
+.mando-voto .voto-nombre { white-space: normal; line-height: 1.15; }
+
 .mando-boton {
   flex: 1 1 0;
   min-height: 120px;
@@ -949,6 +997,56 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
 .sin-armar .pulsador { filter: saturate(0.45) brightness(0.62); }
 .pulsador:disabled { filter: saturate(0.12) brightness(0.34); cursor: not-allowed; }
 .enlace-zona { align-self: center; min-height: 34px; padding: 4px 12px; }
+.enlace:disabled { opacity: 0.4; text-decoration: none; cursor: default; }
+.zona-enlaces { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 4px; }
+.zona-enlaces .enlace-zona { padding: 4px 9px; }
+
+/* reto: los demás eligen el tema */
+#zona-voto { gap: 8px; }
+.voto-opciones {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.voto-opcion {
+  flex: 1 1 0;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px 5px 14px;
+  border: 0;
+  border-left: 8px solid var(--c);
+  border-radius: 14px;
+  background: var(--telon-2);
+  color: var(--crema);
+  font-weight: 800;
+  font-size: clamp(16px, 4.6vw, 20px);
+  text-align: left;
+  transition: opacity 0.2s, background-color 0.2s;
+}
+.voto-nombre { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voto-n {
+  min-width: 2em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  font-family: var(--f-rotulo);
+  font-weight: 400;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.voto-opcion:disabled { cursor: default; }
+.voto-opcion.mia { box-shadow: inset 0 0 0 3px var(--c); }
+.voto-opcion.elegida { background: var(--c); color: #17112e; }
+.voto-opcion.elegida .voto-n { background: rgba(255, 255, 255, 0.45); }
+.voto-opcion.descartada { opacity: 0.35; }
+.voto-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; }
+.voto-cuenta { color: var(--humo); font-weight: 600; font-size: 14px; }
+.voto-pie .enlace-zona { margin-left: auto; }
 
 .juez-quien {
   color: var(--c, var(--crema));
@@ -1083,6 +1181,28 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
 }
 .puesto-1 .podio-base { height: 104px; }
 .puesto-2 .podio-base { height: 74px; }
+.premios { display: flex; flex-direction: column; gap: 8px; }
+.premio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "titulo nombres" "detalle nombres";
+  align-items: center;
+  column-gap: 12px;
+  padding: 9px 14px 10px;
+  border-left: 6px solid var(--bombilla);
+  border-radius: 14px;
+  background: var(--telon);
+  animation: aparece 0.45s ease-out;
+}
+.premio-racha { border-left-color: var(--acierto); }
+.premio-fallon { border-left-color: var(--fallo); }
+.premio-titulo { grid-area: titulo; font-family: var(--f-rotulo); font-size: 16px; line-height: 1.15; text-transform: uppercase; }
+.premio-detalle { grid-area: detalle; color: var(--humo); font-size: 13px; }
+.premio-nombres { grid-area: nombres; max-width: 42vw; font-weight: 800; font-size: 17px; text-align: right; overflow-wrap: anywhere; }
+@keyframes aparece {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
 .clasificacion {
   display: flex;
   flex-direction: column;
@@ -1261,6 +1381,12 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   .pulsadores { gap: 9px; }
   .pulsador { min-height: 48px; border-radius: 18px; }
   .enlace-zona { min-height: 30px; padding: 2px 12px; font-size: 14px; }
+  #zona-voto { gap: 4px; }
+  .voto-opciones { gap: 5px; }
+  .zona .voto-opcion { min-height: 38px; padding-top: 3px; padding-bottom: 3px; border-radius: 12px; font-size: clamp(15px, 4.4vw, 18px); }
+  .voto-n { font-size: 14px; }
+  .voto-pie { min-height: 30px; }
+  .voto-cuenta { font-size: 13px; }
   .juez-quien { font-size: clamp(20px, 6vw, 26px); }
   .juez-guia, .res-puntos { font-size: 14px; }
   .res-titulo { font-size: clamp(19px, 5.6vw, 24px); }
@@ -1276,6 +1402,7 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
 
 /* Pantallas muy bajas en vertical: el marcador se queda en color y puntos. */
 @media (max-height: 520px) and (orientation: portrait) {
+  #voto-guia { display: none; }
   .marca { align-items: center; padding: 3px 4px; }
   .marca-nombre { display: none; }
   .cartel { padding: 3px 8px; font-size: 13px; }
@@ -1304,6 +1431,23 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   #p-juego .panel-estado { min-height: 22px; }
   #p-juego .panel-estado.cuenta { font-size: 21px; }
   #p-juego > .zona { grid-column: 2; grid-row: 1 / -1; }
+  #p-mando.activa {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    column-gap: 16px;
+  }
+  #p-mando > * { grid-column: 1; }
+  #p-mando > .mando-boton, #p-mando > .mando-voto { grid-column: 2; grid-row: 1 / -1; min-height: 0; margin-bottom: 0; }
+  #p-mando .mando-aviso { min-height: 0; font-size: 15px; }
+  #p-mando .marca { padding: 3px 4px 4px; }
+  #p-mando .marcador[data-n="4"] .marca-puntos { font-size: 14px; }
+  #p-mando .marcador[data-n="5"] .marca-puntos { font-size: 12px; }
+  #p-mando .mando-pregunta { padding: 6px 10px 8px; }
+  #p-mando .mando-enunciado { font-size: 15px; line-height: 1.2; }
+  #p-mando .mando-enunciado.larga { font-size: 14px; }
+  #p-mando .mando-respuesta { margin-top: 5px; padding: 4px 8px; font-size: 14px; }
+  #p-mando .mando-voto .voto-opcion { font-size: 18px; }
   #p-portada.activa { flex-direction: row; align-items: center; gap: 24px; }
   #p-portada .portada-barra { display: none; }
   #p-portada .portada-centro { flex: 1 1 0; }

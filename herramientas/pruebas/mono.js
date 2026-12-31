@@ -2,7 +2,7 @@
 // y que al final la partida todavía se puede terminar con normalidad.
 const { navegador, abrir, est, espera, enFase, pulsa, clic, comprueba, azar } = require('./comun');
 const SEMILLA = Number(process.argv[2] || 1), PASOS = Number(process.argv[3] || 500), VEL = Number(process.argv[4] || 20);
-const FASES = [null, 'entrada', 'leyendo', 'abierta', 'respondiendo', 'juzgando', 'resultado'];
+const FASES = [null, 'entrada', 'votando', 'leyendo', 'abierta', 'respondiendo', 'juzgando', 'resultado'];
 (async () => {
   const b = await navegador(); const r = azar(SEMILLA);
   const { p, errores } = await abrir(b, { vel: VEL, ancho: 360 + Math.floor(r() * 80), alto: 620 + Math.floor(r() * 240) });
@@ -25,8 +25,8 @@ const FASES = [null, 'entrada', 'leyendo', 'abierta', 'respondiendo', 'juzgando'
       const e = TSJuego.estado(); const vis = id => !document.getElementById(id).hidden;
       const act = [...document.querySelectorAll('.pantalla.activa')].map(x => x.id);
       return { pantalla: e.pantalla, act, fase: e.fase, pausa: e.enPausa, capaPausa: vis('capa-pausa'), capaDialogo: vis('capa-dialogo'), capaAyuda: vis('capa-ayuda'),
-        zonas: ['pulsadores', 'juez', 'resultado', 'entrada'].filter(z => vis('zona-' + z)), quien: e.quien, armado: e.armado,
-        jug: e.partida ? e.partida.jugadores.map(j => [j.puntos, j.racha, j.aciertos, j.fallos]) : null, i: e.partida ? e.partida.i : null, n: e.partida ? e.partida.rondas.length : null,
+        zonas: ['pulsadores', 'juez', 'resultado', 'entrada', 'voto'].filter(z => vis('zona-' + z)), quien: e.quien, armado: e.armado,
+        jug: e.partida ? e.partida.jugadores.map(j => [j.puntos, j.racha, j.aciertos, j.fallos, j.mejor, j.pulsos, j.msPulso]) : null, voto: e.voto, ops: e.partida ? e.partida.rondas.filter(x => x.op).length : 0, i: e.partida ? e.partida.i : null, n: e.partida ? e.partida.rondas.length : null,
         nJ: e.ajustes.jugadores.length, cols: e.ajustes.jugadores.map(j => j.color), desborde: document.documentElement.scrollWidth > window.innerWidth + 1, foco: document.activeElement && document.activeElement.id };
     });
     const ctx = ` [paso ${k}, ${accion}] ${JSON.stringify(v)}`;
@@ -34,7 +34,7 @@ const FASES = [null, 'entrada', 'leyendo', 'abierta', 'respondiendo', 'juzgando'
     comprueba(FASES.includes(v.fase), 'fase desconocida' + ctx);
     comprueba(v.pantalla === 'p-juego' ? v.fase !== null : v.fase === null, 'fase fuera de la partida' + ctx);
     if (v.pantalla === 'p-juego') {
-      const zonaEsperada = { entrada: 'entrada', leyendo: 'pulsadores', abierta: 'pulsadores', respondiendo: 'juez', juzgando: 'juez', resultado: 'resultado' }[v.fase];
+      const zonaEsperada = { entrada: 'entrada', votando: 'voto', leyendo: 'pulsadores', abierta: 'pulsadores', respondiendo: 'juez', juzgando: 'juez', resultado: 'resultado' }[v.fase];
       comprueba(v.zonas.join() === zonaEsperada, 'zona' + ctx);
       comprueba(v.i >= 0 && v.i < v.n, 'índice de ronda' + ctx);
       comprueba((v.fase === 'respondiendo' || v.fase === 'juzgando') ? v.quien !== null : true, 'quien' + ctx);
@@ -43,6 +43,8 @@ const FASES = [null, 'entrada', 'leyendo', 'abierta', 'respondiendo', 'juzgando'
     comprueba(!v.pausa || v.pantalla === 'p-juego', 'pausa fuera de la partida' + ctx);
     if (v.jug) v.jug.forEach(j => comprueba(j[0] % 50 === 0 && j[1] >= 0 && j[2] >= 0 && j[3] >= 0 && j[0] <= j[2] * 150 - j[3] * 100 && j[0] >= j[2] * 100 - j[3] * 100, 'puntuación imposible' + ctx));
     comprueba(v.nJ >= 2 && v.nJ <= 5 && new Set(v.cols).size === v.nJ, 'jugadores en ajustes' + ctx);
+    if (v.jug) v.jug.forEach(j => comprueba(j[4] >= j[1] && j[4] <= j[2] && j[5] >= 0 && j[6] >= 0 && Number.isInteger(j[5]) && Number.isInteger(j[6]), 'estadísticas imposibles' + ctx));
+    comprueba(v.fase === 'votando' ? v.voto !== null && v.ops >= 1 || (v.voto !== null && v.voto.elegida !== null) : true, 'votación fuera de sitio' + ctx);
     comprueba(!v.desborde, 'desborde horizontal' + ctx);
     comprueba(errores.length === 0, 'errores: ' + errores.slice(0, 4).join(' | ') + ctx);
     if (v.pantalla === 'p-final') finales++;

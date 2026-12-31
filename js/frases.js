@@ -57,5 +57,15 @@ window.TS_FRASES = {
   "duelo_azul_morado": [568944,581472],
   "reto_rojo": [581472,600480],
   "duelo_rojo_morado": [600480,613728],
-  "reto_morado": [613728,634176]
+  "reto_morado": [613728,634176],
+  "reto_tema": [634176,644688],
+  "premios": [644688,656928],
+  "premio_rapido": [656928,668448],
+  "premio_racha": [668448,678960],
+  "premio_fallon": [678960,689328],
+  "color_amarillo": [689328,695088],
+  "color_verde": [695088,698976],
+  "color_azul": [698976,704016],
+  "color_rojo": [704016,708336],
+  "color_morado": [708336,713088]
 };
