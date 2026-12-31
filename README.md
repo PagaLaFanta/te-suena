@@ -11,6 +11,8 @@ Concurso de preguntas con presentador para jugar en casa. Un móvil lleva la par
 
 Reglas: acertar suma 100 puntos y fallar resta 100; con tres aciertos seguidos cada acierto vale 150. Una de cada cuatro preguntas es un duelo entre dos jugadores y una de cada cinco, un reto para uno solo: sus rivales votan el tema entre tres (cada uno en su móvil, o con un toque por persona en la pantalla principal) y, si empatan, se elige a suertes entre los empatados. En el último cuarto de la partida no hay duelos ni retos. Al final se anuncian tres premios: al más rápido con el pulsador, a la mejor racha de aciertos y al más fallón.
 
+Modo por equipos: al preparar la partida, quien la lleva puede cambiar «Individual» por «Por equipos» y repartir a los jugadores entre los equipos Sol y Luna (con las flechas de cada jugador o con «Mezclar equipos al azar»). Cada jugador conserva su color y su pulsador, y sus puntos suman para su equipo; los duelos son siempre entre rivales, el tema de un reto lo vota el equipo contrario y gana el equipo que más suma. Los premios del final siguen siendo individuales.
+
 En su móvil, cada jugador ve la pregunta escrita, el marcador de todos y su pulsador. Si alguien no ha oído bien la pregunta, «Repetir pregunta» hace que el presentador la lea otra vez y la cuenta atrás vuelve a empezar.
 
 ## Cómo funciona

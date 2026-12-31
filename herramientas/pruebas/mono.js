@@ -27,7 +27,7 @@ const FASES = [null, 'entrada', 'votando', 'leyendo', 'abierta', 'respondiendo',
       return { pantalla: e.pantalla, act, fase: e.fase, pausa: e.enPausa, capaPausa: vis('capa-pausa'), capaDialogo: vis('capa-dialogo'), capaAyuda: vis('capa-ayuda'),
         zonas: ['pulsadores', 'juez', 'resultado', 'entrada', 'voto'].filter(z => vis('zona-' + z)), quien: e.quien, armado: e.armado,
         jug: e.partida ? e.partida.jugadores.map(j => [j.puntos, j.racha, j.aciertos, j.fallos, j.mejor, j.pulsos, j.msPulso]) : null, voto: e.voto, ops: e.partida ? e.partida.rondas.filter(x => x.op).length : 0, i: e.partida ? e.partida.i : null, n: e.partida ? e.partida.rondas.length : null,
-        nJ: e.ajustes.jugadores.length, cols: e.ajustes.jugadores.map(j => j.color), desborde: document.documentElement.scrollWidth > window.innerWidth + 1, foco: document.activeElement && document.activeElement.id };
+        nJ: e.ajustes.jugadores.length, cols: e.ajustes.jugadores.map(j => j.color), eqs: e.ajustes.jugadores.map(j => j.eq), pEq: !!(e.partida && e.partida.equipos), pEqs: e.partida ? e.partida.jugadores.map(j => j.eq) : [], cajas: e.pantalla === 'p-juego' ? document.querySelectorAll('#marcador > li.equipo').length : 0, desborde: document.documentElement.scrollWidth > window.innerWidth + 1, foco: document.activeElement && document.activeElement.id };
     });
     const ctx = ` [paso ${k}, ${accion}] ${JSON.stringify(v)}`;
     comprueba(v.act.length === 1 && v.act[0] === v.pantalla, 'pantalla activa' + ctx);
@@ -43,6 +43,7 @@ const FASES = [null, 'entrada', 'votando', 'leyendo', 'abierta', 'respondiendo',
     comprueba(!v.pausa || v.pantalla === 'p-juego', 'pausa fuera de la partida' + ctx);
     if (v.jug) v.jug.forEach(j => comprueba(j[0] % 50 === 0 && j[1] >= 0 && j[2] >= 0 && j[3] >= 0 && j[0] <= j[2] * 150 - j[3] * 100 && j[0] >= j[2] * 100 - j[3] * 100, 'puntuación imposible' + ctx));
     comprueba(v.nJ >= 2 && v.nJ <= 5 && new Set(v.cols).size === v.nJ, 'jugadores en ajustes' + ctx);
+    comprueba(v.eqs.every(x => x === 0 || x === 1) && (!v.pEq || (v.pEqs.includes(0) && v.pEqs.includes(1))) && v.cajas === (v.pantalla === 'p-juego' && v.pEq ? 2 : 0), 'equipos' + ctx);
     if (v.jug) v.jug.forEach(j => comprueba(j[4] >= j[1] && j[4] <= j[2] && j[5] >= 0 && j[6] >= 0 && Number.isInteger(j[5]) && Number.isInteger(j[6]), 'estadísticas imposibles' + ctx));
     comprueba(v.fase === 'votando' ? v.voto !== null && v.ops >= 1 || (v.voto !== null && v.voto.elegida !== null) : true, 'votación fuera de sitio' + ctx);
     comprueba(!v.desborde, 'desborde horizontal' + ctx);
@@ -61,7 +62,7 @@ const FASES = [null, 'entrada', 'votando', 'leyendo', 'abierta', 'respondiendo',
   e = await est(p);
   if (e.pantalla === 'p-portada') { if (e.guardada) await clic(p, 'btn-continuar'); else { await clic(p, 'btn-jugar'); } }
   e = await est(p);
-  if (e.pantalla === 'p-ajustes') { await clic(p, 'btn-cat-todas'); await clic(p, 'modo-mixto'); await clic(p, 'btn-empezar'); }
+  if (e.pantalla === 'p-ajustes') { await clic(p, 'btn-cat-todas'); await clic(p, 'modo-mixto'); if (e.ajustes.equipos) await clic(p, 'btn-mezclar'); await clic(p, 'btn-empezar'); }
   e = await est(p); comprueba(e.pantalla === 'p-juego' || e.pantalla === 'p-final', 'no se pudo volver a jugar: ' + e.pantalla);
   for (let k = 0; k < 260 && (await est(p)).pantalla !== 'p-final'; k++) {
     await enFase(p, FASES.slice(1), 20000);

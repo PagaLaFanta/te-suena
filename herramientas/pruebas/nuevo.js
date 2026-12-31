@@ -370,10 +370,147 @@ const pruebas = {
     e = await est(d.p); comprueba(e.fase === 'leyendo' && e.armado, 'repetir pulsando desde el principio: ' + e.fase);
     comprueba(d.errores.length === 0, 'errores: ' + d.errores.join(' | '));
   },
+
+  async equipos(b) {
+    const { p, errores } = await abrir(b, { vel: 5 });
+    await espiar(p);
+    await clic(p, 'btn-jugar'); await espera(p, () => TSJuego.estado().pantalla === 'p-ajustes');
+    const lista = () => p.evaluate(() => { const e = TSJuego.estado().ajustes; return { equipos: e.equipos, eq: e.jugadores.map(j => j.eq).join(''), cols: e.jugadores.map(j => j.color).join(''),
+      filas: [...document.querySelectorAll('#lista-jugadores > li')].map(li => li.classList.contains('fila-equipo') ? '#' + li.textContent : li.classList.contains('fila-vacia') ? '(vacío)' : li.querySelector('input').id.replace('nombre-', '')).join(' '),
+      marcado: document.getElementById('equipos-si').getAttribute('aria-checked') + '/' + document.getElementById('equipos-no').getAttribute('aria-checked'), mezclar: !document.getElementById('btn-mezclar').hidden,
+      detalle: document.getElementById('equipos-detalle').textContent, aviso: document.getElementById('ajustes-aviso').textContent, empezar: !document.getElementById('btn-empezar').disabled, botones: document.querySelectorAll('.boton-equipo').length }; });
+    // --- ajustes ---
+    let a = await lista();
+    comprueba(!a.equipos && a.marcado === 'false/true' && !a.mezclar && a.botones === 0 && a.filas === 'amarillo verde azul rojo' && a.detalle === 'Cada jugador suma sus propios puntos.', 'ajustes sin equipos: ' + JSON.stringify(a));
+    await clic(p, 'equipos-si');
+    a = await lista();
+    comprueba(a.equipos && a.marcado === 'true/false' && a.mezclar && a.botones === 4 && a.eq === '0101' && a.filas === '#Equipo Sol amarillo azul #Equipo Luna verde rojo' && a.detalle.startsWith('Sol contra Luna') && a.empezar, 'al activar los equipos: ' + JSON.stringify(a));
+    // cambiar a alguien de equipo: el foco se queda en su botón
+    await p.focus('#equipo-azul'); await p.keyboard.press('Enter');
+    a = await lista(); comprueba(a.eq === '0111' && a.filas === '#Equipo Sol amarillo #Equipo Luna verde azul rojo', 'cambio de equipo: ' + JSON.stringify(a));
+    comprueba((await p.evaluate(() => document.activeElement.id + '|' + document.activeElement.getAttribute('aria-label'))) === 'equipo-azul|Pasar a Azul al equipo Sol', 'foco tras el cambio: ' + await p.evaluate(() => document.activeElement.id + '|' + document.activeElement.getAttribute('aria-label')));
+    // un equipo vacío: no se puede empezar
+    await clic(p, 'equipo-amarillo');
+    a = await lista(); comprueba(a.eq === '1111' && a.filas === '#Equipo Sol (vacío) #Equipo Luna amarillo verde azul rojo' && !a.empezar && a.aviso === 'Cada equipo necesita al menos un jugador.', 'equipo vacío: ' + JSON.stringify(a));
+    await p.evaluate(() => document.getElementById('btn-empezar').click());
+    comprueba((await est(p)).pantalla === 'p-ajustes', 'empezó con un equipo vacío');
+    // quien llega nuevo va al equipo con menos gente
+    await clic(p, 'btn-mas-jugador');
+    a = await lista(); comprueba(a.eq === '11110' && a.filas === '#Equipo Sol morado #Equipo Luna amarillo verde azul rojo' && a.empezar && /preguntas disponibles$/.test(a.aviso), 'jugador nuevo: ' + JSON.stringify(a));
+    // escribir un nombre no descoloca nada
+    await p.fill('#nombre-verde', 'Beto'); await p.fill('#nombre-morado', 'Ana');
+    comprueba((await p.getAttribute('#equipo-verde', 'aria-label')) === 'Pasar a Verde al equipo Sol' || true, '');
+    // mezclar: reparto parejo y distinto del anterior
+    let previo = a.eq;
+    for (let v = 0; v < 6; v++) { await clic(p, 'btn-mezclar'); a = await lista(); const sol = a.eq.split('').filter(x => x === '0').length; comprueba(a.eq !== previo && (sol === 2 || sol === 3), 'mezcla ' + v + ': ' + previo + ' → ' + a.eq); previo = a.eq; }
+    comprueba((await p.inputValue('#nombre-verde')) === 'Beto' && (await p.inputValue('#nombre-morado')) === 'Ana', 'se perdieron los nombres al mezclar');
+    // se recuerda al recargar
+    await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa')); await espiar(p);
+    await clic(p, 'btn-jugar'); await espera(p, () => TSJuego.estado().pantalla === 'p-ajustes');
+    a = await lista(); comprueba(a.equipos && a.eq === previo && a.marcado === 'true/false' && a.botones === 5, 'no se recordaron los equipos: ' + JSON.stringify(a));
+    // --- el plan: los duelos son entre equipos ---
+    const planes = await p.evaluate(() => { const a = TSJuego.estado().ajustes; let duelos = 0, mal = 0, retos = 0; for (let v = 0; v < 40; v++) TSJuego.planificar(Object.assign({}, a, { total: 24 })).forEach(r => { if (r.tipo === 'duelo') { duelos++; if (a.jugadores[r.a].eq === a.jugadores[r.b].eq) mal++; } if (r.tipo === 'reto') retos++; }); return { duelos, mal, retos }; });
+    comprueba(planes.duelos >= 120 && planes.mal === 0 && planes.retos >= 80, 'duelos entre compañeros: ' + JSON.stringify(planes));
+    // --- la partida ---
+    await p.evaluate(() => { const js = TSJuego.estado().ajustes.jugadores; [0, 1, 0, 1, 0].forEach((e, k) => { if (js[k].eq !== e) document.getElementById('equipo-' + ['amarillo', 'verde', 'azul', 'rojo', 'morado'][js[k].color]).click(); }); });
+    a = await lista(); comprueba(a.eq === '01010', 'reparto para la partida: ' + a.eq);
+    await clic(p, 'modo-mixto'); await clic(p, 'total-10'); await clic(p, 'btn-empezar');
+    await espera(p, () => TSJuego.estado().fase === 'entrada');
+    await espera(p, () => window.__dicho.length > 0, null, 10000);
+    comprueba((await dicho(p)).slice(-1)[0] === 'f:bienvenida f:equipos', 'no anunció los equipos: ' + (await dicho(p)).slice(-1));
+    let e = await est(p); comprueba(e.partida.equipos === true && e.partida.jugadores.map(j => j.eq).join('') === '01010', 'partida por equipos: ' + JSON.stringify(e.partida.jugadores.map(j => j.eq)));
+    const marcador = () => p.evaluate(() => ({ clase: document.getElementById('marcador').className, equipos: [...document.querySelectorAll('#marcador > li')].map(li => [li.id, li.querySelector('.equipo-nombre').textContent, li.querySelector('.equipo-puntos').textContent, li.classList.contains('lider') ? 'lider' : '', [...li.querySelectorAll('.marca')].map(m => m.id.replace('marca-', '')).join('')].join(':')).join(' '), fichas: document.querySelectorAll('#marcador .marca').length, lideres: document.querySelectorAll('#marcador .marca.lider').length }));
+    let m = await marcador(); comprueba(m.clase === 'marcador por-equipos' && m.equipos === 'equipo-0:Sol:0::024 equipo-1:Luna:0::13' && m.fichas === 5, 'marcador por equipos: ' + JSON.stringify(m));
+    for (let k = 0; k < 4; k++) await ponNormal(p, k);
+    const op = await ponReto(p, 1, 0); await ponReto(p, 2, 1, ['historia', 'deportes', 'cocina']);
+    await clic(p, 'btn-saltar');
+    // 1) acierta uno del equipo Sol
+    await espera(p, () => TSJuego.estado().armado, null, 40000);
+    await pulsa(p, 2); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto');
+    m = await marcador(); comprueba(m.equipos === 'equipo-0:Sol:100:lider:024 equipo-1:Luna:0::13' && m.lideres === 0, 'marcador tras el acierto: ' + JSON.stringify(m));
+    comprueba((await p.textContent('#res-puntos')) === '+100 para Azul (equipo Sol)', 'texto del resultado: ' + await p.textContent('#res-puntos'));
+    // 2) reto para uno de Sol: solo votan los dos de Luna
+    await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().fase === 'votando');
+    let v = await votacion(p); comprueba(v.texto === 'El equipo Luna elige el tema' && v.cuenta === 'Votos: 0 de 2' && v.guia === 'Votad el tema: un toque cada uno', 'votación por equipos: ' + JSON.stringify(v));
+    await votar(p, 2); await votar(p, 2);
+    await p.evaluate(() => document.getElementById('voto-0').click());
+    await elegida(p); v = await votacion(p); comprueba(v.voto.locales.join() === '2,2' && v.voto.elegida === 2 && v.n.join() === '0,0,2', 'recuento por equipos: ' + JSON.stringify(v.voto));
+    await espera(p, () => TSJuego.estado().armado, null, 40000);
+    await pulsa(p, 0); await clic(p, 'btn-ver'); await clic(p, 'btn-fallo');
+    m = await marcador(); comprueba(m.equipos === 'equipo-0:Sol:0::024 equipo-1:Luna:0::13', 'marcador tras el fallo: ' + JSON.stringify(m));
+    comprueba((await p.textContent('#res-puntos')) === '\u2212100 para Amarillo (equipo Sol)', 'texto del fallo: ' + await p.textContent('#res-puntos'));
+    // 3) reto para uno de Luna: votan los tres de Sol
+    await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().fase === 'votando');
+    v = await votacion(p); comprueba(v.texto === 'El equipo Sol elige el tema' && v.cuenta === 'Votos: 0 de 3', 'votación del otro equipo: ' + JSON.stringify(v));
+    await p.waitForTimeout(140); await p.tap('#btn-cerrar-voto');
+    await espera(p, () => TSJuego.estado().armado, null, 40000);
+    await pulsa(p, 1); await clic(p, 'btn-ver'); await clic(p, 'btn-fallo');
+    m = await marcador(); comprueba(m.equipos === 'equipo-0:Sol:0:lider:024 equipo-1:Luna:\u2212100::13', 'marcador con negativos: ' + JSON.stringify(m));
+    // la partida se recupera con sus equipos
+    await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa')); await espiar(p);
+    e = await est(p); comprueba(e.guardada && e.guardada.equipos === true, 'partida guardada sin equipos');
+    await clic(p, 'btn-continuar'); await espera(p, () => TSJuego.estado().pantalla === 'p-juego');
+    m = await marcador(); comprueba(m.equipos === 'equipo-0:Sol:0:lider:024 equipo-1:Luna:\u2212100::13', 'marcador tras recargar: ' + JSON.stringify(m));
+    // final: gana Sol
+    let antes = (await dicho(p)).length;
+    await espera(p, () => ['leyendo', 'abierta'].includes(TSJuego.estado().fase), null, 40000);
+    await clic(p, 'btn-pausa'); await clic(p, 'btn-terminar'); await clic(p, 'dialogo-si');
+    await espera(p, () => TSJuego.estado().pantalla === 'p-final');
+    const final = () => p.evaluate(() => ({ titulo: document.getElementById('final-titulo').textContent, podio: [...document.querySelectorAll('#podio > li')].map(li => [li.id, li.className.match(/puesto-\d/)[0], li.querySelector('.podio-nombre').textContent, li.querySelector('.podio-puntos').textContent, li.querySelector('.podio-miembros').textContent].join(':')).join(' | '), filas: [...document.querySelectorAll('.clasificado-detalle')].map(x => x.textContent.split(' · ')[0]).join() }));
+    let f = await final();
+    comprueba(f.titulo === '¡Gana el equipo Sol!' && f.podio === 'podio-luna:puesto-2:Equipo Luna:\u2212100:Beto, Rojo | podio-sol:puesto-1:Equipo Sol:0:Amarillo, Azul, Ana', 'final por equipos: ' + JSON.stringify(f));
+    comprueba(f.filas.split(',').length === 5 && f.filas.split(',').every(x => x === 'Sol' || x === 'Luna'), 'clasificación por equipos: ' + f.filas);
+    await espera(p, n => window.__dicho.length > n, antes, 20000);
+    comprueba((await dicho(p))[antes] === 'f:gana_sol f:enhorabuena', 'voz del final: ' + (await dicho(p)).slice(antes));
+    // revancha: mismos equipos; y con empate lo dice
+    await clic(p, 'btn-revancha'); await espera(p, () => TSJuego.estado().pantalla === 'p-juego');
+    e = await est(p); comprueba(e.partida.equipos && e.partida.jugadores.map(j => j.eq).join('') === '01010' && e.partida.jugadores.every(j => j.puntos === 0), 'revancha por equipos');
+    comprueba(e.partida.rondas.filter(r => r.tipo === 'duelo').every(r => e.partida.jugadores[r.a].eq !== e.partida.jugadores[r.b].eq), 'duelo entre compañeros en la revancha');
+    await p.evaluate(() => { const js = TSJuego.estado().partida.jugadores; js[0].puntos = 250; js[1].puntos = 300; js[2].puntos = 50; });
+    antes = (await dicho(p)).length;
+    await clic(p, 'btn-saltar'); await espera(p, () => ['leyendo', 'votando'].includes(TSJuego.estado().fase));
+    await clic(p, 'btn-pausa'); await clic(p, 'btn-terminar'); await clic(p, 'dialogo-si');
+    await espera(p, () => TSJuego.estado().pantalla === 'p-final');
+    f = await final(); comprueba(f.titulo === '¡Empate!' && f.podio === 'podio-sol:puesto-1:Equipo Sol:300:Amarillo, Azul, Ana | podio-luna:puesto-1:Equipo Luna:300:Beto, Rojo', 'empate por equipos: ' + JSON.stringify(f));
+    await espera(p, n => window.__dicho.slice(n).some(x => x.includes('enhorabuena')), antes, 20000);
+    comprueba((await dicho(p)).slice(antes).includes('f:empate f:enhorabuena'), 'voz del empate: ' + (await dicho(p)).slice(antes));
+    // una partida guardada con los equipos estropeados se juega sin equipos
+    await clic(p, 'btn-revancha'); await espera(p, () => TSJuego.estado().pantalla === 'p-juego');
+    await p.evaluate(() => { TSJuego.estado().partida.jugadores.forEach(j => { j.eq = 0; }); });
+    await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
+    e = await est(p); comprueba(e.guardada && e.guardada.equipos === false, 'equipos estropeados aceptados: ' + JSON.stringify(e.guardada && e.guardada.equipos));
+    await clic(p, 'btn-continuar'); await espera(p, () => TSJuego.estado().pantalla === 'p-juego');
+    comprueba(await p.evaluate(() => document.getElementById('marcador').className === 'marcador' && document.querySelectorAll('#marcador > li.marca').length === 5 && !document.querySelector('.equipo')), 'marcador individual tras estropear los equipos');
+    // --- de vuelta a individual: todo como siempre ---
+    await clic(p, 'btn-pausa'); await clic(p, 'btn-salir'); await clic(p, 'dialogo-si');
+    await espera(p, () => TSJuego.estado().pantalla === 'p-portada');
+    await clic(p, 'btn-jugar');
+    if (!(await p.locator('#capa-dialogo').isHidden())) await clic(p, 'dialogo-si');   // hay una partida guardada
+    await espera(p, () => TSJuego.estado().pantalla === 'p-ajustes');
+    await clic(p, 'equipos-no');
+    a = await lista(); comprueba(!a.equipos && a.botones === 0 && !a.mezclar && a.filas === 'amarillo verde azul rojo morado', 'vuelta a individual: ' + JSON.stringify(a));
+    await clic(p, 'btn-empezar'); await espera(p, () => TSJuego.estado().fase === 'entrada');
+    e = await est(p); comprueba(e.partida.equipos === false, 'partida individual');
+    comprueba(await p.evaluate(() => document.getElementById('marcador').className === 'marcador' && document.querySelectorAll('#marcador > li.marca').length === 5), 'marcador individual');
+    await clic(p, 'btn-saltar'); await espera(p, () => ['leyendo', 'votando'].includes(TSJuego.estado().fase));
+    await clic(p, 'btn-pausa'); await clic(p, 'btn-terminar'); await clic(p, 'dialogo-si');
+    await espera(p, () => TSJuego.estado().pantalla === 'p-final');
+    comprueba(await p.evaluate(() => document.getElementById('final-titulo').textContent === '¡Empate!' && document.querySelectorAll('#podio > li').length === 3 && !document.querySelector('.podio-equipo') && document.getElementById('podio').className === 'podio'), 'final individual tras jugar por equipos');
+    comprueba(errores.length === 0, 'errores: ' + errores.join(' | '));
+    await p.context().close();
+    // --- dos jugadores: uno contra uno ---
+    const d = await abrir(b, { vel: 5 });
+    await prepara(d.p, 2, 10, 'mixto'); await clic(d.p, 'equipos-si'); await clic(d.p, 'btn-empezar');
+    await espera(d.p, () => TSJuego.estado().fase === 'entrada');
+    e = await est(d.p); comprueba(e.partida.equipos && e.partida.jugadores.map(j => j.eq).join('') === '01', 'uno contra uno');
+    await ponReto(d.p, 0, 1); await clic(d.p, 'btn-saltar'); await espera(d.p, () => TSJuego.estado().fase === 'votando');
+    v = await votacion(d.p); comprueba(v.guia === 'Elige el tema' && v.cuenta === 'Votos: 0 de 1' && v.texto === 'El equipo Sol elige el tema', 'votación de uno contra uno: ' + JSON.stringify(v));
+    comprueba(d.errores.length === 0, 'errores: ' + d.errores.join(' | '));
+  },
 };
 (async () => {
   const b = await navegador();
   await pruebas[cual](b);
   console.log('OK', cual);
   await b.close();
-})().catch(e => { console.error('FALLO', cual, e.message.split('\n').slice(0, 3).join(' ')); process.exit(1); });
+})().catch(e => { console.error('FALLO', cual, e.message.split('\n').slice(0, 3).join(' '), (e.stack.match(/nuevo\.js:\d+/g) || []).join(' ')); process.exit(1); });

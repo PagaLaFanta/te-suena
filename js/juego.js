@@ -20,6 +20,14 @@
     { id: 'morado', nombre: 'Morado', css: '#b06cf8', tinta: '#22073f' },
   ];
 
+  // Modo por equipos: dos, con nombre fijo para que el presentador pueda nombrarlos.
+  const EQUIPOS = [
+    { id: 'sol', nombre: 'Sol', css: '#ffd98a',
+      icono: '<svg class="icono-equipo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.7"/><path class="rayos" d="M12 1.9v3M12 19.1v3M1.9 12h3M19.1 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>' },
+    { id: 'luna', nombre: 'Luna', css: '#c3ceff',
+      icono: '<svg class="icono-equipo" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 14.4A9 9 0 0 1 9.6 3.4a9 9 0 1 0 11 11z"/></svg>' },
+  ];
+
   const PUNTOS_ACIERTO = 100;
   const PUNTOS_FALLO = -100;
   const RACHA_MINIMA = 3;       // desde el tercer acierto seguido hay premio
@@ -145,7 +153,8 @@
 
   function ajustesIniciales() {
     return {
-      jugadores: [0, 1, 2, 3].map(function (c) { return { color: c, nombre: '' }; }),
+      jugadores: [0, 1, 2, 3].map(function (c) { return { color: c, nombre: '', eq: c % 2 }; }),
+      equipos: false,   // por equipos (Sol contra Luna) o cada uno por su cuenta
       modo: 'familiar',
       total: 16,
       categorias: CATEGORIAS.map(function (c) { return c.id; }),
@@ -166,10 +175,11 @@
         if (!j || !Number.isInteger(j.color) || !COLORES[j.color]) return;
         if (vistos.has(j.color) || lista.length >= MAX_JUGADORES) return;
         vistos.add(j.color);
-        lista.push({ color: j.color, nombre: limpiarNombre(j.nombre) });
+        lista.push({ color: j.color, nombre: limpiarNombre(j.nombre), eq: j.eq === 0 || j.eq === 1 ? j.eq : lista.length % 2 });
       });
       if (lista.length >= MIN_JUGADORES) b.jugadores = lista;
     }
+    b.equipos = a.equipos === true;
     if (MODOS.indexOf(a.modo) >= 0) b.modo = a.modo;
     if (TOTALES.indexOf(a.total) >= 0) b.total = a.total;
     if (Array.isArray(a.categorias)) {
@@ -200,6 +210,9 @@
         if (!Number.isFinite(j[campo])) j[campo] = 0;
       });
     }
+    // Por equipos solo si cada jugador tiene el suyo y ninguno de los dos está vacío.
+    p.equipos = p.equipos === true && [0, 1].every(function (e) { return p.jugadores.some(function (j) { return j.eq === e; }); }) &&
+      p.jugadores.every(function (j) { return j.eq === 0 || j.eq === 1; });
     const valido = function (x) { return Number.isInteger(x) && x >= 0 && x < n; };
     for (let k = 0; k < p.rondas.length; k++) {
       const r = p.rondas[k];
@@ -230,6 +243,24 @@
   function guardarPartida() { if (partida) Memoria.guardar(K_PARTIDA, partida); }
 
   function nombreDe(j) { return j.nombre || COLORES[j.color].nombre; }
+  // ¿Tiene jugadores cada equipo? (lista de jugadores con su equipo en «eq»)
+  function equiposCompletos(js) {
+    return [0, 1].every(function (e) { return js.some(function (j) { return j.eq === e; }); });
+  }
+  // El equipo con menos gente: ahí entra quien llega nuevo.
+  function equipoCorto(js) {
+    const n = [0, 0];
+    js.forEach(function (j) { if (j.eq === 0 || j.eq === 1) n[j.eq]++; });
+    return n[1] < n[0] ? 1 : 0;
+  }
+  function puntosDeEquipo(js, e, campo) {
+    return js.reduce(function (t, j) { return t + (j.eq === e ? j[campo] : 0); }, 0);
+  }
+  function iconoEquipo(e) {
+    const s = crear('span', 'equipo-icono');
+    s.innerHTML = EQUIPOS[e].icono;
+    return s;
+  }
   function inicial(nombre) { return (nombre.trim().charAt(0) || '?').toUpperCase(); }
   function puntosTexto(n) { return n < 0 ? '\u2212' + Math.abs(n) : String(n); }
   function conSigno(n) { return n < 0 ? '\u2212' + Math.abs(n) : '+' + n; }
@@ -529,7 +560,9 @@
     const todos = [];
     for (let x = 0; x < n; x++) {
       todos.push(x);
-      for (let y = x + 1; y < n; y++) pares.push([x, y]);
+      for (let y = x + 1; y < n; y++) {
+        if (!a.equipos || a.jugadores[x].eq !== a.jugadores[y].eq) pares.push([x, y]);
+      }
     }
     const duelosVistos = [], retosVistos = [];
     const rondas = [];
@@ -595,7 +628,8 @@
     const activo = document.activeElement;
     const foco = activo && lista.contains(activo) ? { id: activo.id, a: activo.selectionStart, b: activo.selectionEnd } : null;
     lista.textContent = '';
-    ajustes.jugadores.forEach(function (j, pos) {
+    lista.classList.toggle('por-equipos', ajustes.equipos);
+    const fila = function (j, pos) {
       const c = COLORES[j.color];
       const li = crear('li', 'fila-jugador');
       li.style.setProperty('--c', c.css);
@@ -633,10 +667,42 @@
         pintarJugadores();
       });
       li.append(etiqueta, campo);
-      if (conMovil) li.appendChild(crear('span', 'fila-movil', 'Con su móvil'));
+      if (conMovil) li.appendChild(crear('span', 'fila-movil', ajustes.equipos ? 'Móvil' : 'Con su móvil'));
+      if (ajustes.equipos) {
+        const otro = EQUIPOS[1 - j.eq];
+        const cambiar = crear('button', 'boton-icono boton-equipo');
+        cambiar.type = 'button';
+        cambiar.id = 'equipo-' + c.id;
+        cambiar.dataset.eq = String(j.eq);
+        cambiar.setAttribute('aria-label', 'Pasar a ' + nombreDe(j) + ' al equipo ' + otro.nombre);
+        cambiar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M7 20l-4-4M7 20l4-4M17 20V4M17 4l-4 4M17 4l4 4"/></svg>';
+        cambiar.addEventListener('click', function () {
+          j.eq = 1 - j.eq;
+          guardarAjustes();
+          pintarJugadores();
+          const nuevo = $('equipo-' + c.id);
+          if (nuevo) { try { nuevo.focus({ preventScroll: true }); } catch (e) { /* sin foco */ } }
+        });
+        li.appendChild(cambiar);
+      }
       li.appendChild(quitar);
       lista.appendChild(li);
-    });
+    };
+    if (ajustes.equipos) {
+      EQUIPOS.forEach(function (eq, e) {
+        const titulo = crear('li', 'fila-equipo');
+        titulo.id = 'titulo-equipo-' + eq.id;
+        titulo.style.setProperty('--e', eq.css);
+        titulo.append(iconoEquipo(e), crear('span', 'fila-equipo-nombre', 'Equipo ' + eq.nombre));
+        lista.appendChild(titulo);
+        let hay = false;
+        ajustes.jugadores.forEach(function (j, pos) { if (j.eq === e) { hay = true; fila(j, pos); } });
+        if (!hay) lista.appendChild(crear('li', 'fila-vacia nota', 'Sin jugadores: pasa a alguien a este equipo.'));
+      });
+    } else {
+      ajustes.jugadores.forEach(fila);
+    }
+    $('btn-mezclar').hidden = !ajustes.equipos;
     const lleno = ajustes.jugadores.length >= MAX_JUGADORES;
     $('btn-mas-jugador').disabled = lleno;
     $('btn-mas-jugador').textContent = lleno ? 'Máximo de ' + MAX_JUGADORES + ' jugadores' : 'Añadir jugador';
@@ -644,6 +710,7 @@
       const campo = $(foco.id);
       try { campo.focus({ preventScroll: true }); campo.setSelectionRange(foco.a, foco.b); } catch (e) { /* sin cursor */ }
     }
+    pintarAvisoAjustes();
     difundir();
   }
 
@@ -657,6 +724,12 @@
     document.querySelectorAll('#grupo-esperar button').forEach(function (b) {
       b.setAttribute('aria-checked', String((b.dataset.esperar === '1') === ajustes.esperar));
     });
+    document.querySelectorAll('#grupo-equipos button').forEach(function (b) {
+      b.setAttribute('aria-checked', String((b.dataset.equipos === '1') === ajustes.equipos));
+    });
+    $('equipos-detalle').textContent = ajustes.equipos
+      ? 'Sol contra Luna: los puntos de cada jugador suman para su equipo. Con las flechas se cambia a alguien de equipo.'
+      : 'Cada jugador suma sus propios puntos.';
     $('esperar-detalle').textContent = ajustes.esperar ? TEXTO_ESPERAR.si : TEXTO_ESPERAR.no;
     $('modo-detalle').textContent = TEXTO_MODO[ajustes.modo];
   }
@@ -688,7 +761,10 @@
     const hay = banco(ajustes).length;
     const aviso = $('ajustes-aviso');
     let texto, puede = true;
-    if (!ajustes.categorias.length) {
+    if (ajustes.equipos && !equiposCompletos(ajustes.jugadores)) {
+      texto = 'Cada equipo necesita al menos un jugador.';
+      puede = false;
+    } else if (!ajustes.categorias.length) {
       texto = 'Elige al menos una categoría.';
       puede = false;
     } else if (hay < MIN_PREGUNTAS) {
@@ -770,6 +846,7 @@
 
   function empezarPartida(conBienvenida) {
     if (ajustes.jugadores.length < MIN_JUGADORES || banco(ajustes).length < MIN_PREGUNTAS) return;
+    if (ajustes.equipos && !equiposCompletos(ajustes.jugadores)) return;
     S.desbloquear();
     S.rearmarAviso();
     pedirPantallaEncendida();
@@ -779,8 +856,9 @@
       v: 1,
       sala: salaId,
       jugadores: ajustes.jugadores.map(function (j) {
-        return { color: j.color, nombre: nombreDe(j), puntos: 0, racha: 0, aciertos: 0, fallos: 0, mejor: 0, pulsos: 0, msPulso: 0 };
+        return { color: j.color, nombre: nombreDe(j), eq: j.eq, puntos: 0, racha: 0, aciertos: 0, fallos: 0, mejor: 0, pulsos: 0, msPulso: 0 };
       }),
+      equipos: ajustes.equipos,
       rondas: planificar(ajustes),
       i: 0,
       resuelta: false,
@@ -811,6 +889,7 @@
     const fijas = ['correcto', 'incorrecto', 'tiempo_agotado', 'nadie_pulso', 'suma_100', 'suma_150',
       'resta_100', 'enhorabuena', 'empate', 'ultima', 'escucha_melodia', 'reto_tema',
       'premios', 'premio_rapido', 'premio_racha', 'premio_fallon'];
+    if (partida.equipos) fijas.push('equipos', 'gana_sol', 'gana_luna');
     partida.jugadores.forEach(function (j) {
       fijas.push('pulsa_' + COLORES[j.color].id, 'gana_' + COLORES[j.color].id, 'color_' + COLORES[j.color].id);
     });
@@ -829,7 +908,8 @@
     voto = null;
     S.precargar(clavesDeRonda(partida.i));
     pintarEntrada();
-    luego(S.fx.entrada() || 350, function () { narrar(['f:bienvenida'], 1600, empezarRonda); });
+    const saludo = partida.equipos ? ['f:bienvenida', 'f:equipos'] : ['f:bienvenida'];
+    luego(S.fx.entrada() || 350, function () { narrar(saludo, 1600, empezarRonda); });
   }
 
   function empezarRonda(trasVoto) {
@@ -894,16 +974,24 @@
 
   // Quién falta por votar. Los que juegan con su móvil votan en él; el resto, en esta pantalla,
   // un toque por persona.
-  function estadoVoto() {
+  // ¿Vota este jugador el tema del reto? Los demás; por equipos, solo los rivales del retado.
+  function puedeVotar(j) {
     const r = ronda();
-    let huecos = 0, moviles = 0;
+    if (r.tipo !== 'reto' || j === r.j) return false;
+    return !partida.equipos || partida.jugadores[j].eq !== partida.jugadores[r.j].eq;
+  }
+
+  function estadoVoto() {
+    let huecos = 0, moviles = 0, total = 0;
     partida.jugadores.forEach(function (jug, j) {
-      if (j === r.j || voto.remotos.has(j)) return;
+      if (!puedeVotar(j)) return;
+      total++;
+      if (voto.remotos.has(j)) return;
       if (remotos.has(jug.color)) moviles++; else huecos++;
     });
     const locales = Math.min(voto.locales.length, huecos);
     return { huecos: huecos, faltanAqui: huecos - locales, faltanMoviles: moviles,
-      hechos: voto.remotos.size + locales, total: partida.jugadores.length - 1 };
+      hechos: voto.remotos.size + locales, total: total };
   }
 
   function recuentoVotos() {
@@ -1207,19 +1295,14 @@
   function pintarPartida() {
     const marcador = $('marcador');
     const caja = $('pulsadores');
-    marcador.textContent = '';
     caja.textContent = '';
     const n = partida.jugadores.length;
     caja.dataset.n = String(n);
-    marcador.dataset.n = String(n);
+    montarMarcador(marcador, partida.jugadores.map(function (jug, j) {
+      return { id: 'marca-' + j, color: jug.color, nombre: jug.nombre, puntos: jug.puntos, eq: jug.eq };
+    }), partida.equipos, 'equipo-');
     partida.jugadores.forEach(function (jug, j) {
       const c = COLORES[jug.color];
-      const li = crear('li', 'marca');
-      li.id = 'marca-' + j;
-      li.style.setProperty('--c', c.css);
-      li.style.setProperty('--tinta', c.tinta);
-      li.append(crear('span', 'marca-inicial', inicial(jug.nombre)), crear('span', 'marca-nombre', jug.nombre), crear('strong', 'marca-puntos', puntosTexto(jug.puntos)));
-      marcador.appendChild(li);
 
       const b = crear('button', 'pulsador');
       b.type = 'button';
@@ -1240,13 +1323,66 @@
     pintarMarcador(null);
   }
 
+  // Monta un marcador: una ficha por jugador o, por equipos, una caja por equipo con su total
+  // y sus jugadores dentro. «js» lleva { id, color, nombre, puntos, eq, clase } de cada uno.
+  function montarMarcador(ul, js, porEquipos, prefijo) {
+    ul.textContent = '';
+    ul.dataset.n = String(js.length);
+    ul.classList.toggle('por-equipos', !!porEquipos);
+    const ficha = function (x) {
+      const c = COLORES[x.color];
+      const li = crear('li', 'marca' + (x.clase ? ' ' + x.clase : ''));
+      if (x.id) li.id = x.id;
+      li.style.setProperty('--c', c.css);
+      li.style.setProperty('--tinta', c.tinta);
+      li.append(crear('span', 'marca-inicial', inicial(x.nombre)), crear('span', 'marca-nombre', x.nombre), crear('strong', 'marca-puntos', puntosTexto(x.puntos)));
+      li.setAttribute('aria-label', x.nombre + ': ' + puntosTexto(x.puntos) + ' puntos');
+      return li;
+    };
+    if (!porEquipos) {
+      js.forEach(function (x) { ul.appendChild(ficha(x)); });
+      return;
+    }
+    const totales = EQUIPOS.map(function (_, e) { return puntosDeEquipo(js, e, 'puntos'); });
+    EQUIPOS.forEach(function (eq, e) {
+      const li = crear('li', 'equipo' + (totales[e] > totales[1 - e] ? ' lider' : ''));
+      li.id = prefijo + e;
+      li.style.setProperty('--e', eq.css);
+      const cabecera = crear('div', 'equipo-cabecera');
+      const total = crear('strong', 'equipo-puntos', puntosTexto(totales[e]));
+      total.id = prefijo + 'puntos-' + e;
+      cabecera.append(iconoEquipo(e), crear('span', 'equipo-nombre', eq.nombre), total);
+      const miembros = crear('ul', 'equipo-miembros');
+      js.forEach(function (x) { if (x.eq === e) miembros.appendChild(ficha(x)); });
+      // El equipo con más gente se lleva algo más de ancho para sus fichas.
+      li.style.flexGrow = String(miembros.children.length + 1);
+      li.append(cabecera, miembros);
+      li.setAttribute('aria-label', 'Equipo ' + eq.nombre + ': ' + puntosTexto(totales[e]) + ' puntos');
+      ul.appendChild(li);
+    });
+  }
+
   function pintarMarcador(cambiado) {
     const puntos = partida.jugadores.map(function (j) { return j.puntos; });
     const max = Math.max.apply(null, puntos), min = Math.min.apply(null, puntos);
+    if (partida.equipos) {
+      const totales = EQUIPOS.map(function (_, e) { return puntosDeEquipo(partida.jugadores, e, 'puntos'); });
+      EQUIPOS.forEach(function (eq, e) {
+        const li = $('equipo-' + e);
+        $('equipo-puntos-' + e).textContent = puntosTexto(totales[e]);
+        li.classList.toggle('lider', totales[e] > totales[1 - e]);
+        li.setAttribute('aria-label', 'Equipo ' + eq.nombre + ': ' + puntosTexto(totales[e]) + ' puntos');
+        if (cambiado != null && partida.jugadores[cambiado].eq === e) {
+          li.classList.remove('cambia');
+          void li.offsetWidth;
+          li.classList.add('cambia');
+        }
+      });
+    }
     partida.jugadores.forEach(function (jug, j) {
       const li = $('marca-' + j);
       li.querySelector('.marca-puntos').textContent = puntosTexto(jug.puntos);
-      li.classList.toggle('lider', max > min && jug.puntos === max);
+      li.classList.toggle('lider', !partida.equipos && max > min && jug.puntos === max);
       li.classList.toggle('activo', fase !== 'resultado' && quien === j);
       li.classList.toggle('en-racha', jug.racha >= RACHA_MINIMA);
       li.classList.toggle('remoto', remotos.has(jug.color));
@@ -1360,7 +1496,8 @@
     const n = voto.cuenta || recuentoVotos();
     const hecha = voto.elegida !== null;
     $('panel-rotulo').textContent = hecha ? (voto.suerte ? 'Empate: se elige a suertes' : 'Tema elegido') : 'Reto para ' + partida.jugadores[r.j].nombre;
-    $('panel-texto').textContent = hecha ? catPorId.get(porId.get(voto.op[voto.elegida]).c).nombre : 'Los demás eligen el tema';
+    $('panel-texto').textContent = hecha ? catPorId.get(porId.get(voto.op[voto.elegida]).c).nombre
+      : (partida.equipos ? 'El equipo ' + EQUIPOS[1 - partida.jugadores[r.j].eq].nombre + ' elige el tema' : 'Los demás eligen el tema');
     if (hecha) ponerEstado('', '');
     voto.op.forEach(function (_, k) {
       const b = $('voto-' + k);
@@ -1417,12 +1554,15 @@
     const z = $('zona-resultado');
     z.dataset.tipo = info.tipo;
     $('res-titulo').textContent = titulos[info.tipo];
-    let puntos = 'Nadie puntúa';
+    let puntos = 'Nadie puntúa', equipo = '';
     if (info.j != null) {
       puntos = conSigno(info.delta) + ' para ' + partida.jugadores[info.j].nombre;
+      if (partida.equipos) equipo = ' (equipo ' + EQUIPOS[partida.jugadores[info.j].eq].nombre + ')';
       if (info.delta > PUNTOS_ACIERTO) puntos += ', racha de ' + info.racha + ' aciertos';
     }
     $('res-puntos').textContent = puntos;
+    // El equipo va aparte: en pantallas muy bajas se omite para no ocupar otra línea.
+    if (equipo) $('res-puntos').appendChild(crear('span', 'res-equipo', equipo));
     $('res-respuesta').textContent = q.r;
     $('btn-deshacer').hidden = !ultimo;
     $('btn-siguiente').textContent = esUltima() ? 'Ver el podio' : 'Siguiente';
@@ -1515,13 +1655,39 @@
     Memoria.borrar(K_PARTIDA);
     soltarPantalla();
     const orden = clasificar();
-    const ganadores = orden.filter(function (o) { return o.puesto === 1; });
-    $('final-titulo').textContent = ganadores.length === 1 ? '¡Gana ' + ganadores[0].jug.nombre + '!' : '¡Empate!';
-
+    let ganadores = orden.filter(function (o) { return o.puesto === 1; });
     const podio = $('podio');
     podio.textContent = '';
+    podio.classList.toggle('por-equipos', !!partida.equipos);
+    let claveGanador;
+    if (partida.equipos) {
+      // Gana el equipo que más suma; en el podio, los dos equipos.
+      const totales = EQUIPOS.map(function (_, e) { return puntosDeEquipo(partida.jugadores, e, 'puntos'); });
+      const empate = totales[0] === totales[1];
+      const primero = totales[1] > totales[0] ? 1 : 0;
+      $('final-titulo').textContent = empate ? '¡Empate!' : '¡Gana el equipo ' + EQUIPOS[primero].nombre + '!';
+      claveGanador = empate ? 'f:empate' : 'f:gana_' + EQUIPOS[primero].id;
+      ganadores = orden.filter(function (o) { return empate || o.jug.eq === primero; });
+      (empate ? [0, 1] : [1 - primero, primero]).forEach(function (e) {
+        const puesto = empate || e === primero ? 1 : 2;
+        const li = crear('li', 'podio-plaza podio-equipo puesto-' + puesto);
+        li.id = 'podio-' + EQUIPOS[e].id;
+        li.style.setProperty('--c', EQUIPOS[e].css);
+        li.style.setProperty('--tinta', '#2a1c00');
+        const marca = crear('span', 'podio-inicial');
+        marca.innerHTML = EQUIPOS[e].icono;
+        const nombres = partida.jugadores.filter(function (j) { return j.eq === e; }).map(function (j) { return j.nombre; });
+        li.append(marca, crear('span', 'podio-nombre', 'Equipo ' + EQUIPOS[e].nombre), crear('span', 'podio-miembros', nombres.join(', ')),
+          crear('strong', 'podio-puntos', puntosTexto(totales[e])), crear('span', 'podio-base', String(puesto)));
+        li.setAttribute('aria-label', 'Puesto ' + puesto + ': equipo ' + EQUIPOS[e].nombre + ' (' + nombres.join(', ') + '), ' + puntosTexto(totales[e]) + ' puntos');
+        podio.appendChild(li);
+      });
+    } else {
+      $('final-titulo').textContent = ganadores.length === 1 ? '¡Gana ' + ganadores[0].jug.nombre + '!' : '¡Empate!';
+      claveGanador = ganadores.length === 1 ? 'f:gana_' + COLORES[ganadores[0].jug.color].id : 'f:empate';
+    }
     // En el podio el primero va en el centro: segundo, primero, tercero.
-    [1, 0, 2].forEach(function (k) {
+    (partida.equipos ? [] : [1, 0, 2]).forEach(function (k) {
       const o = orden[k];
       if (!o) return;
       const c = COLORES[o.jug.color];
@@ -1539,7 +1705,8 @@
     orden.forEach(function (o) {
       const li = crear('li', 'clasificado');
       li.style.setProperty('--c', COLORES[o.jug.color].css);
-      const detalle = o.jug.aciertos + (o.jug.aciertos === 1 ? ' acierto' : ' aciertos') + ' · ' +
+      const detalle = (partida.equipos ? EQUIPOS[o.jug.eq].nombre + ' · ' : '') +
+        o.jug.aciertos + (o.jug.aciertos === 1 ? ' acierto' : ' aciertos') + ' · ' +
         o.jug.fallos + (o.jug.fallos === 1 ? ' fallo' : ' fallos');
       li.append(crear('span', 'clasificado-puesto', String(o.puesto)), crear('span', 'clasificado-nombre', o.jug.nombre),
         crear('span', 'clasificado-detalle', detalle), crear('strong', 'clasificado-puntos', puntosTexto(o.jug.puntos)));
@@ -1553,7 +1720,7 @@
     mostrar('p-final');
     const trasFanfarria = S.fx.fanfarria() || 1500;
     lanzarConfeti(ganadores.map(function (o) { return COLORES[o.jug.color].css; }));
-    const claves = [ganadores.length === 1 ? 'f:gana_' + COLORES[ganadores[0].jug.color].id : 'f:empate', 'f:enhorabuena'];
+    const claves = [claveGanador, 'f:enhorabuena'];
     luego(trasFanfarria, function () { narrar(claves, 600, function () { anunciarPremios(listaPremios, 0); }); });
   }
 
@@ -1724,15 +1891,21 @@
       return {
         etapa: 'sala',
         jugadores: ajustes.jugadores.map(function (j) {
-          return { c: j.color, n: nombreDe(j), p: 0, par: remotos.get(j.color) || null };
+          const x = { c: j.color, n: nombreDe(j), p: 0, par: remotos.get(j.color) || null };
+          if (ajustes.equipos) x.eq = j.eq;
+          return x;
         }),
+        equipos: ajustes.equipos,
       };
     }
     const e = {
       etapa: pantalla === 'p-final' ? 'final' : 'jugando',
       jugadores: partida.jugadores.map(function (j) {
-        return { c: j.color, n: j.nombre, p: j.puntos, par: remotos.get(j.color) || null };
+        const x = { c: j.color, n: j.nombre, p: j.puntos, par: remotos.get(j.color) || null };
+        if (partida.equipos) x.eq = j.eq;
+        return x;
       }),
+      equipos: !!partida.equipos,
       ronda: partida.i,
       total: partida.rondas.length,
       fase: fase,
@@ -1751,6 +1924,7 @@
     if (fase === 'votando' && voto) {
       e.voto = {
         j: ronda().j,
+        v: partida.jugadores.map(function (_, j) { return puedeVotar(j); }),
         op: voto.op.map(function (id) { return porId.get(id).c; }),
         n: voto.cuenta || recuentoVotos(),
         hecho: partida.jugadores.map(function (_, j) { return voto.remotos.has(j); }),
@@ -1821,7 +1995,7 @@
       if (enSala) {
         if (!ajustes.jugadores.some(function (j) { return j.color === d.c; })) {
           if (ajustes.jugadores.length >= MAX_JUGADORES) return;
-          ajustes.jugadores.push({ color: d.c, nombre: '' });
+          ajustes.jugadores.push({ color: d.c, nombre: '', eq: equipoCorto(ajustes.jugadores) });
         }
       } else if (!partida.jugadores.some(function (j) { return j.color === d.c; })) {
         return;
@@ -1863,7 +2037,7 @@
         if (!v || typeof v !== 'object' || v.llave !== llave) return;
         if (!Number.isInteger(v.k) || v.k < 0 || v.k >= voto.op.length) return;
         const j = partida.jugadores.findIndex(function (x) { return remotos.get(x.color) === id; });
-        if (j < 0 || j === ronda().j || voto.remotos.has(j)) return;
+        if (j < 0 || !puedeVotar(j) || voto.remotos.has(j)) return;
         voto.remotos.set(j, v.k);
       });
       // (también si alguien se ha conectado o desconectado: cambia quién vota en esta pantalla)
@@ -2016,6 +2190,7 @@
         n: limpiarNombre(j.n) || COLORES[j.c].nombre,
         p: Number.isFinite(j.p) ? j.p : 0,
         par: typeof j.par === 'string' ? j.par : null,
+        eq: j.eq === 0 || j.eq === 1 ? j.eq : null,
       });
     });
     const indice = function (x) { return Number.isInteger(x) && x >= 0 && x < js.length ? x : null; };
@@ -2023,6 +2198,8 @@
       sala: d.sala.slice(0, 24),
       etapa: e.etapa === 'jugando' || e.etapa === 'final' ? e.etapa : 'sala',
       jugadores: js,
+      // Por equipos solo si se sabe el equipo de todos.
+      equipos: e.equipos === true && js.length > 0 && js.every(function (j) { return j.eq !== null; }),
       ronda: Number.isInteger(e.ronda) && e.ronda >= 0 ? e.ronda : 0,
       total: Number.isInteger(e.total) && e.total >= 0 ? e.total : 0,
       fase: typeof e.fase === 'string' ? e.fase : null,
@@ -2043,6 +2220,7 @@
         v.op.every(function (c) { return typeof c === 'string' && catPorId.has(c); })) {
       s.voto = {
         j: indice(v.j),
+        v: js.map(function (_, k) { return Array.isArray(v.v) ? v.v[k] === true : k !== v.j; }),
         op: v.op.slice(),
         n: v.op.map(function (_, k) { return Array.isArray(v.n) && Number.isInteger(v.n[k]) && v.n[k] >= 0 ? v.n[k] : 0; }),
         hecho: js.map(function (_, k) { return Array.isArray(v.hecho) && v.hecho[k] === true; }),
@@ -2223,20 +2401,21 @@
     const ver = k >= 0 && vista.etapa !== 'sala';
     ul.hidden = !ver;
     if (!ver) return;
-    const firma = k + '/' + vista.jugadores.map(function (j) { return j.c + ':' + j.n + ':' + j.p; }).join('|');
+    const firma = k + '/' + vista.equipos + '/' + vista.jugadores.map(function (j) { return j.c + ':' + j.n + ':' + j.p + ':' + j.eq; }).join('|');
     if (ul.dataset.firma === firma) return;
     ul.dataset.firma = firma;
-    ul.dataset.n = String(vista.jugadores.length);
-    ul.textContent = '';
     const puntos = vista.jugadores.map(function (j) { return j.p; });
     const max = Math.max.apply(null, puntos), min = Math.min.apply(null, puntos);
-    vista.jugadores.forEach(function (j, i) {
-      const li = crear('li', 'marca' + (i === k ? ' yo' : '') + (max > min && j.p === max ? ' lider' : ''));
-      li.style.setProperty('--c', COLORES[j.c].css);
-      li.style.setProperty('--tinta', COLORES[j.c].tinta);
-      li.append(crear('span', 'marca-nombre', j.n), crear('strong', 'marca-puntos', puntosTexto(j.p)));
-      li.setAttribute('aria-label', j.n + ': ' + puntosTexto(j.p) + ' puntos');
-      ul.appendChild(li);
+    montarMarcador(ul, vista.jugadores.map(function (j, i) {
+      const clases = (i === k ? 'yo' : '') + (!vista.equipos && max > min && j.p === max ? ' lider' : '');
+      return { color: j.c, nombre: j.n, puntos: j.p, eq: j.eq, clase: clases.trim() };
+    }), vista.equipos, 'mando-equipo-');
+  }
+
+  // Por equipos: el total del equipo de cada uno, tal como lo ve este móvil.
+  function totalesVistos() {
+    return EQUIPOS.map(function (_, e) {
+      return vista.jugadores.reduce(function (t, j) { return t + (j.eq === e ? j.p : 0); }, 0);
     });
   }
 
@@ -2281,7 +2460,7 @@
     const mio = mando.voto && mando.voto.llave === vista.llave ? mando.voto.k : null;
     v.op.forEach(function (_, i) {
       const b = caja.children[i];
-      b.disabled = v.j === k || mio !== null || v.el !== null;
+      b.disabled = !v.v[k] || mio !== null || v.el !== null;
       b.classList.toggle('mia', mio === i && v.el === null);
       b.classList.toggle('elegida', v.el === i);
       b.classList.toggle('descartada', v.el !== null && v.el !== i);
@@ -2292,7 +2471,7 @@
   function votarMando(i) {
     if (rol !== 'jugador' || !vista || !canal || vista.fase !== 'votando' || !vista.voto) return;
     const k = miHueco();
-    if (k < 0 || vista.voto.j === k || vista.voto.el !== null) return;
+    if (k < 0 || !vista.voto.v[k] || vista.voto.el !== null) return;
     if (mando.voto && mando.voto.llave === vista.llave) return;   // un voto por persona
     mando.voto = { llave: vista.llave, k: i };
     publicarMando();
@@ -2309,18 +2488,28 @@
     seccion.style.setProperty('--tinta', c.tinta);
     const yo = k >= 0 ? vista.jugadores[k] : null;
     $('mando-nombre').textContent = yo ? yo.n : (mando.nombre || c.nombre);
-    $('mando-puntos').textContent = yo && vista.etapa !== 'sala' ? puntosTexto(yo.p) + ' puntos' : '';
+    const miEquipo = yo && vista.equipos ? EQUIPOS[yo.eq] : null;
+    $('mando-puntos').textContent = !yo || vista.etapa === 'sala' ? ''
+      : (miEquipo ? 'Equipo ' + miEquipo.nombre + ': ' + puntosTexto(totalesVistos()[yo.eq]) : puntosTexto(yo.p) + ' puntos');
     $('mando-ronda').textContent = yo && vista.etapa === 'jugando' && vista.total ? (vista.ronda + 1) + '/' + vista.total : '';
 
     let estado = 'espera', aviso = 'Esperando a quien lleva la partida…', texto = 'Espera';
     if (yo && vista.etapa === 'sala') {
-      aviso = 'Estás dentro. La partida empieza cuando lo diga quien la lleva.';
+      aviso = (miEquipo ? 'Estás dentro, en el equipo ' + miEquipo.nombre + '.' : 'Estás dentro.') + ' La partida empieza cuando lo diga quien la lleva.';
       texto = 'Listo';
     } else if (yo && vista.etapa === 'final') {
       const mejores = vista.jugadores.filter(function (j) { return j.p > yo.p; }).length;
       estado = 'final';
-      aviso = 'Fin de la partida. Has quedado en el puesto ' + (mejores + 1) + ' con ' + puntosTexto(yo.p) + ' puntos.';
-      texto = mejores === 0 ? '¡Bien!' : String(mejores + 1);
+      if (miEquipo) {
+        const t = totalesVistos(), mio = t[yo.eq], otro = t[1 - yo.eq];
+        if (mio === otro) aviso = 'Fin de la partida. Empate a ' + puntosTexto(mio) + ' puntos.';
+        else if (mio > otro) aviso = 'Fin de la partida. ¡Gana tu equipo, ' + miEquipo.nombre + ', con ' + puntosTexto(mio) + ' puntos!';
+        else aviso = 'Fin de la partida. Gana el equipo ' + EQUIPOS[1 - yo.eq].nombre + ' con ' + puntosTexto(otro) + ' puntos; el tuyo se queda en ' + puntosTexto(mio) + '.';
+        texto = mio === otro ? 'Empate' : (mio > otro ? '¡Bien!' : '2');
+      } else {
+        aviso = 'Fin de la partida. Has quedado en el puesto ' + (mejores + 1) + ' con ' + puntosTexto(yo.p) + ' puntos.';
+        texto = mejores === 0 ? '¡Bien!' : String(mejores + 1);
+      }
       const mios = [];
       if (vista.premios) {
         if (vista.premios.rapido.indexOf(k) >= 0) mios.push('al más rápido');
@@ -2334,7 +2523,8 @@
     } else if (yo && vista.fase === 'votando' && vista.voto) {
       const v = vista.voto;
       if (v.el !== null) aviso = 'Tema elegido: ' + catPorId.get(v.op[v.el]).nombre;
-      else if (v.j === k) aviso = '¡Reto para ti! Los demás eligen el tema.';
+      else if (v.j === k) aviso = miEquipo ? '¡Reto para ti! El equipo ' + EQUIPOS[1 - yo.eq].nombre + ' elige el tema.' : '¡Reto para ti! Los demás eligen el tema.';
+      else if (!v.v[k]) aviso = 'Reto para ' + (v.j !== null ? vista.jugadores[v.j].n : 'un compañero') + ', de tu equipo. Los rivales eligen el tema.';
       else if (mando.voto && mando.voto.llave === vista.llave) aviso = 'Has votado. Esperando a los demás…';
       else aviso = 'Elige el tema del reto' + (v.j !== null ? ' de ' + vista.jugadores[v.j].n : '');
       texto = 'Reto';
@@ -2548,7 +2738,27 @@
       if (ajustes.jugadores.length >= MAX_JUGADORES) return;
       const usados = ajustes.jugadores.map(function (j) { return j.color; });
       for (let c = 0; c < COLORES.length; c++) {
-        if (usados.indexOf(c) < 0) { ajustes.jugadores.push({ color: c, nombre: '' }); break; }
+        if (usados.indexOf(c) < 0) { ajustes.jugadores.push({ color: c, nombre: '', eq: equipoCorto(ajustes.jugadores) }); break; }
+      }
+      guardarAjustes();
+      pintarJugadores();
+    });
+    document.querySelectorAll('#grupo-equipos button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        ajustes.equipos = b.dataset.equipos === '1';
+        guardarAjustes();
+        pintarSegmentos();
+        pintarJugadores();
+      });
+    });
+    alTocar('btn-mezclar', function () {
+      if (!ajustes.equipos) return;
+      // Reparto al azar y parejo; con más de dos jugadores, siempre distinto del que había.
+      const antes = ajustes.jugadores.map(function (j) { return j.eq; }).join('');
+      for (let v = 0; v < 12; v++) {
+        const turno = Math.random() < 0.5 ? 0 : 1;
+        barajar(ajustes.jugadores.slice()).forEach(function (j, k) { j.eq = (k + turno) % 2; });
+        if (ajustes.jugadores.map(function (j) { return j.eq; }).join('') !== antes) break;
       }
       guardarAjustes();
       pintarJugadores();

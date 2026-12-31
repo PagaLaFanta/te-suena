@@ -368,6 +368,25 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   font-size: 17px;
 }
 .fila-jugador input::placeholder { color: var(--humo); opacity: 0.8; }
+/* modo por equipos: los jugadores se agrupan bajo el rótulo de su equipo */
+.icono-equipo { display: block; width: 100%; height: 100%; fill: currentColor; stroke: none; }
+.icono-equipo .rayos { fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; }
+.equipo-icono { flex: none; width: 16px; height: 16px; color: var(--e); }
+.fila-equipo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding-bottom: 5px;
+  border-bottom: 2px solid var(--e);
+}
+.fila-equipo:first-child { margin-top: 0; }
+.fila-equipo .equipo-icono { width: 20px; height: 20px; }
+.fila-equipo-nombre { font-family: var(--f-rotulo); font-size: 15px; text-transform: uppercase; color: var(--e); }
+.fila-vacia { padding: 6px 2px; }
+.boton-equipo { width: 44px; height: 44px; }
+.lista-jugadores.por-equipos .fila-jugador { gap: 8px; }
+.enlace-mezclar { align-self: center; margin: -4px 0 -6px; }
 .fila-jugador input:focus-visible { outline: none; border-color: var(--c); }
 
 .segmentos {
@@ -805,6 +824,60 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
 .marcador[data-n="5"] .marca { padding-left: 5px; padding-right: 5px; }
 .marcador[data-n="5"] .marca-puntos { font-size: clamp(11px, 3.5vw, 16px); }
 .marca.fuera { opacity: 0.35; }
+/* por equipos: una caja por equipo con su total, y dentro sus jugadores */
+.marcador.por-equipos { gap: 8px; }
+.equipo {
+  flex: 1 1 0;
+  min-width: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 7px 6px;
+  border-top: 5px solid var(--e);
+  border-radius: 10px;
+  background: var(--telon);
+  transition: background-color 0.2s;
+}
+.equipo.lider { background: var(--telon-2); box-shadow: inset 0 0 0 2px var(--telon-3); }
+.equipo-cabecera { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.equipo-nombre {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--e);
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.equipo-puntos {
+  font-family: var(--f-rotulo);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.equipo.cambia .equipo-puntos { animation: salto 0.5s ease-out; }
+.equipo-miembros { display: flex; gap: 4px; min-width: 0; }
+.por-equipos .marca {
+  justify-content: center;
+  min-height: 18px;
+  padding: 1px 5px 2px;
+  border-top: 0;
+  border-radius: 7px;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--c);
+}
+.por-equipos .marca-nombre { color: var(--crema); font-size: 11px; line-height: 1.3; text-align: center; }
+.por-equipos .marca-puntos { display: none; }
+.por-equipos .marca.activo { background: var(--c); }
+.por-equipos .marca.yo { background: var(--telon-3); box-shadow: inset 0 0 0 2px var(--c); }
+.por-equipos .marca.remoto, .por-equipos .marca.caido { padding-right: 12px; }
+.por-equipos .marca.remoto::after, .por-equipos .marca.caido::after { top: 50%; right: 4px; width: 5px; height: 5px; margin-top: -2.5px; }
+.por-equipos .marca.caido::after { width: 3px; height: 3px; margin-top: -3.5px; }
 .marca.remoto, .marca.caido { position: relative; }
 .marca.remoto::after, .marca.caido::after {
   content: '';
@@ -1181,6 +1254,18 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
 }
 .puesto-1 .podio-base { height: 104px; }
 .puesto-2 .podio-base { height: 74px; }
+.podio.por-equipos { gap: 12px; }
+.podio-equipo { max-width: 190px; }
+.podio-equipo .podio-inicial { color: #2a1c00; }
+.podio-equipo .podio-inicial .icono-equipo { width: 26px; height: 26px; }
+.podio-miembros {
+  max-width: 100%;
+  color: var(--humo);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
 .premios { display: flex; flex-direction: column; gap: 8px; }
 .premio {
   display: grid;
@@ -1363,6 +1448,8 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   .pantalla { gap: 8px; padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
   .boton-icono { width: 40px; height: 40px; }
   .marca { padding: 2px 7px 3px; border-top-width: 4px; }
+  .equipo { gap: 3px; padding: 3px 6px 5px; border-top-width: 4px; }
+  .equipo-puntos { font-size: 16px; }
   .marca-nombre { font-size: 11px; line-height: 1.25; }
   .marca-puntos { font-size: 14px; line-height: 1.1; }
   .cartel { padding: 4px 10px; font-size: 14px; }
@@ -1389,6 +1476,7 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   .voto-cuenta { font-size: 13px; }
   .juez-quien { font-size: clamp(20px, 6vw, 26px); }
   .juez-guia, .res-puntos { font-size: 14px; }
+  .res-equipo { white-space: nowrap; }
   .res-titulo { font-size: clamp(19px, 5.6vw, 24px); }
   .respuesta { padding: 5px 12px 7px; }
   .respuesta strong { font-size: clamp(15px, 4.4vw, 19px); }
@@ -1401,10 +1489,16 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
 }
 
 /* Pantallas muy bajas en vertical: el marcador se queda en color y puntos. */
+@media (max-height: 600px) {
+  .res-equipo { display: none; }
+}
 @media (max-height: 520px) and (orientation: portrait) {
   #voto-guia { display: none; }
   .marca { align-items: center; padding: 3px 4px; }
   .marca-nombre { display: none; }
+  .por-equipos .marca { min-height: 9px; padding: 0; background: var(--c); }
+  .por-equipos .marca.activo, .por-equipos .marca.yo { background: var(--c); box-shadow: 0 0 0 2px var(--crema); }
+  .equipo { gap: 3px; padding: 3px 6px 5px; border-top-width: 4px; }
   .cartel { padding: 3px 8px; font-size: 13px; }
   .panel-rotulo { font-size: 10px; }
   .panel-contenido { margin: 17px 20px; }
@@ -1427,6 +1521,17 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   #p-juego .panel-contenido { margin: 15px 20px; }
   #p-juego .marca { align-items: center; padding: 3px 4px; }
   #p-juego .marca-nombre { display: none; }
+  #p-juego .por-equipos .marca { min-height: 9px; padding: 0; background: var(--c); }
+  #p-juego .por-equipos .marca.activo { box-shadow: 0 0 0 2px var(--crema); }
+  /* cada equipo en una sola línea: icono, sus jugadores en color y el total */
+  #p-juego .equipo { flex-direction: row; align-items: center; gap: 6px; padding: 2px 7px 3px; border-top-width: 4px; }
+  #p-juego .equipo-cabecera { display: contents; }
+  #p-juego .equipo-nombre { display: none; }
+  #p-juego .equipo-miembros { order: 1; flex: 1 1 0; }
+  #p-juego .equipo-puntos { order: 2; font-size: 15px; }
+  #p-mando .por-equipos .marca { padding: 1px 4px 2px; }
+  #p-mando .equipo { gap: 3px; padding: 2px 6px 4px; }
+  #p-mando .equipo-puntos { font-size: 15px; }
   #p-juego .marcador[data-n="5"] .marca-puntos { font-size: 12px; }
   #p-juego .panel-estado { min-height: 22px; }
   #p-juego .panel-estado.cuenta { font-size: 21px; }
@@ -1439,6 +1544,8 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   }
   #p-mando > * { grid-column: 1; }
   #p-mando > .mando-boton, #p-mando > .mando-voto { grid-column: 2; grid-row: 1 / -1; min-height: 0; margin-bottom: 0; }
+  /* el pulsador ocupa media pantalla: letra a su medida para que la palabra no se parta */
+  #p-mando > .mando-boton { font-size: clamp(30px, 8.5vw, 84px); }
   #p-mando .mando-aviso { min-height: 0; font-size: 15px; }
   #p-mando .marca { padding: 3px 4px 4px; }
   #p-mando .marcador[data-n="4"] .marca-puntos { font-size: 14px; }

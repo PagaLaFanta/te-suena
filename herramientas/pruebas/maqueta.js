@@ -2,6 +2,7 @@
 const { navegador, abrir, est, espera, enFase, pulsa, clic, prepara, comprueba } = require('./comun');
 const TAM = (process.argv[2] || '320x568,360x520,360x640,390x844,430x932,768x1024,1280x720,844x390,640x360').split(',').map(t => t.split('x').map(Number));
 const CAP = process.argv[3] === 'cap';
+const EQ = (process.argv[4] || '').startsWith('equipos') ? process.argv[4] : '';   // 'equipos' (3 y 2) o 'equipos4' (4 y 1)
 (async () => {
   const b = await navegador(); const problemas = [];
   for (const [ancho, alto] of TAM) {
@@ -41,17 +42,26 @@ const CAP = process.argv[3] === 'cap';
         }
         if (pant.id === 'p-final') document.querySelectorAll('.premio:not([hidden])').forEach(li => { const c = li.getBoundingClientRect(); if (c.left < -0.5 || c.right > W + 0.5) out.push('premio fuera de pantalla'); li.querySelectorAll('span').forEach(e => { const k = e.getBoundingClientRect(); if (k.left < c.left - 0.5 || k.right > c.right + 0.5 || k.top < c.top - 0.5 || k.bottom > c.bottom + 0.5) out.push('texto del premio fuera de su caja: ' + e.className); }); });
         document.querySelectorAll('.voto-opcion').forEach(e => { if (!visible(e)) return; if (e.getBoundingClientRect().height < 38) out.push('tema a votar pequeño: ' + Math.round(e.getBoundingClientRect().height)); const n = e.querySelector('.voto-nombre'); if (n.scrollWidth > n.clientWidth + 1) out.push('tema cortado: ' + n.textContent); });
+        // por equipos: las cajas, sus totales y sus fichas
+        document.querySelectorAll('.pantalla.activa .equipo').forEach(q => { const c = q.getBoundingClientRect(); if (c.left < -0.5 || c.right > W + 0.5) out.push('equipo fuera de pantalla');
+          const t = q.querySelector('.equipo-puntos'), k = t.getBoundingClientRect(); if (t.scrollWidth > t.clientWidth + 1 || k.right > c.right + 0.5 || k.left < c.left - 0.5) out.push('total de equipo cortado: ' + t.textContent);
+          const ic = q.querySelector('.equipo-icono').getBoundingClientRect(); if (ic.width < 12 || ic.right > k.left + 0.5) out.push('icono de equipo pisado');
+          q.querySelectorAll('.marca').forEach(m => { const r = m.getBoundingClientRect(); if (r.left < c.left - 0.5 || r.right > c.right + 0.5 || r.top < c.top - 0.5 || r.bottom > c.bottom + 0.5) out.push('ficha fuera de su equipo'); if (r.width < 9 || r.height < 8) out.push('ficha diminuta: ' + Math.round(r.width) + 'x' + Math.round(r.height)); }); });
+        document.querySelectorAll('.pantalla.activa .podio-equipo').forEach(q => { const c = q.getBoundingClientRect(); if (c.left < -0.5 || c.right > W + 0.5) out.push('podio de equipo fuera de pantalla'); q.querySelectorAll('.podio-nombre, .podio-puntos').forEach(e => { if (e.scrollWidth > e.clientWidth + 1) out.push('podio de equipo cortado: ' + e.textContent); }); const mi = q.querySelector('.podio-miembros').getBoundingClientRect(); if (mi.left < c.left - 0.5 || mi.right > c.right + 0.5) out.push('nombres del podio fuera'); });
+        document.querySelectorAll('.pantalla.activa .lista-jugadores.por-equipos .fila-jugador input').forEach(e => { if (e.getBoundingClientRect().width < 96) out.push('nombre estrecho en ajustes: ' + Math.round(e.getBoundingClientRect().width)); });
         if (capa) { const h = capa.querySelector('.hoja').getBoundingClientRect(); if (h.left < 0 || h.right > W || h.top < 0 || h.bottom > H) out.push('la hoja se sale'); }
         return [...new Set(out)];
       });
       r.forEach(x => problemas.push(etiqueta + ' ' + estado + ': ' + x));
-      if (CAP) await p.screenshot({ path: `cap/m-${etiqueta}-${estado}.png` });
+      if (CAP) await p.screenshot({ path: `cap/m${EQ ? 'e' : ''}-${etiqueta}-${estado}.png` });
     };
     await revisa('portada');
     await clic(p, 'btn-ayuda'); await revisa('ayuda'); await clic(p, 'btn-ayuda-cerrar');
     await prepara(p, 5, 10, 'mixto');
     await p.fill('#nombre-amarillo', 'Maricarmen12'); await p.fill('#nombre-verde', 'WWWWWWWWWWWW'); await p.fill('#nombre-azul', 'Íñigo'); await p.fill('#nombre-morado', 'Guillermina');
+    if (EQ) { await clic(p, 'equipos-si'); if (EQ === 'equipos4') await clic(p, 'equipo-azul'); }
     await revisa('ajustes');
+    if (EQ) { await p.evaluate(() => document.getElementById('btn-mezclar').scrollIntoView({ block: 'center' })); await revisa('ajustes-equipos'); }
     await clic(p, 'btn-empezar'); await espera(p, () => TSJuego.estado().fase === 'entrada');
     await revisa('entrada');
     await p.evaluate(() => {
@@ -77,9 +87,9 @@ const CAP = process.argv[3] === 'cap';
     await pulsa(p, 2); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto'); await clic(p, 'btn-siguiente');
     await espera(p, () => TSJuego.estado().fase === 'votando');
     await revisa('votacion');
-    await p.tap('#voto-0'); await p.tap('#voto-2'); await p.tap('#voto-2');
+    for (const k of (EQ === 'equipos4' ? [2] : EQ ? [0, 2] : [0, 2, 2])) await p.tap('#voto-' + k);   // por equipos solo votan los rivales
     await revisa('votacion-votos');
-    comprueba((await est(p)).voto.locales.length === 3, etiqueta + ' no se pudo votar con el dedo: ' + JSON.stringify((await est(p)).voto));
+    comprueba((await est(p)).voto.locales.length === (EQ === 'equipos4' ? 1 : EQ ? 2 : 3), etiqueta + ' no se pudo votar con el dedo: ' + JSON.stringify((await est(p)).voto));
     await espera(p, () => TSJuego.estado().armado, null, 60000); await revisa('reto-elegido');
     // premios con muchos nombres largos
     await p.evaluate(() => { const js = TSJuego.estado().partida.jugadores; js.forEach((j, k) => { j.mejor = k < 4 ? 5 : 0; j.fallos = k > 0 ? 12 : 0; j.pulsos = 3; j.msPulso = k === 1 ? 2400 : 9000; }); });
@@ -90,7 +100,7 @@ const CAP = process.argv[3] === 'cap';
     comprueba(errores.length === 0, etiqueta + ' errores: ' + errores.join(' | '));
     await ctx.close();
   }
-  console.log(problemas.length ? 'PROBLEMAS ' + problemas.length + '\n' + problemas.join('\n') : 'OK maqueta ' + TAM.length + ' tamaños');
+  console.log(problemas.length ? 'PROBLEMAS ' + problemas.length + '\n' + problemas.join('\n') : 'OK maqueta ' + TAM.length + ' tamaños' + (EQ ? ' ' + EQ : ''));
   await b.close();
   if (problemas.length) process.exit(1);
 })().catch(e => { console.error('FALLO maqueta', e.message.split('\n').slice(0, 2).join(' ')); process.exit(1); });

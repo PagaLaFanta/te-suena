@@ -3,6 +3,7 @@ const { navegador, abrir, est, espera, pulsa, clic, comprueba } = require('./com
 const { crearSala } = require('./salafalsa');
 const TAM = (process.argv[2] || '320x568,360x520,360x640,390x844,430x932,768x1024,844x390,640x360').split(',').map(t => t.split('x').map(Number));
 const CAP = process.argv[3] === 'cap';
+const EQ = (process.argv[4] || '').startsWith('equipos') ? process.argv[4] : '';
 (async () => {
   const b = await navegador(); const problemas = [];
   for (const [ancho, alto] of TAM) {
@@ -22,13 +23,18 @@ const CAP = process.argv[3] === 'cap';
         pm.querySelectorAll('.voto-opcion').forEach(e => { if (vis(e) && e.getBoundingClientRect().height < 44) out.push('tema a votar pequeño: ' + Math.round(e.getBoundingClientRect().height)); const n = e.querySelector('.voto-nombre'); if (e.scrollWidth > e.clientWidth + 1 || n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1) out.push('tema cortado: ' + n.textContent); });
         pm.querySelectorAll('.marca-puntos').forEach(e => { if (vis(e) && e.scrollWidth > e.clientWidth + 1) out.push('puntos cortados: ' + e.textContent); });
         const pr = g('mando-pregunta'); if (vis(pr)) { ['mando-enunciado', 'mando-respuesta', 'mando-tema'].forEach(id => { const e = g(id); if (!vis(e)) return; const c = e.getBoundingClientRect(), m = pr.getBoundingClientRect(); if (c.left < m.left - 0.5 || c.right > m.right + 0.5 || c.bottom > m.bottom + 0.5) out.push(id + ' se sale de su caja'); if (e.scrollWidth > e.clientWidth + 1) out.push(id + ' cortado'); }); }
+        pm.querySelectorAll('.equipo').forEach(q => { const c = q.getBoundingClientRect(); if (c.left < -0.5 || c.right > W + 0.5) out.push('equipo fuera de pantalla');
+          const t = q.querySelector('.equipo-puntos'), k = t.getBoundingClientRect(); if (t.scrollWidth > t.clientWidth + 1 || k.right > c.right + 0.5 || k.left < c.left - 0.5) out.push('total de equipo cortado: ' + t.textContent);
+          const ic = q.querySelector('.equipo-icono').getBoundingClientRect(); if (ic.width < 12 || ic.right > k.left + 0.5) out.push('icono de equipo pisado');
+          q.querySelectorAll('.marca').forEach(m => { const r = m.getBoundingClientRect(); if (r.left < c.left - 0.5 || r.right > c.right + 0.5 || r.top < c.top - 0.5 || r.bottom > c.bottom + 0.5) out.push('ficha fuera de su equipo'); if (r.width < 9 || r.height < 8) out.push('ficha diminuta: ' + Math.round(r.width) + 'x' + Math.round(r.height)); }); });
+        const mp = g('mando-puntos'); if (vis(mp) && mp.scrollWidth > mp.clientWidth + 1) out.push('puntos de la cabecera cortados: ' + mp.textContent);
         // nada pisa a nada
         const cajas = [...pm.children].filter(vis).map(e => [e.id || e.className, e.getBoundingClientRect()]);
         for (let i = 0; i < cajas.length; i++) for (let j = i + 1; j < cajas.length; j++) { const a = cajas[i][1], c = cajas[j][1]; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) out.push('se pisan: ' + cajas[i][0] + ' y ' + cajas[j][0]); }
         return [...new Set(out)];
       });
       r.forEach(x => problemas.push(etiqueta + ' ' + estado + ': ' + x));
-      if (CAP) await M.p.screenshot({ path: `cap/mando-${etiqueta}-${estado}.png` });
+      if (CAP) await M.p.screenshot({ path: `cap/mando${EQ ? 'e' : ''}-${etiqueta}-${estado}.png` });
     };
     await clic(H.p, 'btn-jugar'); await hasta(H.p, () => TSJuego.estado().redEstado === 'lista');
     await clic(H.p, 'btn-mas-jugador');
@@ -36,13 +42,15 @@ const CAP = process.argv[3] === 'cap';
     await clic(M.p, 'btn-unirse'); await hasta(M.p, () => TSJuego.estado().vista && !document.getElementById('unirse-eleccion').hidden);
     await M.p.fill('#nombre-mando', 'Íñigo'); await M.p.click('#color-azul'); await hasta(M.p, () => TSJuego.estado().pantalla === 'p-mando');
     await hasta(H.p, () => TSJuego.estado().remotos.length === 1);
+    if (EQ) { await clic(H.p, 'equipos-si'); if (EQ === 'equipos4') await clic(H.p, 'equipo-verde'); await hasta(M.p, () => document.getElementById('mando-aviso').textContent.includes('en el equipo')); }
     await revisa('sala');
     await clic(H.p, 'modo-mixto'); await clic(H.p, 'total-10'); await clic(H.p, 'btn-empezar');
     await hasta(H.p, () => TSJuego.estado().fase === 'entrada');
+    await H.p.evaluate(j => { window.__retado = j; }, EQ ? 3 : 0);   // por equipos, el reto es para un rival de este móvil
     await H.p.evaluate(() => {
       const pa = TSJuego.estado().partida; const larga = TS_PREGUNTAS.reduce((a, q) => q.p.length > a.p.length ? q : a); const resp = TS_PREGUNTAS.filter(q => !q.m).reduce((a, q) => q.r.length + q.p.length > a.r.length + a.p.length ? q : a);
       const cats = [...TS_CATEGORIAS].sort((a, b) => b.nombre.length - a.nombre.length).slice(0, 3).map(c => c.id); const op = cats.map(c => TS_PREGUNTAS.find(q => q.c === c && !q.m).id);
-      pa.rondas[0] = { tipo: 'normal', q: larga.id }; pa.rondas[1] = { tipo: 'duelo', a: 0, b: 2, q: resp.id }; pa.rondas[2] = { tipo: 'reto', j: 0, q: op[0], op }; pa.rondas[3] = { tipo: 'normal', q: 'musica_ode_alegria' };
+      pa.rondas[0] = { tipo: 'normal', q: larga.id }; pa.rondas[1] = { tipo: 'duelo', a: 0, b: 2, q: resp.id }; pa.rondas[2] = { tipo: 'reto', j: window.__retado, q: op[0], op }; pa.rondas[3] = { tipo: 'normal', q: 'musica_ode_alegria' };
       pa.jugadores[0].puntos = -1200; pa.jugadores[1].puntos = 2350; pa.jugadores[2].puntos = 2350; pa.jugadores[4].puntos = 10050;
     });
     await revisa('entrada');
@@ -63,7 +71,7 @@ const CAP = process.argv[3] === 'cap';
     await M.p.tap('#mando-voto-1'); await hasta(M.p, () => document.getElementById('mando-aviso').textContent.startsWith('Has votado')); await revisa('votado');
     await hasta(H.p, () => TSJuego.estado().armado, null, 60000);
     await hasta(M.p, () => document.getElementById('mando-boton').dataset.estado === 'fuera'); await revisa('reto-fuera');
-    await pulsa(H.p, 0); await clic(H.p, 'btn-ver'); await clic(H.p, 'btn-acierto'); await clic(H.p, 'btn-siguiente');
+    await pulsa(H.p, EQ ? 3 : 0); await clic(H.p, 'btn-ver'); await clic(H.p, 'btn-acierto'); await clic(H.p, 'btn-siguiente');
     await hasta(M.p, () => document.getElementById('mando-boton').dataset.estado === 'listo', null, 60000); await revisa('melodia');
     await clic(H.p, 'btn-pausa'); await hasta(M.p, () => document.getElementById('mando-aviso').textContent === 'Partida en pausa'); await revisa('pausa');
     await H.p.evaluate(() => { const js = TSJuego.estado().partida.jugadores; js.forEach((j, k) => { j.mejor = k === 2 ? 5 : 1; j.fallos = k === 2 ? 12 : 3; j.pulsos = 3; j.msPulso = k === 2 ? 2400 : 9000; }); });
@@ -72,7 +80,7 @@ const CAP = process.argv[3] === 'cap';
     comprueba(M.errores.length === 0 && H.errores.length === 0, etiqueta + ' errores: ' + M.errores.concat(H.errores).join(' | '));
     await H.ctx.close(); await M.ctx.close();
   }
-  console.log(problemas.length ? 'PROBLEMAS ' + problemas.length + '\n' + problemas.join('\n') : 'OK maquetamando ' + TAM.length + ' tamaños');
+  console.log(problemas.length ? 'PROBLEMAS ' + problemas.length + '\n' + problemas.join('\n') : 'OK maquetamando ' + TAM.length + ' tamaños' + (EQ ? ' ' + EQ : ''));
   await b.close();
   if (problemas.length) process.exit(1);
 })().catch(e => { console.error('FALLO maquetamando', e.message.split('\n').slice(0, 3).join(' ')); process.exit(1); });

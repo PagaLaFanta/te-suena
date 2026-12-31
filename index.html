@@ -94,7 +94,13 @@
 
       <fieldset class="bloque">
         <legend>Jugadores</legend>
+        <div class="segmentos" role="radiogroup" aria-label="Forma de jugar" id="grupo-equipos">
+          <button type="button" role="radio" id="equipos-no" data-equipos="0">Individual</button>
+          <button type="button" role="radio" id="equipos-si" data-equipos="1">Por equipos</button>
+        </div>
+        <p id="equipos-detalle" class="nota"></p>
         <ul id="lista-jugadores" class="lista-jugadores"></ul>
+        <button type="button" id="btn-mezclar" class="enlace enlace-mezclar" hidden>Mezclar equipos al azar</button>
         <button type="button" id="btn-mas-jugador" class="boton boton-linea boton-ancho">Añadir jugador</button>
       </fieldset>
 
@@ -342,6 +348,7 @@
       <li><strong>Acertar suma 100 puntos y fallar resta 100.</strong> Con tres aciertos seguidos, cada acierto vale 150.</li>
       <li><strong>Duelo:</strong> solo pueden pulsar dos jugadores. <strong>Reto:</strong> un jugador tiene que responder sí o sí, y los demás eligen el tema entre tres. En las últimas preguntas no hay duelos ni retos: son para todos.</li>
       <li><strong>Al final hay premios:</strong> al más rápido al pulsar, a la mejor racha y al más fallón.</li>
+      <li><strong>Por equipos:</strong> quien lleva la partida puede elegir «Por equipos» al preparar la partida y repartir a los jugadores entre Sol y Luna. Cada uno pulsa con su color y sus puntos suman para su equipo; los duelos son entre rivales y el tema de un reto lo elige el equipo contrario.</li>
       <li><strong>Cada uno con su móvil:</strong> un móvil lleva la partida y lee las preguntas. Al crear la partida aparece el botón «Invitar por WhatsApp»; los demás abren ese enlace y eligen su color. En su móvil ven la pregunta, el marcador y su pulsador.</li>
     </ol>
     <p class="nota nota-creditos">Las melodías están grabadas a partir de partituras libres del Mutopia Project. <a href="https://github.com/PagaLaFanta/te-suena/blob/main/herramientas/musica/FUENTES.md" target="_blank" rel="noopener">Créditos de la música</a></p>

@@ -27,7 +27,7 @@ const clic = (p, id) => p.evaluate(id => document.getElementById(id).click(), id
 async function prepara(p, n, total, modo) {
   await clic(p, 'btn-jugar');
   await espera(p, () => TSJuego.estado().pantalla === 'p-ajustes');
-  for (;;) { const c = await p.locator('#lista-jugadores li').count(); if (c === n) break; if (c < n) await clic(p, 'btn-mas-jugador'); else await p.evaluate(() => [...document.querySelectorAll('.boton-quitar')].pop().click()); }
+  for (;;) { const c = await p.locator('#lista-jugadores li.fila-jugador').count(); if (c === n) break; if (c < n) await clic(p, 'btn-mas-jugador'); else await p.evaluate(() => [...document.querySelectorAll('.boton-quitar')].pop().click()); }
   await clic(p, 'modo-' + modo); await clic(p, 'total-' + total);
 }
 function comprueba(cond, msg) { if (!cond) throw new Error('COMPROBACIÓN: ' + msg); }

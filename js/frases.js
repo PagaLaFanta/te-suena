@@ -67,5 +67,8 @@ window.TS_FRASES = {
   "color_verde": [695088,698976],
   "color_azul": [698976,704016],
   "color_rojo": [704016,708336],
-  "color_morado": [708336,713088]
+  "color_morado": [708336,713088],
+  "equipos": [713088,731376],
+  "gana_sol": [731376,744048],
+  "gana_luna": [744048,756864]
 };

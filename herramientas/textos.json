@@ -9450,5 +9450,17 @@
 {
 "k": "f/color_morado",
 "t": "¡Morado!"
+},
+{
+"k": "f/equipos",
+"t": "Hoy se juega por equipos: ¡Sol contra Luna!"
+},
+{
+"k": "f/gana_sol",
+"t": "¡El equipo Sol gana la partida!"
+},
+{
+"k": "f/gana_luna",
+"t": "¡El equipo Luna gana la partida!"
 }
 ]
