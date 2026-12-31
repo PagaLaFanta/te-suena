@@ -4,6 +4,7 @@
 // La voz va en archivos MP3:
 //   audio/frases.mp3      todas las frases fijas, una detrás de otra
 //   audio/q/<id>.mp3      la pregunta y, a continuación, su respuesta
+//   audio/k/<n>.mp3       (solo en la versión agrupada) varias preguntas seguidas
 // Los cortes en bytes están en TS_FRASES (js/frases.js) y en el campo "s" de
 // cada pregunta (js/preguntas.js).
 (function () {
@@ -17,7 +18,13 @@
   const ESPERA_CLIP = 2500;        // ms máximos esperando a que cargue un clip
 
   const cortes = {};
-  (window.TS_PREGUNTAS || []).forEach(function (q) { cortes[q.id] = q.s || 0; });
+  // Si la voz viene agrupada (varias preguntas por archivo), "k" dice dónde está cada una:
+  // [número de paquete, primer byte, longitud]. Lo escribe herramientas/empaquetar.js.
+  const paquetes = {};
+  (window.TS_PREGUNTAS || []).forEach(function (q) {
+    cortes[q.id] = q.s || 0;
+    if (q.k) paquetes[q.id] = q.k;
+  });
 
   let ctx = null;
   let canalVoz = null, canalFx = null, canalMusica = null, canalGrabado = null;
@@ -362,7 +369,9 @@
 
   function urlDe(clave) {
     if (clave[0] === 'm' || clave[0] === 'x') return RUTA + clave[0] + '/' + clave.slice(2) + '.mp3';
-    return clave[0] === 'f' ? RUTA + 'frases.mp3' : RUTA + 'q/' + clave.slice(2) + '.mp3';
+    if (clave[0] === 'f') return RUTA + 'frases.mp3';
+    const k = paquetes[clave.slice(2)];
+    return k ? RUTA + 'k/' + k[0] + '.mp3' : RUTA + 'q/' + clave.slice(2) + '.mp3';
   }
 
   // Claves: 'f:<frase>', 'p:<id de pregunta>', 'r:<id de pregunta>', 'm:<id de melodía>', 'x:<sintonía>'.
@@ -393,9 +402,12 @@
       });
     } else {
       const corte = cortes[id] || 0;
+      const k = paquetes[id];
       p = bruto(urlDe(clave)).then(function (b) {
         if (!b) return null;
-        return decodificar(tipo === 'p' ? b.slice(0, corte) : b.slice(corte));
+        const de = k ? k[1] : 0;
+        const hasta = k ? k[1] + k[2] : b.byteLength;
+        return decodificar(tipo === 'p' ? b.slice(de, de + corte) : b.slice(de + corte, hasta));
       });
     }
     p = p.then(function (buf) {
@@ -417,7 +429,7 @@
   function soltar(id, melodiaId) {
     clips.delete('p:' + id);
     clips.delete('r:' + id);
-    brutos.delete(RUTA + 'q/' + id + '.mp3');
+    brutos.delete(urlDe('p:' + id));
     if (melodiaId) {
       clips.delete('m:' + melodiaId);
       listos.delete('m:' + melodiaId);
