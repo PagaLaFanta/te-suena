@@ -50,6 +50,22 @@ const sonando = p => espera(p, () => TSJuego.estado().fase === 'leyendo' && docu
     await clic(p, 'btn-reanudar');
     await espera(p, () => TSJuego.estado().fase === 'abierta', null, 20000);
     comprueba(await p.evaluate(() => window.__osc) < 40, 'se usó el sintetizador habiendo grabaciones');
+    // tema «Instrumentos»: se anuncia con su pregunta, sin «Escucha la melodía», y suena la grabación
+    await p.evaluate(() => { const pa = TSJuego.estado().partida; pa.rondas[2] = { tipo: 'normal', q: 'instrumentos_trompeta' }; });
+    await pulsa(p, 0); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto');
+    await p.evaluate(() => { window.__dicho = []; const o = TSSonido.decir; TSSonido.decir = function (c, fn) { window.__dicho.push(c.slice()); return o.apply(this, arguments); }; });
+    await clic(p, 'btn-siguiente');
+    await espera(p, () => TSJuego.estado().fase === 'leyendo' && document.getElementById('panel-estado').textContent === '¿Qué instrumento suena?', null, 15000);
+    const dicho = [].concat.apply([], await p.evaluate(() => window.__dicho));
+    comprueba(dicho.includes('f:cat_instrumentos') && !dicho.includes('f:escucha_melodia'), 'anuncio del instrumento: ' + JSON.stringify(dicho));
+    comprueba(await p.evaluate(() => !document.getElementById('panel-melodia').hidden && document.getElementById('panel-rotulo').textContent.includes('Instrumentos')), 'no se ve el tema de instrumentos');
+    const di = await p.evaluate(() => TS_MELODIAS.inst_trompeta.d);
+    await espera(p, d => window.__f.some(x => Math.abs(x.d - d) < 0.05 && x.c === 2), di, 6000);
+    comprueba(await p.evaluate(() => !TS_MELODIAS.inst_trompeta.notas), 'el instrumento no debe tener versión de sintetizador');
+    await espera(p, () => TSJuego.estado().fase === 'abierta', null, 20000);
+    await pulsa(p, 2); await clic(p, 'btn-ver');
+    comprueba((await p.textContent('#p-juego')).includes('La trompeta'), 'no se ve la respuesta del instrumento');
+    await clic(p, 'btn-acierto');
     comprueba(errores.length === 0, 'errores: ' + errores.join(' | '));
     // B) las grabaciones no cargan: suena la versión de reserva y la partida sigue
     const r = await abrir(b, { vel: 20, antes: espia, fallosEsperados: /\/audio\/(m|x)\//, ruta: q => q.route(/\/audio\/(m|x)\//, x => x.abort()) });

@@ -132,12 +132,17 @@
     return typeof n === 'string' ? n.replace(/\s+/g, ' ').trim().slice(0, MAX_NOMBRE) : '';
   }
 
+  // Temas que ya existían antes de que los ajustes guardaran la lista de temas conocidos.
+  const TEMAS_DE_SIEMPRE = ['musica', 'peliculas', 'tv', 'frases', 'cultura', 'primaria', 'ciencia',
+    'historia', 'geografia', 'deportes', 'literatura', 'economia'];
+
   function ajustesIniciales() {
     return {
       jugadores: [0, 1, 2, 3].map(function (c) { return { color: c, nombre: '' }; }),
       modo: 'familiar',
       total: 16,
       categorias: CATEGORIAS.map(function (c) { return c.id; }),
+      vistas: CATEGORIAS.map(function (c) { return c.id; }),   // temas que había al guardar
       esperar: true,   // los pulsadores se activan cuando el presentador termina de leer
       voz: true,
       efectos: true,
@@ -161,8 +166,11 @@
     if (MODOS.indexOf(a.modo) >= 0) b.modo = a.modo;
     if (TOTALES.indexOf(a.total) >= 0) b.total = a.total;
     if (Array.isArray(a.categorias)) {
+      // Un tema añadido después de guardar los ajustes entra marcado: si no, quien ya jugaba
+      // no vería nunca las preguntas nuevas.
+      const vistas = Array.isArray(a.vistas) ? a.vistas : TEMAS_DE_SIEMPRE;
       b.categorias = CATEGORIAS.map(function (c) { return c.id; })
-        .filter(function (id) { return a.categorias.indexOf(id) >= 0; });
+        .filter(function (id) { return a.categorias.indexOf(id) >= 0 || vistas.indexOf(id) < 0; });
     }
     b.esperar = a.esperar !== false;
     b.voz = a.voz !== false;
@@ -794,7 +802,8 @@
     if (r.tipo === 'duelo') previas.push('f:duelo_' + parDeColores(r.a, r.b));
     if (r.tipo === 'reto') previas.push('f:reto_' + colorDe(r.j).id);
     previas.push('f:cat_' + q.c);
-    if (q.m) previas.push('f:escucha_melodia');
+    // En «Instrumentos» el anuncio del tema ya hace la pregunta.
+    if (q.m && q.c !== 'instrumentos') previas.push('f:escucha_melodia');
 
     // La pregunta empieza cuando ha pasado el tiempo de armado y el
     // presentador ha terminado de anunciar la ronda.
@@ -838,11 +847,11 @@
     $('panel-melodia').classList.toggle('sonando', !!ms);
     marcos.panel.modo('baile');
     if (ms) {
-      ponerEstado('Suena la melodía', '');
+      ponerEstado(q.c === 'instrumentos' ? '¿Qué instrumento suena?' : 'Suena la melodía', '');
       // Por si el navegador no avisa del final de la melodía.
       luego(ms + 2000, function () { S.pararMelodia(); abrirCuenta(); });
     } else {
-      ponerEstado('No se puede reproducir la melodía. Toca «Oír otra vez».', '');
+      ponerEstado('No se puede reproducir ' + (q.c === 'instrumentos' ? 'el sonido' : 'la melodía') + '. Toca «Oír otra vez».', '');
       luego(1500, abrirCuenta);
     }
   }

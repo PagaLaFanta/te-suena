@@ -51,13 +51,16 @@ se comparten con esa misma licencia y con este crédito
 - `cabalgata_valquirias` (Wagner, La valquiria): el tema de las trompas con un acompañamiento
   sencillo, en `partituras/valquirias.ly`.
 - Sintonías y efectos (`audio/x/`): música original del juego, en `partituras/efectos.ly`.
+- Tema «¿Qué instrumento suena?» (`audio/m/inst_*.mp3`): frases cortas originales del juego, una
+  por instrumento, escritas nota a nota en `instrumentos.py`.
 
 ## Cómo se rehace
 
 1. `python musica.py recortar <carpeta con los MIDI completos>` deja el fragmento de cada obra en `mid/`.
    (Los MIDI completos salen de compilar con LilyPond las partituras de arriba; solo hace falta para
    cambiar un fragmento.)
-2. `python musica.py grabar <carpeta del juego>` graba `audio/m/*.mp3` y `audio/x/*.mp3`, y escribe
+2. `python musica.py componer` pasa las frases de `instrumentos.py` a `mid/inst_*.mid`.
+3. `python musica.py grabar <carpeta del juego>` graba `audio/m/*.mp3` y `audio/x/*.mp3`, y escribe
    `melodias.json`, que `construir.py` copia al juego.
 
 Hace falta: Python con `mido`, `numpy` y `soundfile`; `fluidsynth`; el banco `FluidR3_GM.sf2`

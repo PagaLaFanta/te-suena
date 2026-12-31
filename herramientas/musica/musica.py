@@ -3,6 +3,8 @@
   python musica.py ver <completo.mid> <de> <a>     enseña las notas de un tramo (para elegir el recorte)
   python musica.py recortar <dir de MIDI completos> [id ...]
         -> herramientas/musica/mid/<id>.mid  (el fragmento, ya instrumentado y con su tempo)
+  python musica.py componer [id ...]
+        -> herramientas/musica/mid/inst_<id>.mid  (las frases de «¿Qué instrumento suena?», de instrumentos.py)
   python musica.py grabar <dir del juego> [id ...]
         -> <juego>/audio/m/<id>.mp3 y herramientas/musica/melodias.json
            (las sintonías y efectos, que aquí se llaman x_<nombre>, van a <juego>/audio/x/<nombre>.mp3)
@@ -18,6 +20,11 @@ import mido
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from obras import OBRAS  # noqa: E402
+from instrumentos import INSTRUMENTOS  # noqa: E402
+
+# Los instrumentos se graban como las obras, con el nombre inst_<id>.
+for _k, _v in INSTRUMENTOS.items():
+    OBRAS['inst_' + _k] = dict({x: _v[x] for x in ('sala', 'reverb', 'nivel', 'fundido') if x in _v}, instrumento=True)
 
 SF2 = os.environ.get('SF2', '/usr/share/sounds/sf2/FluidR3_GM.sf2')
 TPS = 960            # tics por segundo en los recortes (480 por negra a 120)
@@ -158,6 +165,62 @@ def recortar(origen, ident):
     print('%-22s %3d notas  %5.1f s  fuerza %d-%d' % (ident, len(elegidas), fin / TPS, min(fuerzas), max(fuerzas)))
 
 
+ESCALA = {'c': 0, 'd': 2, 'e': 4, 'f': 5, 'g': 7, 'a': 9, 'b': 11}
+
+
+def tono(x):
+    if x.isdigit():
+        return int(x)
+    n, resto = ESCALA[x[0]], x[1:]
+    if resto[0] == '#':
+        n, resto = n + 1, resto[1:]
+    return n + 12 * (int(resto) + 1)
+
+
+def componer(ident):
+    """Escribe mid/inst_<id>.mid a partir de la frase de instrumentos.py."""
+    o = INSTRUMENTOS[ident]
+    negra = 60.0 / o['bpm']
+    salida = mido.MidiFile(ticks_per_beat=480)
+    cabecera = mido.MidiTrack()
+    cabecera.append(mido.MetaMessage('set_tempo', tempo=500000, time=0))
+    cabecera.append(mido.MetaMessage('track_name', name='inst_' + ident, time=0))
+    salida.tracks.append(cabecera)
+    largo, cuantas = 0.0, 0
+    for k, (fuerza, texto) in enumerate(o['voces']):
+        canal = 9 if o['prog'] < 0 else (k if k < 9 else k + 1)
+        ev = [(0, 0, mido.Message('control_change', channel=canal, control=7, value=110)),
+              (0, 0, mido.Message('control_change', channel=canal, control=91, value=o.get('sala', 70))),
+              (0, 0, mido.Message('control_change', channel=canal, control=93, value=0))]
+        if o['prog'] >= 0:
+            ev.insert(0, (0, 0, mido.Message('program_change', channel=canal, program=o['prog'])))
+        t = 0.0
+        for trozo in texto.replace('|', ' ').split():
+            cuerpo, _, propia = trozo.partition('@')
+            nombres, dur = cuerpo.split(':')
+            dur = float(dur)
+            if nombres != 'r':
+                suena = max(dur * o.get('suelto', 1.0), o.get('resuena', 0))
+                for x in nombres.split('+'):
+                    s0, s1 = t * negra, (t + suena) * negra
+                    vel = max(1, min(127, int(propia) if propia else fuerza))
+                    ev.append((round(s0 * TPS), 2, mido.Message('note_on', channel=canal, note=tono(x), velocity=vel)))
+                    ev.append((max(round(s0 * TPS) + 20, round(s1 * TPS)), 1, mido.Message('note_off', channel=canal, note=tono(x))))
+                    cuantas += 1
+            t += dur
+        largo = max(largo, t)
+        ev.sort(key=lambda e: (e[0], e[1]))
+        pista, antes = mido.MidiTrack(), 0
+        for cuando, _, m in ev:
+            pista.append(m.copy(time=cuando - antes))
+            antes = cuando
+        salida.tracks.append(pista)
+    fin = round((largo * negra + o.get('cola', 2.0)) * TPS)
+    cabecera.append(mido.MetaMessage('marker', text='fin', time=fin))
+    salida.save(os.path.join(AQUI, 'mid', 'inst_' + ident + '.mid'))
+    print('%-22s %3d notas  %5.1f s' % ('inst_' + ident, cuantas, fin / TPS))
+
+
 def linea_sencilla(ruta):
     """Versión de reserva para el sintetizador del navegador: la voz de arriba y el bajo."""
     notas, _ = leer(ruta)                  # aquí una negra es medio segundo
@@ -218,6 +281,8 @@ def grabar(juego, ident):
         ident, len(y) / sr, os.path.getsize(destino) // 1024, np.abs(y).max(), 20 * np.log10(medio * gana)))
     if o.get('efecto'):
         return None
+    if o.get('instrumento'):                 # sin versión de reserva: un sintetizador no sirve de pista
+        return {'d': round(len(y) / sr, 2)}
     return {'d': round(len(y) / sr, 2), 'tempo': 60, 'wave': 'triangle', 'notas': linea_sencilla(mid)}
 
 
@@ -226,8 +291,11 @@ if __name__ == '__main__':
     if orden == 'ver':
         ver(sys.argv[2], float(sys.argv[3]), float(sys.argv[4]))
     elif orden == 'recortar':
-        for ident in (sys.argv[3:] or list(OBRAS)):
+        for ident in (sys.argv[3:] or [k for k in OBRAS if 'fuente' in OBRAS[k]]):
             recortar(sys.argv[2], ident)
+    elif orden == 'componer':
+        for ident in (sys.argv[2:] or list(INSTRUMENTOS)):
+            componer(ident)
     elif orden == 'grabar':
         ficha = os.path.join(AQUI, 'melodias.json')
         datos = json.load(open(ficha, encoding='utf-8')) if os.path.exists(ficha) else {}

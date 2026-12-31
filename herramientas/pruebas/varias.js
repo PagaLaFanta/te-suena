@@ -102,7 +102,7 @@ const pruebas = {
     for (const basura of ['{', 'null', '[]', '"x"', '{"v":1,"jugadores":[1,2],"rondas":[{}],"i":0}', '{"v":1,"jugadores":[{"color":0},{"color":0}],"rondas":[{"tipo":"normal","q":"nope"}],"i":0}', '{"v":1,"jugadores":[{"color":0},{"color":9}],"rondas":[],"i":5}']) {
       await p.evaluate(x => { localStorage.setItem('tesuena.partida.v1', x); localStorage.setItem('tesuena.ajustes.v1', x); localStorage.setItem('tesuena.usadas.v1', x); }, basura);
       await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
-      e = await est(p); comprueba(e.pantalla === 'p-portada' && !e.guardada && e.ajustes.jugadores.length === 4 && e.ajustes.categorias.length === 12, 'arranque con datos corruptos: ' + basura);
+      e = await est(p); comprueba(e.pantalla === 'p-portada' && !e.guardada && e.ajustes.jugadores.length === 4 && e.ajustes.categorias.length === 19, 'arranque con datos corruptos: ' + basura);
     }
     // una partida guardada a falta solo del podio
     await prepara(p, 2, 10, 'familiar'); await clic(p, 'btn-empezar'); await clic(p, 'btn-saltar');
@@ -117,7 +117,7 @@ const pruebas = {
     await ctx.close();
     // recarga en caliente (republicación): la página recibe su estado y lo conserva
     const partida = { v: 1, jugadores: [{ color: 2, nombre: 'Uno', puntos: 250, racha: 1, aciertos: 2, fallos: 0 }, { color: 4, nombre: 'Dos', puntos: -100, racha: 0, aciertos: 0, fallos: 1 }], rondas: [], i: 3, resuelta: false };
-    const h = await abrir(b, { vel: 40, antes: pa => { window.__pa = pa; window.claude = { hot: { ready(fn) { const ids = TS_PREGUNTAS.slice(0, 6).map(q => q.id); const d = JSON.parse(JSON.stringify(window.__pa)); d.rondas = ids.map((q, k) => k === 3 ? { tipo: 'duelo', a: 0, b: 1, q } : { tipo: 'normal', q }); fn({ pantalla: 'p-portada', partida: d, ajustes: { jugadores: [{ color: 2, nombre: 'Uno' }, { color: 4, nombre: 'Dos' }], modo: 'adultos', total: 24, categorias: ['cultura'] } }); }, snapshot(fn) { window.__foto = fn; } } }; }, antesArg: partida });
+    const h = await abrir(b, { vel: 40, antes: pa => { window.__pa = pa; window.claude = { hot: { ready(fn) { const ids = TS_PREGUNTAS.slice(0, 6).map(q => q.id); const d = JSON.parse(JSON.stringify(window.__pa)); d.rondas = ids.map((q, k) => k === 3 ? { tipo: 'duelo', a: 0, b: 1, q } : { tipo: 'normal', q }); fn({ pantalla: 'p-portada', partida: d, ajustes: { jugadores: [{ color: 2, nombre: 'Uno' }, { color: 4, nombre: 'Dos' }], modo: 'adultos', total: 24, categorias: ['cultura'], vistas: TS_CATEGORIAS.map(c => c.id) } }); }, snapshot(fn) { window.__foto = fn; } } }; }, antesArg: partida });
     e = await est(h.p); comprueba(e.guardada && e.guardada.i === 3 && e.ajustes.modo === 'adultos' && e.ajustes.categorias.join() === 'cultura', 'estado en caliente');
     await clic(h.p, 'btn-continuar'); await espera(h.p, () => TSJuego.estado().fase === 'leyendo');
     e = await est(h.p); comprueba(e.partida.jugadores[0].puntos === 250 && e.partida.rondas[3].tipo === 'duelo', 'partida en caliente');
@@ -219,6 +219,32 @@ const pruebas = {
     await p.goto(p.url().split('#')[0] + '#crear'); await p.reload();
     await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
     e = await est(p); comprueba(e.pantalla === 'p-portada' && !(await p.locator('#btn-continuar').isHidden()), 'con partida a medias: ' + e.pantalla);
+    comprueba(errores.length === 0, 'errores: ' + errores.join(' | '));
+  },
+  async temas(b) {
+    // Quien guardó ajustes antes de que hubiera temas nuevos los encuentra marcados; los que quite después, quitados.
+    const NUEVOS = ['refranes', 'videojuegos', 'cocina', 'pop', 'decadas', 'espana', 'instrumentos'];
+    const viejo = JSON.stringify({ jugadores: [{ color: 0, nombre: 'Ana' }, { color: 2, nombre: '' }], modo: 'mixto', total: 10, categorias: ['economia', 'musica', 'ya_no_existe'] });
+    const { p, errores } = await abrir(b, { vel: 40, antes: x => { if (!localStorage.getItem('puesto')) { localStorage.setItem('tesuena.ajustes.v1', x); localStorage.setItem('puesto', '1'); } }, antesArg: viejo });
+    let e = await est(p);
+    comprueba(e.ajustes.categorias.join() === ['musica', 'economia'].concat(NUEVOS).join(), 'temas nuevos sin marcar: ' + e.ajustes.categorias);
+    comprueba(e.ajustes.jugadores[0].nombre === 'Ana' && e.ajustes.modo === 'mixto' && e.ajustes.total === 10, 'se perdieron los ajustes viejos');
+    comprueba(await p.evaluate(ids => TS_CATEGORIAS.length === 19 && ids.every(id => TS_PREGUNTAS.filter(q => q.c === id && q.d === 'familiar').length >= 9 && TS_PREGUNTAS.filter(q => q.c === id && q.d === 'adultos').length >= 9), NUEVOS), 'algún tema nuevo sin preguntas de las dos dificultades');
+    await clic(p, 'btn-jugar');
+    comprueba(await p.locator('#lista-categorias button').count() === 19, 'faltan temas en la lista');
+    for (const id of NUEVOS) comprueba(await p.getAttribute('#cat-' + id, 'aria-pressed') === 'true', 'tema nuevo sin marcar: ' + id);
+    comprueba(await p.getAttribute('#cat-historia', 'aria-pressed') === 'false', 'se marcó un tema que estaba quitado');
+    await clic(p, 'cat-refranes'); await clic(p, 'cat-instrumentos');
+    await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
+    e = await est(p);
+    comprueba(e.ajustes.categorias.join() === 'musica,economia,videojuegos,cocina,pop,decadas,espana', 'no se recordó lo quitado: ' + e.ajustes.categorias);
+    // cada tema nuevo da para una partida él solo y anuncia su nombre
+    const sueltos = await p.evaluate(ids => ids.map(id => {
+      const a = Object.assign({}, TSJuego.estado().ajustes, { categorias: [id], modo: 'mixto', total: 10 });
+      const rs = TSJuego.planificar(a); const porId = new Map(TS_PREGUNTAS.map(q => [q.id, q]));
+      return [id, rs.length, rs.every(r => porId.get(r.q).c === id), !!TS_FRASES['cat_' + id], TSJuego.banco(a).length];
+    }), NUEVOS);
+    comprueba(sueltos.every(x => x[1] === 10 && x[2] && x[3] && x[4] >= 24), 'temas sueltos: ' + JSON.stringify(sueltos));
     comprueba(errores.length === 0, 'errores: ' + errores.join(' | '));
   },
   async ajustes(b) {
