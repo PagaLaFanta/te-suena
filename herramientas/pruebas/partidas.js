@@ -6,7 +6,8 @@ const txt = n => n < 0 ? '\u2212' + Math.abs(n) : String(n);
   const b = await navegador(); const r = azar(SEMILLA); const elige = v => v[Math.floor(r() * v.length)];
   const cuenta = {};
   for (let g = 0; g < PARTIDAS; g++) {
-    const n = 2 + (g + SEMILLA) % 4, total = elige([10, 16, 24]), modo = elige(['familiar', 'adultos', 'mixto']);
+    const n = 2 + (g * 3 + SEMILLA) % 7,   // de 2 a 8 jugadores
+       total = elige([10, 16, 24]), modo = elige(['familiar', 'adultos', 'mixto']);
     const { p, ctx, errores } = await abrir(b, { vel: 40 });
     await prepara(p, n, total, modo);
     // la mitad de las partidas, por equipos

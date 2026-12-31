@@ -9462,5 +9462,125 @@
 {
 "k": "f/gana_luna",
 "t": "¡El equipo Luna gana la partida!"
+},
+{
+"k": "f/pulsa_naranja",
+"t": "¡Naranja ha pulsado primero!"
+},
+{
+"k": "f/gana_naranja",
+"t": "¡Naranja gana la partida!"
+},
+{
+"k": "f/reto_naranja",
+"t": "¡Reto para Naranja! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_naranja",
+"t": "¡Naranja!"
+},
+{
+"k": "f/pulsa_rosa",
+"t": "¡Rosa ha pulsado primero!"
+},
+{
+"k": "f/gana_rosa",
+"t": "¡Rosa gana la partida!"
+},
+{
+"k": "f/reto_rosa",
+"t": "¡Reto para Rosa! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_rosa",
+"t": "¡Rosa!"
+},
+{
+"k": "f/pulsa_turquesa",
+"t": "¡Turquesa ha pulsado primero!"
+},
+{
+"k": "f/gana_turquesa",
+"t": "¡Turquesa gana la partida!"
+},
+{
+"k": "f/reto_turquesa",
+"t": "¡Reto para Turquesa! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_turquesa",
+"t": "¡Turquesa!"
+},
+{
+"k": "f/duelo_amarillo_naranja",
+"t": "¡Duelo! Amarillo contra Naranja."
+},
+{
+"k": "f/duelo_amarillo_rosa",
+"t": "¡Duelo! Amarillo contra Rosa."
+},
+{
+"k": "f/duelo_amarillo_turquesa",
+"t": "¡Duelo! Amarillo contra Turquesa."
+},
+{
+"k": "f/duelo_verde_naranja",
+"t": "¡Duelo! Verde contra Naranja."
+},
+{
+"k": "f/duelo_verde_rosa",
+"t": "¡Duelo! Verde contra Rosa."
+},
+{
+"k": "f/duelo_verde_turquesa",
+"t": "¡Duelo! Verde contra Turquesa."
+},
+{
+"k": "f/duelo_azul_naranja",
+"t": "¡Duelo! Azul contra Naranja."
+},
+{
+"k": "f/duelo_azul_rosa",
+"t": "¡Duelo! Azul contra Rosa."
+},
+{
+"k": "f/duelo_azul_turquesa",
+"t": "¡Duelo! Azul contra Turquesa."
+},
+{
+"k": "f/duelo_rojo_naranja",
+"t": "¡Duelo! Rojo contra Naranja."
+},
+{
+"k": "f/duelo_rojo_rosa",
+"t": "¡Duelo! Rojo contra Rosa."
+},
+{
+"k": "f/duelo_rojo_turquesa",
+"t": "¡Duelo! Rojo contra Turquesa."
+},
+{
+"k": "f/duelo_morado_naranja",
+"t": "¡Duelo! Morado contra Naranja."
+},
+{
+"k": "f/duelo_morado_rosa",
+"t": "¡Duelo! Morado contra Rosa."
+},
+{
+"k": "f/duelo_morado_turquesa",
+"t": "¡Duelo! Morado contra Turquesa."
+},
+{
+"k": "f/duelo_naranja_rosa",
+"t": "¡Duelo! Naranja contra Rosa."
+},
+{
+"k": "f/duelo_naranja_turquesa",
+"t": "¡Duelo! Naranja contra Turquesa."
+},
+{
+"k": "f/duelo_rosa_turquesa",
+"t": "¡Duelo! Rosa contra Turquesa."
 }
 ]

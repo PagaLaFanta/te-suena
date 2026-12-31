@@ -253,12 +253,13 @@ const pruebas = {
     await clic(p, 'btn-jugar');
     const filas = () => p.locator('#lista-jugadores li').count();
     comprueba(await filas() === 4, 'jugadores por defecto');
-    await clic(p, 'btn-mas-jugador'); await clic(p, 'btn-mas-jugador'); await clic(p, 'btn-mas-jugador');
-    comprueba(await filas() === 5 && await p.isDisabled('#btn-mas-jugador'), 'máximo de jugadores');
-    for (let k = 0; k < 6; k++) await p.evaluate(() => document.querySelector('.boton-quitar').click());
+    for (let k = 0; k < 6; k++) await clic(p, 'btn-mas-jugador');
+    comprueba(await filas() === 8 && await p.isDisabled('#btn-mas-jugador') && (await p.textContent('#btn-mas-jugador')) === 'Máximo de 8 jugadores', 'máximo de jugadores');
+    comprueba((await est(p)).ajustes.jugadores.map(j => j.color).join() === '0,1,2,3,4,5,6,7', 'colores de los ocho');
+    for (let k = 0; k < 9; k++) await p.evaluate(() => document.querySelector('.boton-quitar').click());
     comprueba(await filas() === 2 && await p.evaluate(() => [...document.querySelectorAll('.boton-quitar')].every(x => x.disabled)), 'mínimo de jugadores');
-    let e = await est(p); comprueba(e.ajustes.jugadores.map(j => j.color).join() === '3,4', 'colores restantes: ' + e.ajustes.jugadores.map(j => j.color));
-    await clic(p, 'btn-mas-jugador'); e = await est(p); comprueba(e.ajustes.jugadores.map(j => j.color).join() === '3,4,0', 'color libre al añadir');
+    let e = await est(p); comprueba(e.ajustes.jugadores.map(j => j.color).join() === '6,7', 'colores restantes: ' + e.ajustes.jugadores.map(j => j.color));
+    await clic(p, 'btn-mas-jugador'); e = await est(p); comprueba(e.ajustes.jugadores.map(j => j.color).join() === '6,7,0', 'color libre al añadir');
     await clic(p, 'btn-cat-ninguna'); comprueba(await p.isDisabled('#btn-empezar') && (await p.textContent('#ajustes-aviso')).includes('al menos una categoría'), 'sin categorías');
     await p.evaluate(() => document.getElementById('btn-empezar').click()); comprueba((await est(p)).pantalla === 'p-ajustes', 'empezó sin categorías');
     await clic(p, 'cat-primaria'); await clic(p, 'modo-adultos');
@@ -278,7 +279,7 @@ const pruebas = {
     // planificación: mil partidas de cada tamaño
     const plan = await p.evaluate(() => {
       const fallos = []; const cats = TS_CATEGORIAS.map(c => c.id); let seguidas = 0, rondas = 0;
-      for (let n = 2; n <= 5; n++) for (const total of [10, 16, 24]) for (const modo of ['familiar', 'adultos', 'mixto']) for (let k = 0; k < 25; k++) {
+      for (let n = 2; n <= 8; n++) for (const total of [10, 16, 24]) for (const modo of ['familiar', 'adultos', 'mixto']) for (let k = 0; k < 25; k++) {
         const a = { jugadores: Array.from({ length: n }, (_, c) => ({ color: c, nombre: '' })), modo, total, categorias: cats };
         const rs = TSJuego.planificar(a);
         if (rs.length !== total) fallos.push('longitud ' + rs.length);

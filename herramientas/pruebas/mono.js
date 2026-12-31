@@ -14,7 +14,7 @@ const FASES = [null, 'entrada', 'votando', 'leyendo', 'abierta', 'respondiendo',
       const cajas = await p.evaluate(() => [...document.querySelectorAll('button, input, .capa')].filter(e => { const c = e.getBoundingClientRect(); return c.width > 0 && c.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }).map(e => { const c = e.getBoundingClientRect(); return { id: e.id || e.className, x: c.x + c.width * (0.15 + Math.random() * 0.7), y: c.y + c.height * (0.15 + Math.random() * 0.7), dis: !!e.disabled }; }));
       if (cajas.length) { const c = cajas[Math.floor(r() * cajas.length)]; accion = 'toque:' + String(c.id).split(' ')[0].replace(/-\d$/, ''); if (r() < 0.5) await p.touchscreen.tap(c.x, c.y); else await p.mouse.click(c.x, c.y); }
     } else if (t < 0.74) { accion = 'toque-libre'; await p.touchscreen.tap(r() * tam.width, r() * tam.height); }
-    else if (t < 0.84) { const tecla = ['1', '2', '3', '4', '5', 'Escape', 'Enter', ' ', 'Tab'][Math.floor(r() * 9)]; accion = 'tecla'; await p.keyboard.press(tecla); }
+    else if (t < 0.84) { const tecla = ['1', '2', '3', '4', '5', '6', '7', '8', 'Escape', 'Enter', ' ', 'Tab'][Math.floor(r() * 12)]; accion = 'tecla'; await p.keyboard.press(tecla); }
     else if (t < 0.9) { accion = 'doble-toque'; const x = r() * tam.width, y = tam.height * (0.55 + r() * 0.45); await p.touchscreen.tap(x, y); await p.touchscreen.tap(x, y); }
     else if (t < 0.93) { accion = 'ocultar'; await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); }); }
     else if (t < 0.95) { accion = 'girar'; await p.setViewportSize({ width: 340 + Math.floor(r() * 500), height: 560 + Math.floor(r() * 340) }); }
@@ -42,7 +42,7 @@ const FASES = [null, 'entrada', 'votando', 'leyendo', 'abierta', 'respondiendo',
     comprueba(v.pausa === v.capaPausa || (v.pausa && v.capaDialogo), 'pausa y capa' + ctx);
     comprueba(!v.pausa || v.pantalla === 'p-juego', 'pausa fuera de la partida' + ctx);
     if (v.jug) v.jug.forEach(j => comprueba(j[0] % 50 === 0 && j[1] >= 0 && j[2] >= 0 && j[3] >= 0 && j[0] <= j[2] * 150 - j[3] * 100 && j[0] >= j[2] * 100 - j[3] * 100, 'puntuación imposible' + ctx));
-    comprueba(v.nJ >= 2 && v.nJ <= 5 && new Set(v.cols).size === v.nJ, 'jugadores en ajustes' + ctx);
+    comprueba(v.nJ >= 2 && v.nJ <= 8 && new Set(v.cols).size === v.nJ, 'jugadores en ajustes' + ctx);
     comprueba(v.eqs.every(x => x === 0 || x === 1) && (!v.pEq || (v.pEqs.includes(0) && v.pEqs.includes(1))) && v.cajas === (v.pantalla === 'p-juego' && v.pEq ? 2 : 0), 'equipos' + ctx);
     if (v.jug) v.jug.forEach(j => comprueba(j[4] >= j[1] && j[4] <= j[2] && j[5] >= 0 && j[6] >= 0 && Number.isInteger(j[5]) && Number.isInteger(j[6]), 'estadísticas imposibles' + ctx));
     comprueba(v.fase === 'votando' ? v.voto !== null && v.ops >= 1 || (v.voto !== null && v.voto.elegida !== null) : true, 'votación fuera de sitio' + ctx);

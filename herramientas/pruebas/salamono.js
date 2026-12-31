@@ -33,7 +33,7 @@ const COL = ['amarillo', 'verde', 'azul', 'rojo', 'morado'];
     comprueba(v.pantalla === 'p-juego' ? v.fase !== null : v.fase === null, 'fase fuera de la partida' + ctx);
     if (v.pantalla === 'p-juego') comprueba(v.zonas.join() === { entrada: 'entrada', votando: 'voto', leyendo: 'pulsadores', abierta: 'pulsadores', respondiendo: 'juez', juzgando: 'juez', resultado: 'resultado' }[v.fase], 'zona' + ctx);
     comprueba(v.pausa === v.capaPausa || (v.pausa && v.capaDialogo), 'pausa' + ctx);
-    comprueba(v.nJ >= 2 && v.nJ <= 5 && new Set(v.cols).size === v.nJ, 'jugadores en ajustes' + ctx);
+    comprueba(v.nJ >= 2 && v.nJ <= 8 && new Set(v.cols).size === v.nJ, 'jugadores en ajustes' + ctx);
     comprueba(new Set(v.remotos.map(x => x[0])).size === v.remotos.length && new Set(v.remotos.map(x => x[1])).size === v.remotos.length, 'un móvil con dos colores o un color con dos móviles' + ctx);
     if (v.rol === 'jugador') comprueba(v.remotos.length === 0, 'un mando con móviles a su cargo' + ctx);
     if (v.jug) v.jug.forEach(j => comprueba(j[0] % 50 === 0 && j[0] <= j[2] * 150 - j[3] * 100 && j[0] >= j[2] * 100 - j[3] * 100, 'puntuación imposible' + ctx));

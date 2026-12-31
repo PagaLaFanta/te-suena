@@ -2,7 +2,8 @@
 const { navegador, abrir, est, espera, enFase, pulsa, clic, prepara, comprueba } = require('./comun');
 const TAM = (process.argv[2] || '320x568,360x520,360x640,390x844,430x932,768x1024,1280x720,844x390,640x360').split(',').map(t => t.split('x').map(Number));
 const CAP = process.argv[3] === 'cap';
-const EQ = (process.argv[4] || '').startsWith('equipos') ? process.argv[4] : '';   // 'equipos' (3 y 2) o 'equipos4' (4 y 1)
+const EQ = (process.argv[4] || '').startsWith('equipos') ? process.argv[4] : '';   // 'equipos' (repartidos) o 'equipos4' (todos menos uno en el mismo)
+const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
 (async () => {
   const b = await navegador(); const problemas = [];
   for (const [ancho, alto] of TAM) {
@@ -53,13 +54,14 @@ const EQ = (process.argv[4] || '').startsWith('equipos') ? process.argv[4] : '';
         return [...new Set(out)];
       });
       r.forEach(x => problemas.push(etiqueta + ' ' + estado + ': ' + x));
-      if (CAP) await p.screenshot({ path: `cap/m${EQ ? 'e' : ''}-${etiqueta}-${estado}.png` });
+      if (CAP) await p.screenshot({ path: `cap/m${EQ ? 'e' : ''}${N > 5 ? N : ''}-${etiqueta}-${estado}.png` });
     };
     await revisa('portada');
     await clic(p, 'btn-ayuda'); await revisa('ayuda'); await clic(p, 'btn-ayuda-cerrar');
-    await prepara(p, 5, 10, 'mixto');
+    await prepara(p, N, 10, 'mixto');
     await p.fill('#nombre-amarillo', 'Maricarmen12'); await p.fill('#nombre-verde', 'WWWWWWWWWWWW'); await p.fill('#nombre-azul', 'Íñigo'); await p.fill('#nombre-morado', 'Guillermina');
-    if (EQ) { await clic(p, 'equipos-si'); if (EQ === 'equipos4') await clic(p, 'equipo-azul'); }
+    if (N > 5) await p.fill('#nombre-naranja', 'Bartolomé'); if (N > 6) await p.fill('#nombre-rosa', 'Ana'); if (N > 7) await p.fill('#nombre-turquesa', 'Encarnación1');
+    if (EQ) { await clic(p, 'equipos-si'); if (EQ === 'equipos4') for (const c of ['verde', 'naranja', 'turquesa']) if (await p.locator('#equipo-' + c).count()) await clic(p, 'equipo-' + c); }
     await revisa('ajustes');
     if (EQ) { await p.evaluate(() => document.getElementById('btn-mezclar').scrollIntoView({ block: 'center' })); await revisa('ajustes-equipos'); }
     await clic(p, 'btn-empezar'); await espera(p, () => TSJuego.estado().fase === 'entrada');
@@ -87,9 +89,11 @@ const EQ = (process.argv[4] || '').startsWith('equipos') ? process.argv[4] : '';
     await pulsa(p, 2); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto'); await clic(p, 'btn-siguiente');
     await espera(p, () => TSJuego.estado().fase === 'votando');
     await revisa('votacion');
-    for (const k of (EQ === 'equipos4' ? [2] : EQ ? [0, 2] : [0, 2, 2])) await p.tap('#voto-' + k);   // por equipos solo votan los rivales
+    const votantes = await p.evaluate(() => { const pa = TSJuego.estado().partida, r = pa.rondas[pa.i]; return pa.jugadores.filter((j, k) => k !== r.j && (!pa.equipos || j.eq !== pa.jugadores[r.j].eq)).length; });
+    const toques = [0, 2, 2].slice(0, votantes);   // por equipos solo votan los rivales
+    for (const k of toques) await p.tap('#voto-' + k);
     await revisa('votacion-votos');
-    comprueba((await est(p)).voto.locales.length === (EQ === 'equipos4' ? 1 : EQ ? 2 : 3), etiqueta + ' no se pudo votar con el dedo: ' + JSON.stringify((await est(p)).voto));
+    comprueba((await est(p)).voto.locales.length === toques.length, etiqueta + ' no se pudo votar con el dedo: ' + JSON.stringify((await est(p)).voto));
     await espera(p, () => TSJuego.estado().armado, null, 60000); await revisa('reto-elegido');
     // premios con muchos nombres largos
     await p.evaluate(() => { const js = TSJuego.estado().partida.jugadores; js.forEach((j, k) => { j.mejor = k < 4 ? 5 : 0; j.fallos = k > 0 ? 12 : 0; j.pulsos = 3; j.msPulso = k === 1 ? 2400 : 9000; }); });
@@ -100,7 +104,7 @@ const EQ = (process.argv[4] || '').startsWith('equipos') ? process.argv[4] : '';
     comprueba(errores.length === 0, etiqueta + ' errores: ' + errores.join(' | '));
     await ctx.close();
   }
-  console.log(problemas.length ? 'PROBLEMAS ' + problemas.length + '\n' + problemas.join('\n') : 'OK maqueta ' + TAM.length + ' tamaños' + (EQ ? ' ' + EQ : ''));
+  console.log(problemas.length ? 'PROBLEMAS ' + problemas.length + '\n' + problemas.join('\n') : 'OK maqueta ' + TAM.length + ' tamaños' + (EQ ? ' ' + EQ : '') + ' ' + N + ' jugadores');
   await b.close();
   if (problemas.length) process.exit(1);
 })().catch(e => { console.error('FALLO maqueta', e.message.split('\n').slice(0, 2).join(' ')); process.exit(1); });

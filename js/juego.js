@@ -18,6 +18,9 @@
     { id: 'azul', nombre: 'Azul', css: '#4f8ff7', tinta: '#06173a' },
     { id: 'rojo', nombre: 'Rojo', css: '#f25757', tinta: '#3a0606' },
     { id: 'morado', nombre: 'Morado', css: '#b06cf8', tinta: '#22073f' },
+    { id: 'naranja', nombre: 'Naranja', css: '#ff9838', tinta: '#3a1a00' },
+    { id: 'rosa', nombre: 'Rosa', css: '#ff8fd0', tinta: '#3f0626' },
+    { id: 'turquesa', nombre: 'Turquesa', css: '#2fd6cb', tinta: '#032f2c' },
   ];
 
   // Modo por equipos: dos, con nombre fijo para que el presentador pueda nombrarlos.
@@ -340,7 +343,22 @@
   }
 
   function recolocarMarcos() {
+    ajustarTexto();
+    partirNombres();
     Object.keys(marcos).forEach(function (k) { marcos[k].colocar(); });
+  }
+
+  // Si el texto no cabe en el panel (pantalla baja, marcador de dos filas…), se encoge la letra
+  // hasta que quepa. Cuando cabe, que es lo normal, no toca nada.
+  function ajustarTexto() {
+    const caja = $('panel-contenido'), texto = $('panel-texto');
+    texto.style.fontSize = '';
+    if (pantalla !== 'p-juego' || texto.hidden) return;
+    let px = parseFloat(getComputedStyle(texto).fontSize);
+    for (let k = 0; k < 12 && px > 11 && caja.scrollHeight > caja.clientHeight + 1; k++) {
+      px -= 1;
+      texto.style.fontSize = px + 'px';
+    }
   }
 
   // ---------- pantallas, capas y avisos ----------
@@ -1288,6 +1306,8 @@
     ['pulsadores', 'juez', 'resultado', 'entrada', 'voto'].forEach(function (z) {
       $('zona-' + z).hidden = z !== nombre;
     });
+    ajustarTexto();
+    if (nombre === 'pulsadores') partirNombres();
     guarda();
     difundir();
   }
@@ -1298,6 +1318,7 @@
     caja.textContent = '';
     const n = partida.jugadores.length;
     caja.dataset.n = String(n);
+    caja.classList.toggle('muchos', n > 6);   // siete u ocho: cuatro pulsadores por fila
     montarMarcador(marcador, partida.jugadores.map(function (jug, j) {
       return { id: 'marca-' + j, color: jug.color, nombre: jug.nombre, puntos: jug.puntos, eq: jug.eq };
     }), partida.equipos, 'equipo-');
@@ -1309,7 +1330,10 @@
       b.id = 'pulsador-' + j;
       b.style.setProperty('--c', c.css);
       b.style.setProperty('--tinta', c.tinta);
-      b.appendChild(crear('span', 'pulsador-nombre', jug.nombre));
+      const rotulo = crear('span', 'pulsador-nombre', jug.nombre);
+      rotulo.dataset.nombre = jug.nombre;
+      b.appendChild(rotulo);
+      b.setAttribute('aria-label', jug.nombre);
       b.addEventListener('pointerdown', function (e) {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault();
@@ -1321,6 +1345,28 @@
       caja.appendChild(b);
     });
     pintarMarcador(null);
+    partirNombres();
+  }
+
+  // Un nombre de una sola palabra que no cabe en su pulsador se reparte en líneas parejas,
+  // para que no quede una letra suelta en la última.
+  function partirNombres() {
+    document.querySelectorAll('#pulsadores .pulsador-nombre').forEach(function (s) {
+      const nombre = s.dataset.nombre || '';
+      const boton = s.parentNode;
+      const cs = getComputedStyle(boton);
+      const ancho = boton.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      s.textContent = nombre;
+      if (!(ancho > 0) || /\s/.test(nombre)) return;
+      s.classList.add('midiendo');
+      for (let lineas = 1; lineas <= 4; lineas++) {
+        const trozo = Math.ceil(nombre.length / lineas), partes = [];
+        for (let k = 0; k < nombre.length; k += trozo) partes.push(nombre.slice(k, k + trozo));
+        s.textContent = partes.join('\n');
+        if (s.offsetWidth <= ancho + 0.5) break;
+      }
+      s.classList.remove('midiendo');
+    });
   }
 
   // Monta un marcador: una ficha por jugador o, por equipos, una caja por equipo con su total
@@ -1329,6 +1375,7 @@
     ul.textContent = '';
     ul.dataset.n = String(js.length);
     ul.classList.toggle('por-equipos', !!porEquipos);
+    ul.classList.toggle('muchos', js.length > 5);   // de seis en adelante, en dos filas
     const ficha = function (x) {
       const c = COLORES[x.color];
       const li = crear('li', 'marca' + (x.clase ? ' ' + x.clase : ''));
@@ -1356,6 +1403,7 @@
       js.forEach(function (x) { if (x.eq === e) miembros.appendChild(ficha(x)); });
       // El equipo con más gente se lleva algo más de ancho para sus fichas.
       li.style.flexGrow = String(miembros.children.length + 1);
+      li.classList.toggle('muchos', miembros.children.length > 3);   // sin sitio para los nombres: solo el color
       li.append(cabecera, miembros);
       li.setAttribute('aria-label', 'Equipo ' + eq.nombre + ': ' + puntosTexto(totales[e]) + ' puntos');
       ul.appendChild(li);
@@ -1410,6 +1458,7 @@
     $('panel-texto').className = 'panel-texto corta';
     $('panel-melodia').hidden = true;
     ponerEstado('', '');
+    ajustarTexto();
     marcos.panel.modo('baile');
     $('pulsadores').classList.add('sin-armar');
     zona('entrada');
@@ -1438,6 +1487,7 @@
     $('panel-melodia').classList.remove('sonando');
     $('btn-repetir').hidden = false;
     ponerEstado('Atención', '');
+    ajustarTexto();
     marcos.panel.modo('reposo');
 
     const caja = $('pulsadores');
@@ -1499,6 +1549,7 @@
     $('panel-texto').textContent = hecha ? catPorId.get(porId.get(voto.op[voto.elegida]).c).nombre
       : (partida.equipos ? 'El equipo ' + EQUIPOS[1 - partida.jugadores[r.j].eq].nombre + ' elige el tema' : 'Los demás eligen el tema');
     if (hecha) ponerEstado('', '');
+    ajustarTexto();
     voto.op.forEach(function (_, k) {
       const b = $('voto-' + k);
       b.disabled = hecha || e.faltanAqui <= 0;
@@ -2861,8 +2912,8 @@
         pausar();
         return;
       }
-      // Con teclado, las teclas 1 a 5 son los pulsadores.
-      if (enJuego() && !T.enPausa() && /^[1-5]$/.test(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Con teclado, las teclas 1 a 8 son los pulsadores.
+      if (enJuego() && !T.enPausa() && /^[1-8]$/.test(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const j = Number(e.key) - 1;
         if (partida && j < partida.jugadores.length) pulsar(j);
       }
@@ -2873,6 +2924,8 @@
     });
     window.addEventListener('pagehide', guardarPartidaEnCurso);
     window.addEventListener('resize', recolocarMarcos);
+    // Al llegar las tipografías cambia el alto de los textos.
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(recolocarMarcos, function () { /* sin tipografías */ });
 
     S.alFallarCarga(function () {
       avisar('No se ha podido cargar la voz del presentador. La partida sigue con las preguntas en pantalla.');

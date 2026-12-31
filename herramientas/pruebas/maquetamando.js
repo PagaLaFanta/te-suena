@@ -4,6 +4,7 @@ const { crearSala } = require('./salafalsa');
 const TAM = (process.argv[2] || '320x568,360x520,360x640,390x844,430x932,768x1024,844x390,640x360').split(',').map(t => t.split('x').map(Number));
 const CAP = process.argv[3] === 'cap';
 const EQ = (process.argv[4] || '').startsWith('equipos') ? process.argv[4] : '';
+const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
 (async () => {
   const b = await navegador(); const problemas = [];
   for (const [ancho, alto] of TAM) {
@@ -34,15 +35,16 @@ const EQ = (process.argv[4] || '').startsWith('equipos') ? process.argv[4] : '';
         return [...new Set(out)];
       });
       r.forEach(x => problemas.push(etiqueta + ' ' + estado + ': ' + x));
-      if (CAP) await M.p.screenshot({ path: `cap/mando${EQ ? 'e' : ''}-${etiqueta}-${estado}.png` });
+      if (CAP) await M.p.screenshot({ path: `cap/mando${EQ ? 'e' : ''}${N > 5 ? N : ''}-${etiqueta}-${estado}.png` });
     };
     await clic(H.p, 'btn-jugar'); await hasta(H.p, () => TSJuego.estado().redEstado === 'lista');
-    await clic(H.p, 'btn-mas-jugador');
+    for (let k = 4; k < N; k++) await clic(H.p, 'btn-mas-jugador');
     await H.p.fill('#nombre-amarillo', 'Maricarmen12'); await H.p.fill('#nombre-verde', 'WWWWWWWWWWWW'); await H.p.fill('#nombre-morado', 'Guillermina');
+    if (N > 5) await H.p.fill('#nombre-naranja', 'Bartolomé'); if (N > 6) await H.p.fill('#nombre-rosa', 'Ana'); if (N > 7) await H.p.fill('#nombre-turquesa', 'Encarnación1');
     await clic(M.p, 'btn-unirse'); await hasta(M.p, () => TSJuego.estado().vista && !document.getElementById('unirse-eleccion').hidden);
     await M.p.fill('#nombre-mando', 'Íñigo'); await M.p.click('#color-azul'); await hasta(M.p, () => TSJuego.estado().pantalla === 'p-mando');
     await hasta(H.p, () => TSJuego.estado().remotos.length === 1);
-    if (EQ) { await clic(H.p, 'equipos-si'); if (EQ === 'equipos4') await clic(H.p, 'equipo-verde'); await hasta(M.p, () => document.getElementById('mando-aviso').textContent.includes('en el equipo')); }
+    if (EQ) { await clic(H.p, 'equipos-si'); if (EQ === 'equipos4') for (const c of ['verde', 'naranja', 'turquesa']) if (await H.p.locator('#equipo-' + c).count()) await clic(H.p, 'equipo-' + c); await hasta(M.p, () => document.getElementById('mando-aviso').textContent.includes('en el equipo')); }
     await revisa('sala');
     await clic(H.p, 'modo-mixto'); await clic(H.p, 'total-10'); await clic(H.p, 'btn-empezar');
     await hasta(H.p, () => TSJuego.estado().fase === 'entrada');
@@ -80,7 +82,7 @@ const EQ = (process.argv[4] || '').startsWith('equipos') ? process.argv[4] : '';
     comprueba(M.errores.length === 0 && H.errores.length === 0, etiqueta + ' errores: ' + M.errores.concat(H.errores).join(' | '));
     await H.ctx.close(); await M.ctx.close();
   }
-  console.log(problemas.length ? 'PROBLEMAS ' + problemas.length + '\n' + problemas.join('\n') : 'OK maquetamando ' + TAM.length + ' tamaños' + (EQ ? ' ' + EQ : ''));
+  console.log(problemas.length ? 'PROBLEMAS ' + problemas.length + '\n' + problemas.join('\n') : 'OK maquetamando ' + TAM.length + ' tamaños' + (EQ ? ' ' + EQ : '') + ' ' + N + ' jugadores');
   await b.close();
   if (problemas.length) process.exit(1);
 })().catch(e => { console.error('FALLO maquetamando', e.message.split('\n').slice(0, 3).join(' ')); process.exit(1); });

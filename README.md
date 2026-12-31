@@ -1,6 +1,6 @@
 # ¿Te suena?
 
-Concurso de preguntas con presentador para jugar en casa. Un móvil lleva la partida y lee las preguntas en voz alta; cada jugador pulsa en esa pantalla o en su propio móvil.
+Concurso de preguntas con presentador para jugar en casa, de dos a ocho jugadores. Un móvil lleva la partida y lee las preguntas en voz alta; cada jugador pulsa en esa pantalla o en su propio móvil.
 
 ## Jugar
 
