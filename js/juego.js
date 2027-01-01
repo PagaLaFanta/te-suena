@@ -48,6 +48,8 @@
   const OPCIONES_RETO = 3;      // temas entre los que eligen
   const RESERVAS = 6;           // canciones de repuesto que se piden por si alguna de la partida falla
   const MAX_CAMBIOS_CANCION = 2;   // tras cambiar de canción estas veces en una ronda, va una pregunta de otro tema
+  const PARTE_ARTISTA = 1 / 3;  // de las canciones, cuántas preguntan quién la canta en vez del título
+  const PREGUNTA_ARTISTA = '¿Quién la canta?';
   const ARMADO_MS = 700;        // los pulsadores ignoran toques al aparecer la pregunta
   const GUARDA_MS = 450;        // tras cambiar de panel se ignoran toques de rebote
   const MIN_JUGADORES = 2;
@@ -226,6 +228,7 @@
     for (let k = 0; k < p.rondas.length; k++) {
       const r = p.rondas[k];
       if (!r || !porId.has(r.q)) return null;
+      if (typeof r.art !== 'boolean') delete r.art;
       if (r.tipo === 'duelo') {
         if (!valido(r.a) || !valido(r.b) || r.a === r.b) return null;
       } else if (r.tipo === 'reto') {
@@ -818,6 +821,18 @@
   function preguntaActual() { return porId.get(ronda().q); }
   // ¿Es una pregunta para escuchar (una melodía o una canción) y no para leer?
   function sonora(q) { return !!(q.m || q.ap); }
+  // De una canción se pregunta unas veces el título y otras quién la canta («art» en la ronda).
+  function porArtista() { return !!partida && !!preguntaActual().ap && ronda().art === true; }
+  // Lo que se pregunta, escrito. (art: si de la canción se pide el artista)
+  function enunciadoDe(q, art) { return q.ap && art ? PREGUNTA_ARTISTA : q.p; }
+  // La respuesta, escrita. Si se preguntaba por el artista, él va delante: «Mecano («Hijo de la luna»)».
+  function respuestaDe(q, art) {
+    if (!q.ap || !art || !q.ar) return q.r;
+    const cola = ', de ' + q.ar;
+    return q.r.slice(-cola.length) === cola ? q.ar + ' («' + q.r.slice(0, -cola.length) + '»)' : q.r;
+  }
+  // La frase con la que el presentador anuncia el tema.
+  function fraseDeTema(q, art) { return 'f:cat_' + q.c + (q.ap && art ? '_quien' : ''); }
   function esUltima() { return partida.i >= partida.rondas.length - 1; }
   function enJuego() { return pantalla === 'p-juego' && fase !== null; }
 
@@ -861,7 +876,7 @@
     (r.op || [r.q]).forEach(function (id) {
       const q = porId.get(id);
       claves.push('f:cat_' + q.c, 'r:' + q.id);
-      if (q.m) claves.push('m:' + q.m); else if (!q.ap) claves.push('p:' + q.id);
+      if (q.m) claves.push('m:' + q.m); else if (q.ap) claves.push('f:cat_' + q.c + '_quien'); else claves.push('p:' + q.id);
     });
     if (r.tipo === 'duelo') claves.push('f:duelo_' + parDeColores(r.a, r.b));
     if (r.tipo === 'reto') claves.push('f:reto_' + colorDe(r.j).id);
@@ -963,6 +978,8 @@
     quien = null;
     ultimo = null;
     partida.resuelta = false;
+    // Canción: ¿título o artista? Se decide una vez y se guarda con la partida.
+    if (q.ap && typeof r.art !== 'boolean') r.art = Math.random() < PARTE_ARTISTA;
     usadas.add(q.id);
     guardarUsadas();
     guardarPartida();
@@ -982,10 +999,10 @@
     if (partida.rondas.length > 1 && esUltima()) previas.push('f:ultima');
     if (r.tipo === 'duelo') previas.push('f:duelo_' + parDeColores(r.a, r.b));
     if (r.tipo === 'reto' && trasVoto !== true) previas.push('f:reto_' + colorDe(r.j).id);
-    previas.push('f:cat_' + q.c);
+    previas.push(fraseDeTema(q, r.art));
     // En «Instrumentos» el anuncio del tema ya hace la pregunta.
     if (q.m && q.c !== 'instrumentos') previas.push('f:escucha_melodia');
-    // (con las canciones pasa lo mismo: «Canciones. ¿Qué canción suena?»)
+    // (con las canciones pasa lo mismo: «Canciones. ¿Qué canción suena?» o «¿Quién canta esta canción?»)
 
     // La pregunta empieza cuando ha pasado el tiempo de armado y el
     // presentador ha terminado de anunciar la ronda.
@@ -1614,7 +1631,8 @@
       cartel.append(crear('strong', '', 'Reto'), nombreConColor(r.j), crear('span', 'cartel-contra', 'tiene que responder'));
     }
 
-    $('panel-rotulo').textContent = cat.nombre + (ENUNCIADO[q.c] ? ' · ' + ENUNCIADO[q.c] : '');
+    const pide = porArtista() ? PREGUNTA_ARTISTA : ENUNCIADO[q.c];
+    $('panel-rotulo').textContent = cat.nombre + (pide ? ' · ' + pide : '');
     const texto = $('panel-texto');
     texto.textContent = sonora(q) ? '' : q.p;
     texto.className = 'panel-texto' + (q.p.length > 90 ? ' larga' : q.p.length < 40 ? ' corta' : '');
@@ -1717,7 +1735,7 @@
     $('juez-quien').textContent = jug.nombre;
     $('juez-guia').textContent = revelada ? '¿Ha acertado?' : 'Responde en voz alta';
     $('juez-respuesta').hidden = !revelada;
-    $('juez-respuesta-texto').textContent = q.r;
+    $('juez-respuesta-texto').textContent = respuestaDe(q, porArtista());
     $('btn-ver').hidden = revelada;
     $('btn-fallo').hidden = !revelada;
     $('btn-acierto').hidden = !revelada;
@@ -1750,7 +1768,7 @@
     $('res-puntos').textContent = puntos;
     // El equipo va aparte: en pantallas muy bajas se omite para no ocupar otra línea.
     if (equipo) $('res-puntos').appendChild(crear('span', 'res-equipo', equipo));
-    $('res-respuesta').textContent = q.r;
+    $('res-respuesta').textContent = respuestaDe(q, porArtista());
     // De las canciones, de dónde sale el fragmento (y dónde oírla entera).
     const enlace = q.ap && C ? C.enlace(q.ap) : '';
     $('res-apple').hidden = !enlace;
@@ -2112,7 +2130,10 @@
       e.tipo = ronda().tipo;
       e.puede = partida.jugadores.map(function (_, j) { return puedePulsar(j); });
       // La pregunta, para que cada uno la lea en su móvil (en un reto, cuando ya se ha elegido el tema).
-      if (fase !== 'votando') e.q = ronda().q;
+      if (fase !== 'votando') {
+        e.q = ronda().q;
+        if (porArtista()) e.art = true;
+      }
     }
     if (fase === 'votando' && voto) {
       e.voto = {
@@ -2405,6 +2426,7 @@
       puede: js.map(function (_, k) { return !Array.isArray(e.puede) || e.puede[k] === true; }),
       res: null,
       q: typeof e.q === 'string' && porId.has(e.q) ? e.q : null,
+      art: e.art === true,
       voto: null,
       premios: null,
     };
@@ -2620,12 +2642,12 @@
     if (!q) return;
     const tipo = vista.tipo === 'duelo' ? 'Duelo · ' : (vista.tipo === 'reto' ? 'Reto · ' : '');
     $('mando-tema').textContent = tipo + catPorId.get(q.c).nombre;
-    $('mando-enunciado').textContent = q.p;
+    $('mando-enunciado').textContent = enunciadoDe(q, vista.art);
     $('mando-enunciado').className = 'mando-enunciado' + (q.p.length > 90 ? ' larga' : '');
     // La respuesta, solo cuando ya se ha resuelto la pregunta.
     const hecha = vista.fase === 'resultado';
     $('mando-respuesta').hidden = !hecha;
-    $('mando-respuesta').textContent = hecha ? 'Respuesta: ' + q.r : '';
+    $('mando-respuesta').textContent = hecha ? 'Respuesta: ' + respuestaDe(q, vista.art) : '';
   }
 
   // Los temas del reto: quien no es el retado elige uno en su móvil.

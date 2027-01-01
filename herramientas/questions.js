@@ -1755,6 +1755,7 @@ const QUESTIONS = {
     dificultad: APPLE[id].explicita ? 'adultos' : c.dificultad,
     clueTipo: 'cancion',
     appleId: APPLE[id].id,
+    artista: c.artista,            // a veces se pregunta quién la canta
     pregunta: '¿Qué canción es?',
     respuesta: `${c.titulo} — ${c.artista}`,
     // Si no se dice otra cosa, el presentador lee el título (sin lo que va entre paréntesis) y el artista.

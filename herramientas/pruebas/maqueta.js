@@ -85,9 +85,10 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
     await p.evaluate(() => {
       const pa = TSJuego.estado().partida; const cats = [...TS_CATEGORIAS].sort((a, b) => b.nombre.length - a.nombre.length).slice(0, 3).map(c => c.id);
       const op = cats.map(c => TS_PREGUNTAS.find(q => q.c === c && !q.m).id);
-      // antes, una canción (si esta versión las lleva): la de respuesta más larga
+      // antes, una canción (si esta versión las lleva): la de respuesta más larga, preguntando
+      // por el artista, que es como más ocupa
       const canciones = TS_PREGUNTAS.filter(q => q.ap);
-      if (canciones.length) pa.rondas[4] = { tipo: 'normal', q: canciones.reduce((a, q) => q.r.length > a.r.length ? q : a).id };
+      if (canciones.length) pa.rondas[4] = { tipo: 'normal', q: canciones.reduce((a, q) => q.r.length > a.r.length ? q : a).id, art: true };
       pa.rondas[canciones.length ? 5 : 4] = { tipo: 'reto', j: 0, q: op[0], op };
       return canciones.length;
     }).then(n => { hayCanciones = n > 0; });

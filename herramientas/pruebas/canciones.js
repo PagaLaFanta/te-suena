@@ -1,6 +1,6 @@
 // Tema «Canciones»: suena el fragmento que se pide a Apple Music. Aquí Apple es de mentira (ver
 // comun.js): se comprueba la ronda completa y lo que pasa cuando la canción no se puede poner.
-//   node canciones.js <solo|caida|sin|sincors|bloqueo|audiocaido|sala>
+//   node canciones.js <solo|artista|caida|sin|sincors|bloqueo|audiocaido|sala>
 //   node canciones.js real     lo mismo que «solo», en corto, pero con Apple de verdad
 const { navegador, abrir, est, espera, pulsa, clic, prepara, comprueba } = require('./comun');
 const cual = process.argv[2] || 'solo';
@@ -23,15 +23,16 @@ const foto = p => p.evaluate(() => {
     titulo: g('res-titulo').textContent, respuesta: g('res-respuesta').textContent, apple: g('res-apple').hidden ? null : g('res-apple').getAttribute('href'),
     zona: ['pulsadores', 'juez', 'resultado'].filter(z => !g('zona-' + z).hidden).join(), usadas: JSON.parse(localStorage.getItem('tesuena.usadas.v1') || '[]') };
 });
-// Deja todas las rondas para todos y, si se pide, cambia las preguntas de algunas.
+// Deja todas las rondas para todos y, si se pide, cambia las preguntas de algunas. De las canciones
+// se pregunta el título, salvo en las rondas «cancion-artista», en las que se pregunta quién la canta.
 const allanar = (p, cambios) => p.evaluate(cambios => {
   const pa = TSJuego.estado().partida;
-  pa.rondas.forEach(r => { r.tipo = 'normal'; delete r.a; delete r.b; delete r.j; delete r.op; });
+  pa.rondas.forEach(r => { r.tipo = 'normal'; delete r.a; delete r.b; delete r.j; delete r.op; r.art = false; });
   const ya = new Set(pa.rondas.map(r => r.q));
   Object.entries(cambios || {}).forEach(([k, que]) => {
     const q = TS_PREGUNTAS.find(q => !ya.has(q.id) && (que.startsWith('cancion') ? !!q.ap : q.c === que && !q.m));
     ya.add(q.id);
-    pa.rondas[k] = que === 'cancion-reto' ? { tipo: 'reto', j: 0, q: q.id } : { tipo: 'normal', q: q.id };
+    pa.rondas[k] = que === 'cancion-reto' ? { tipo: 'reto', j: 0, q: q.id, art: false } : { tipo: 'normal', q: q.id, art: que === 'cancion-artista' };
   });
   return pa.rondas.map(r => r.q);
 }, cambios || {});
@@ -124,6 +125,50 @@ const pruebas = {
     await clic(p, 'btn-pausa'); await clic(p, 'btn-salir'); await clic(p, 'dialogo-si').catch(() => {});
     await espera(p, () => TSJuego.estado().pantalla === 'p-portada');
     comprueba((await p.evaluate(() => TSCanciones.estado())).pista === null, 'la canción sigue al salir');
+    sinErrores(x);
+  },
+
+  // A veces se pregunta quién canta la canción en vez de cómo se llama.
+  async artista(b) {
+    const x = await abrir(b, { vel: 6 }); const p = x.p;
+    await espiar(p);
+    comprueba(await p.evaluate(() => TS_PREGUNTAS.filter(q => q.ap).every(q => q.ar && q.r.endsWith(', de ' + q.ar) && q.r.length > q.ar.length + 5)), 'canciones sin artista aparte');
+    const esperada = id => p.evaluate(id => { const q = TS_PREGUNTAS.find(q => q.id === id); return q.ar + ' («' + q.r.slice(0, -(', de ' + q.ar).length) + '»)'; }, id);
+    await clic(p, 'btn-ayuda'); comprueba(/quién la canta/.test(await texto(p, 'ayuda-canciones')), 'la ayuda no lo cuenta'); await clic(p, 'btn-ayuda-cerrar');
+    await prepara(p, 3, 10, 'mixto'); await temas(p, ['canciones']);
+    const plan = await empezar(p, { 0: 'cancion-artista' });
+    await estadoEs(p, 'Suena la canción', 20000);
+    let f = await foto(p);
+    comprueba(f.rotulo === 'Canciones · ¿Quién la canta?' && f.armado && f.texto === null && f.q === plan[0], 'rótulo: ' + JSON.stringify(f));
+    let d = await dicho(p); comprueba(d.some(t => t === 'f:cat_canciones_quien') && !d.some(t => t === 'f:cat_canciones'), 'anuncio: ' + d.join(' / '));
+    await pulsa(p, 1); await clic(p, 'btn-ver');
+    const r0 = await esperada(plan[0]);
+    comprueba((await texto(p, 'juez-respuesta-texto')) === r0, 'para el juez: ' + await texto(p, 'juez-respuesta-texto'));
+    await clic(p, 'btn-acierto');
+    f = await foto(p); comprueba(f.respuesta === r0 && f.respuesta !== f.r && f.apple, 'resultado: ' + JSON.stringify(f));
+    // la siguiente pregunta por el título, como siempre
+    await clic(p, 'btn-siguiente'); await estadoEs(p, 'Suena la canción', 20000);
+    f = await foto(p); comprueba(f.rotulo === 'Canciones · ¿Qué canción suena?', 'segunda: ' + f.rotulo);
+    d = await dicho(p); comprueba(d.some(t => t === 'f:cat_canciones'), 'anuncio de la segunda: ' + d.join(' / '));
+    await pulsa(p, 0); await clic(p, 'btn-ver');
+    comprueba((await texto(p, 'juez-respuesta-texto')) === f.r, 'para el juez, por título: ' + await texto(p, 'juez-respuesta-texto'));
+    await clic(p, 'btn-acierto');
+    f = await foto(p); comprueba(f.respuesta === f.r, 'respuesta por título: ' + JSON.stringify(f));
+    // si no está decidido, se sortea al empezar la ronda y queda apuntado en la partida
+    await p.evaluate(() => { const pa = TSJuego.estado().partida; delete pa.rondas[2].art; pa.rondas[3].art = true; });
+    await clic(p, 'btn-siguiente'); await estadoEs(p, 'Suena la canción', 20000);
+    const art = await p.evaluate(() => TSJuego.estado().partida.rondas[2].art);
+    f = await foto(p);
+    comprueba(typeof art === 'boolean' && f.rotulo === 'Canciones · ' + (art ? '¿Quién la canta?' : '¿Qué canción suena?'), 'sorteo: ' + art + ' ' + f.rotulo);
+    comprueba(JSON.parse(await p.evaluate(() => localStorage.getItem('tesuena.partida.v1'))).rondas[2].art === art, 'el sorteo no se guardó');
+    // al recargar a media ronda se pregunta lo mismo
+    await pulsa(p, 2); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto'); await clic(p, 'btn-siguiente');
+    await estadoEs(p, 'Suena la canción', 20000);
+    f = await foto(p); comprueba(f.i === 3 && f.rotulo === 'Canciones · ¿Quién la canta?', 'cuarta: ' + JSON.stringify(f));
+    await p.reload(); await espera(p, () => window.TSJuego && document.querySelector('.pantalla.activa'));
+    await clic(p, 'btn-continuar'); await estadoEs(p, 'Suena la canción', 20000);
+    f = await foto(p);
+    comprueba(f.i === 3 && f.rotulo === 'Canciones · ¿Quién la canta?' && await p.evaluate(() => TSJuego.estado().partida.rondas[3].art === true), 'tras recargar: ' + JSON.stringify(f));
     sinErrores(x);
   },
 
@@ -282,7 +327,7 @@ const pruebas = {
     }
     await hasta(H.p, () => TSJuego.estado().remotos.length === 2);
     await clic(H.p, 'modo-mixto'); await clic(H.p, 'total-10');
-    await empezar(H.p, { 0: 'cancion' });
+    const plan = await empezar(H.p, { 0: 'cancion', 1: 'cancion-artista' });
     // mientras carga, en los móviles aún no se puede pulsar; cuando suena, sí
     await hasta(M[0].p, () => !document.getElementById('mando-pregunta').hidden);
     let m = await M[0].p.evaluate(() => ({ tema: document.getElementById('mando-tema').textContent, enunciado: document.getElementById('mando-enunciado').textContent, respuesta: !document.getElementById('mando-respuesta').hidden }));
@@ -297,6 +342,17 @@ const pruebas = {
     const f = await foto(H.p); comprueba(f.quien === 3 && f.c9.enPausa && f.c9.pista === null, 'pulsó Luis: ' + JSON.stringify(f));
     await clic(H.p, 'btn-ver'); await clic(H.p, 'btn-acierto');
     await hasta(M[0].p, r => !document.getElementById('mando-respuesta').hidden && document.getElementById('mando-respuesta').textContent === 'Respuesta: ' + r, f.r);
+    // la segunda pregunta quién la canta: en los móviles se lee eso y, al resolver, el artista va delante
+    await clic(H.p, 'btn-siguiente');
+    await hasta(M[0].p, () => !document.getElementById('mando-pregunta').hidden && document.getElementById('mando-enunciado').textContent === '¿Quién la canta?');
+    await estadoEs(H.p, 'Suena la canción', 20000);
+    await hasta(M[0].p, () => document.getElementById('mando-boton').dataset.estado === 'listo');
+    await tocar(M[0].p);
+    await hasta(H.p, () => TSJuego.estado().fase === 'respondiendo');
+    await clic(H.p, 'btn-ver'); await clic(H.p, 'btn-acierto');
+    const r1 = await H.p.evaluate(id => { const q = TS_PREGUNTAS.find(q => q.id === id); return q.ar + ' («' + q.r.slice(0, -(', de ' + q.ar).length) + '»)'; }, plan[1]);
+    comprueba((await texto(H.p, 'res-respuesta')) === r1, 'resultado por artista: ' + await texto(H.p, 'res-respuesta'));
+    await hasta(M[1].p, r => !document.getElementById('mando-respuesta').hidden && document.getElementById('mando-respuesta').textContent === 'Respuesta: ' + r, r1);
     for (const [n, y] of [['H', H], ['Ana', M[0]], ['Luis', M[1]]]) sinErrores(y, n);
   },
 

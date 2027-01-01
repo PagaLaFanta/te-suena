@@ -102,5 +102,6 @@ window.TS_FRASES = {
   "duelo_naranja_turquesa": [1116864,1129824],
   "duelo_rosa_turquesa": [1129824,1142640],
   "cat_canciones": [1142640,1156896],
-  "sin_cancion": [1156896,1177344]
+  "cat_canciones_quien": [1156896,1172448],
+  "sin_cancion": [1172448,1192896]
 };

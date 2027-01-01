@@ -10640,6 +10640,10 @@
 "t": "Canciones. ¿Qué canción suena?"
 },
 {
+"k": "f/cat_canciones_quien",
+"t": "Canciones. ¿Quién canta esta canción?"
+},
+{
 "k": "f/sin_cancion",
 "t": "Esa canción no la puedo poner. ¡Cambio de pregunta!"
 }

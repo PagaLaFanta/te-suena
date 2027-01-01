@@ -13,7 +13,7 @@ Reglas: acertar suma 100 puntos y fallar resta 100; con tres aciertos seguidos c
 
 Modo por equipos: al preparar la partida, quien la lleva puede cambiar «Individual» por «Por equipos» y repartir a los jugadores entre los equipos Sol y Luna (con las flechas de cada jugador o con «Mezclar equipos al azar»). Cada jugador conserva su color y su pulsador, y sus puntos suman para su equipo; los duelos son siempre entre rivales, el tema de un reto lo vota el equipo contrario y gana el equipo que más suma. Los premios del final siguen siendo individuales.
 
-Tema «Canciones»: en lugar de una pregunta suena un trozo de una canción famosa y hay que decir cuál es. Se puede pulsar en cuanto empieza a sonar. Los trozos son los fragmentos de 30 segundos que ofrece Apple Music: suenan solo en el móvil que lleva la partida, que necesita conexión (cada canción gasta alrededor de 1 MB de datos). Si una canción no se puede cargar, la ronda sigue con otra pregunta.
+Tema «Canciones»: en lugar de una pregunta suena un trozo de una canción famosa y hay que decir cuál es; más o menos una de cada tres veces se pregunta quién la canta en vez del título. Se puede pulsar en cuanto empieza a sonar. Los trozos son los fragmentos de 30 segundos que ofrece Apple Music: suenan solo en el móvil que lleva la partida, que necesita conexión (cada canción gasta alrededor de 1 MB de datos). Si una canción no se puede cargar, la ronda sigue con otra pregunta.
 
 En su móvil, cada jugador ve la pregunta escrita, el marcador de todos y su pulsador. Si alguien no ha oído bien la pregunta, «Repetir pregunta» hace que el presentador la lea otra vez y la cuenta atrás vuelve a empezar.
 
