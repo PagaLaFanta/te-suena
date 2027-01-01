@@ -44,7 +44,7 @@ const txt = n => n < 0 ? '\u2212' + Math.abs(n) : String(n);
     const modelo = Array.from({ length: n }, () => ({ puntos: 0, racha: 0, aciertos: 0, fallos: 0, mejor: 0 }));
     let votaciones = 0;
     if (r() < 0.5) await clic(p, 'btn-saltar');
-    let rondasJugadas = 0;
+    let rondasJugadas = 0, desempatesJugados = 0;
     for (;;) {
       await enFase(p, ['votando', 'leyendo', 'abierta']);
       e = await est(p);
@@ -83,10 +83,11 @@ const txt = n => n < 0 ? '\u2212' + Math.abs(n) : String(n);
         comprueba(e.voto === null, 'la votación sigue abierta en la pregunta');
       }
       const i = e.partida.i, ronda = e.partida.rondas[i];
-      const puede = j => ronda.tipo === 'duelo' ? (j === ronda.a || j === ronda.b) : ronda.tipo === 'reto' ? j === ronda.j : true;
+      const puede = j => ronda.tipo === 'duelo' ? (j === ronda.a || j === ronda.b) : ronda.tipo === 'reto' ? j === ronda.j : ronda.tipo === 'desempate' ? ronda.js.includes(j) : true;
+      comprueba((ronda.tipo === 'desempate') === (i >= total), 'desempate fuera de sitio: ' + i + ' ' + ronda.tipo);
       const dom = await p.evaluate(() => ({ dis: [...document.querySelectorAll('.pulsador')].map(x => x.disabled), nadie: document.getElementById('btn-nadie').hidden, num: document.getElementById('hud-numero').textContent, zonas: ['pulsadores', 'juez', 'resultado', 'entrada', 'voto'].filter(z => !document.getElementById('zona-' + z).hidden) }));
       comprueba(dom.zonas.join() === 'pulsadores', 'zona visible ' + dom.zonas);
-      comprueba(dom.num === (i + 1) + '/' + total, 'número de pregunta ' + dom.num);
+      comprueba(dom.num === (i < total ? (i + 1) + '/' + total : 'Desempate'), 'número de pregunta ' + dom.num);
       dom.dis.forEach((d, j) => comprueba(d === !puede(j), 'pulsador ' + j + ' habilitado mal'));
       comprueba(dom.nadie === (ronda.tipo === 'reto'), 'botón nadie');
       // toques que no deben hacer nada
@@ -152,15 +153,20 @@ const txt = n => n < 0 ? '\u2212' + Math.abs(n) : String(n);
       const guardada = await p.evaluate(() => JSON.parse(localStorage.getItem('tesuena.partida.v1')));
       comprueba(guardada && guardada.i === i && guardada.resuelta === true && guardada.jugadores.every((jg, j) => jg.puntos === e.partida.jugadores[j].puntos), 'partida guardada');
       rondasJugadas++;
-      const ultima = i === total - 1;
-      comprueba((await p.evaluate(() => document.getElementById('btn-siguiente').textContent)) === (ultima ? 'Ver el podio' : 'Siguiente'), 'texto de siguiente');
+      // Acabadas las preguntas, si hay empate en cabeza toca desempate (tres como mucho).
+      const ptsAhora = modelo.map(m => m.puntos), tope = Math.max(...ptsAhora);
+      const empate = porEquipos ? total2(modelo, 0) === total2(modelo, 1) : ptsAhora.filter(x => x === tope).length > 1;
+      const desempate = i >= total - 1 && empate && n > 1 && i - (total - 1) < 3;
+      const ultima = i >= total - 1 && !desempate;
+      if (desempate) { cuenta.desempate = (cuenta.desempate || 0) + 1; desempatesJugados++; }
+      comprueba((await p.evaluate(() => document.getElementById('btn-siguiente').textContent)) === (ultima ? 'Ver el podio' : desempate ? 'Desempate' : 'Siguiente'), 'texto de siguiente');
       // doble toque en «Siguiente»: no debe saltarse una pregunta
       const tras = await p.evaluate(() => { const b = document.getElementById('btn-siguiente'); b.click(); b.click(); const e = TSJuego.estado(); return [e.partida.i, e.pantalla]; });
       if (ultima) { comprueba(tras[1] === 'p-final', 'no llegó al final'); break; }
       comprueba(tras[0] === i + 1, 'doble siguiente saltó pregunta: ' + tras);
     }
     await espera(p, () => TSJuego.estado().pantalla === 'p-final');
-    comprueba(rondasJugadas === total, 'rondas jugadas');
+    comprueba(rondasJugadas === total + desempatesJugados, 'rondas jugadas');
     const fin = await p.evaluate(() => ({ titulo: document.getElementById('final-titulo').textContent, filas: [...document.querySelectorAll('.clasificado')].map(li => [li.querySelector('.clasificado-puesto').textContent, li.querySelector('.clasificado-nombre').textContent, li.querySelector('.clasificado-puntos').textContent]), podio: document.querySelectorAll('.podio-plaza').length, guardada: localStorage.getItem('tesuena.partida.v1') }));
     comprueba(fin.guardada === null, 'la partida terminada sigue guardada');
     comprueba(fin.filas.length === n && fin.podio === (porEquipos ? 2 : Math.min(3, n)), 'filas del final');

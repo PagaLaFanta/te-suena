@@ -26,7 +26,7 @@ const { navegador, abrir, comprueba } = require('./comun'); const fs = require('
   // De las canciones solo cuentan las que están en el banco: las que Apple no tiene se quedan
   // fuera, y la versión agrupada (la de dentro de Claude) no lleva ninguna.
   const ids = new Set(await p.evaluate(() => TS_PREGUNTAS.map(q => q.id)));
-  const claves = Object.keys(qc).filter(k => !k.startsWith('r/canciones_') || ids.has(k.slice(2))); const raros = [];
+  const claves = Object.keys(qc).filter(k => !/^r\/(canciones|bandas)_/.test(k) || ids.has(k.slice(2))); const raros = [];
   comprueba(Object.keys(r.clips).length === claves.length, 'clips decodificados ' + Object.keys(r.clips).length + ' de ' + claves.length);
   let total = 0;
   for (const k of claves) { const c = r.clips[k]; if (!c) { raros.push('sin decodificar ' + k); continue; } total += c[0]; const bruto = qc[k].d; if (c[0] < 0.4 || c[0] > bruto + 0.35 || c[0] < bruto * 0.55) raros.push(`${k} dura ${c[0].toFixed(2)} (original ${bruto})`); if (c[1] < 0.2 || c[1] > 1.0) raros.push(`${k} pico ${c[1].toFixed(2)}`); }

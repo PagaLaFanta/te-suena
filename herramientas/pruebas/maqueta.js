@@ -87,9 +87,10 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
       const op = cats.map(c => TS_PREGUNTAS.find(q => q.c === c && !q.m).id);
       // antes, una canción (si esta versión las lleva): la de respuesta más larga, preguntando
       // por el artista, que es como más ocupa
-      const canciones = TS_PREGUNTAS.filter(q => q.ap);
-      if (canciones.length) pa.rondas[4] = { tipo: 'normal', q: canciones.reduce((a, q) => q.r.length > a.r.length ? q : a).id, art: true };
-      pa.rondas[canciones.length ? 5 : 4] = { tipo: 'reto', j: 0, q: op[0], op };
+      const canciones = TS_PREGUNTAS.filter(q => q.c === 'canciones'), bandas = TS_PREGUNTAS.filter(q => q.c === 'bandas');
+      const masLarga = l => l.reduce((a, q) => q.r.length > a.r.length ? q : a).id;
+      if (canciones.length) { pa.rondas[4] = { tipo: 'normal', q: masLarga(canciones), art: true }; pa.rondas[5] = { tipo: 'normal', q: masLarga(bandas) }; }
+      pa.rondas[canciones.length ? 6 : 4] = { tipo: 'reto', j: 0, q: op[0], op };
       return canciones.length;
     }).then(n => { hayCanciones = n > 0; });
     await pulsa(p, 2); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto'); await clic(p, 'btn-siguiente');
@@ -98,6 +99,10 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
       await pulsa(p, 0); await clic(p, 'btn-ver'); await revisa('juez-cancion'); await clic(p, 'btn-acierto');
       comprueba(await p.isVisible('#res-apple'), etiqueta + ' no se ve el enlace de Apple Music');
       await revisa('resultado-cancion'); await clic(p, 'btn-siguiente');
+      await espera(p, () => TSJuego.estado().armado && document.getElementById('panel-estado').textContent === 'Suena la música', null, 60000); await revisa('banda');
+      await pulsa(p, 1); await clic(p, 'btn-ver'); await revisa('juez-banda'); await clic(p, 'btn-acierto');
+      comprueba(await p.isVisible('#res-apple'), etiqueta + ' no se ve el enlace de Apple Music en la banda sonora');
+      await revisa('resultado-banda'); await clic(p, 'btn-siguiente');
     }
     await espera(p, () => TSJuego.estado().fase === 'votando');
     await revisa('votacion');
@@ -107,6 +112,14 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
     await revisa('votacion-votos');
     comprueba((await est(p)).voto.locales.length === toques.length, etiqueta + ' no se pudo votar con el dedo: ' + JSON.stringify((await est(p)).voto));
     await espera(p, () => TSJuego.estado().armado, null, 60000); await revisa('reto-elegido');
+    // desempate: esta ronda pasa a ser la última y, al fallarla, quedan todos empatados
+    await p.evaluate(() => { const pa = TSJuego.estado().partida; pa.rondas.length = pa.i + 1; pa.jugadores.forEach((j, k) => { j.puntos = k === pa.rondas[pa.i].j ? 100 : 0; j.racha = 0; }); });
+    await pulsa(p, 0); await clic(p, 'btn-ver'); await clic(p, 'btn-fallo');
+    comprueba(await p.evaluate(() => document.getElementById('btn-siguiente').textContent.trim()) === 'Desempate', etiqueta + ' el botón no anuncia el desempate');
+    await revisa('resultado-empate');
+    await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().armado, null, 60000);
+    comprueba(await p.evaluate(() => { const pa = TSJuego.estado().partida; return pa.rondas[pa.i].tipo === 'desempate' && pa.rondas[pa.i].js.length === pa.jugadores.length; }), etiqueta + ' no empezó el desempate');
+    await revisa('desempate');
     // premios con muchos nombres largos
     await p.evaluate(() => { const js = TSJuego.estado().partida.jugadores; js.forEach((j, k) => { j.mejor = k < 4 ? 5 : 0; j.fallos = k > 0 ? 12 : 0; j.pulsos = 3; j.msPulso = k === 1 ? 2400 : 9000; }); });
     await clic(p, 'btn-pausa'); await clic(p, 'btn-terminar'); await clic(p, 'dialogo-si'); await p.waitForTimeout(900); await revisa('final');

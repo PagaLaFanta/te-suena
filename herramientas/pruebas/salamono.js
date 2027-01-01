@@ -47,10 +47,22 @@ const COL = ['amarillo', 'verde', 'azul', 'rojo', 'morado'];
   for (const x of [H, ...M]) await aPortada(x.p);
   await clic(H.p, 'btn-jugar'); if (!(await H.p.locator('#capa-dialogo').isHidden())) await clic(H.p, 'dialogo-si');
   await H.p.waitForFunction(() => TSJuego.estado().pantalla === 'p-ajustes' && TSJuego.estado().redEstado === 'lista');
+  const enCasa = await H.p.evaluate(() => ({ filas: document.querySelectorAll('#lista-jugadores li.fila-jugador').length, remotos: TSJuego.estado().remotos.length })); console.log('sala tras el caos:', JSON.stringify(enCasa));
   for (const [i, m] of [M[0], M[1]].entries()) {
     await clic(m.p, 'btn-unirse');
     if (WEB) { await m.p.fill('#codigo-sala', (await est(H.p)).sala); await m.p.click('#btn-codigo'); }
-    await m.p.waitForFunction(() => TSJuego.estado().vista && document.getElementById('color-rojo'), null, { timeout: 12000 });
+    else {
+      // El caos pudo dejar anunciada una sala de mentira («Partida de F»): entonces el móvil ve dos
+      // y hay que elegir la buena, como haría una persona.
+      const sala = (await est(H.p)).sala;
+      await m.p.waitForFunction(x => TSJuego.estado().vista && (TSJuego.estado().vista.sala === x || document.querySelectorAll('#unirse-salas .ficha-sala').length > 1), sala, { timeout: 12000 });
+      if ((await est(m.p)).vista.sala !== sala) {
+        await m.p.evaluate(() => [...document.querySelectorAll('#unirse-salas .ficha-sala')].find(b => b.textContent !== 'Partida de F').click());
+        await m.p.waitForFunction(x => TSJuego.estado().vista && TSJuego.estado().vista.sala === x, sala, { timeout: 12000 });
+        console.log('había una sala de mentira: elegida la buena');
+      }
+    }
+    await m.p.waitForFunction(() => TSJuego.estado().vista && document.getElementById('color-rojo') && [...document.querySelectorAll('.color-opcion')].some(x => !x.disabled), null, { timeout: 12000 }).catch(async e => { throw new Error('sin color libre: ' + JSON.stringify(await m.p.evaluate(() => ({ e: (e => ({ pantalla: e.pantalla, rol: e.rol, mando: e.mando, red: e.redEstado, vista: e.vista && { etapa: e.vista.etapa, js: e.vista.jugadores, sala: e.vista.sala } }))(TSJuego.estado()), texto: document.getElementById('unirse-estado').textContent, c: [...document.querySelectorAll('.color-opcion')].map(x => x.querySelector('small').textContent + (x.disabled ? '*' : '')).join() }))) + ' anfitrión: ' + JSON.stringify(await H.p.evaluate(() => ({ pantalla: TSJuego.estado().pantalla, sala: TSJuego.estado().sala, red: TSJuego.estado().redEstado, n: TSJuego.estado().ajustes.jugadores.length, re: TSJuego.estado().remotos })))); });
     const libre = await m.p.evaluate(() => [...document.querySelectorAll('.color-opcion')].find(x => !x.disabled).id); await m.p.click('#' + libre);
     await m.p.waitForFunction(() => TSJuego.estado().pantalla === 'p-mando', null, { timeout: 10000 });
   }

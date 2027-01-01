@@ -49,6 +49,7 @@
   const RESERVAS = 6;           // canciones de repuesto que se piden por si alguna de la partida falla
   const MAX_CAMBIOS_CANCION = 2;   // tras cambiar de canción estas veces en una ronda, va una pregunta de otro tema
   const PARTE_ARTISTA = 1 / 3;  // de las canciones, cuántas preguntan quién la canta en vez del título
+  const MAX_DESEMPATES = 3;     // preguntas de desempate, como mucho; si sigue el empate, se queda en empate
   const PREGUNTA_ARTISTA = '¿Quién la canta?';
   const ARMADO_MS = 700;        // los pulsadores ignoran toques al aparecer la pregunta
   const GUARDA_MS = 450;        // tras cambiar de panel se ignoran toques de rebote
@@ -70,6 +71,7 @@
   const ENUNCIADO = {
     musica: 'Escucha y adivina la obra',
     canciones: '¿Qué canción suena?',
+    bandas: '¿De qué película o serie es?',
     frases: '¿A qué te suena?',
     peliculas: '¿Qué película es?',
     tv: '¿Qué serie es?',
@@ -240,10 +242,15 @@
             r.op.every(function (id) { return typeof id === 'string' && porId.has(id); });
           if (!bien) delete r.op;
         }
+      } else if (r.tipo === 'desempate') {
+        // Solo al final, y entre dos jugadores o más.
+        if (!Array.isArray(r.js) || r.js.length < 2 || !r.js.every(valido) || new Set(r.js).size !== r.js.length) return null;
       } else if (r.tipo !== 'normal') {
         return null;
       }
+      if (k > 0 && p.rondas[k - 1].tipo === 'desempate' && r.tipo !== 'desempate') return null;
     }
+    if (p.rondas[0].tipo === 'desempate') return null;
     if (!Number.isInteger(p.i) || p.i < 0 || p.i >= p.rondas.length) return null;
     p.resuelta = !!p.resuelta;
     if (typeof p.sala !== 'string' || !/^[a-z0-9]{4,12}$/.test(p.sala)) p.sala = nuevaClave();
@@ -633,9 +640,10 @@
     $('continuar-detalle').hidden = !hay;
     if (hay) {
       const hecha = guardada.i + (guardada.resuelta ? 1 : 0);
+      const plan = planeadas(guardada);
       $('continuar-detalle').textContent = hecha >= guardada.rondas.length
-        ? 'Solo falta ver el podio'
-        : 'Pregunta ' + (hecha + 1) + ' de ' + guardada.rondas.length;
+        ? (tocaDesempate(guardada) ? 'Falta el desempate' : 'Solo falta ver el podio')
+        : (hecha >= plan ? 'Pregunta de desempate' : 'Pregunta ' + (hecha + 1) + ' de ' + plan);
     }
     $('btn-jugar').textContent = hay ? 'Partida nueva' : 'Crear partida';
     $('btn-jugar').classList.toggle('boton-grande', !hay);
@@ -822,17 +830,20 @@
   // ¿Es una pregunta para escuchar (una melodía o una canción) y no para leer?
   function sonora(q) { return !!(q.m || q.ap); }
   // De una canción se pregunta unas veces el título y otras quién la canta («art» en la ronda).
-  function porArtista() { return !!partida && !!preguntaActual().ap && ronda().art === true; }
+  // (Solo en el tema «Canciones», que lleva el artista aparte; en las bandas sonoras, nunca.)
+  function porArtista() { return !!partida && !!preguntaActual().ar && ronda().art === true; }
   // Lo que se pregunta, escrito. (art: si de la canción se pide el artista)
-  function enunciadoDe(q, art) { return q.ap && art ? PREGUNTA_ARTISTA : q.p; }
+  function enunciadoDe(q, art) { return q.ar && art ? PREGUNTA_ARTISTA : q.p; }
+  // Cómo llamar a lo que suena en una pregunta con fragmento de Apple.
+  function loQueSuena(q) { return q.c === 'bandas' ? 'la música' : 'la canción'; }
   // La respuesta, escrita. Si se preguntaba por el artista, él va delante: «Mecano («Hijo de la luna»)».
   function respuestaDe(q, art) {
-    if (!q.ap || !art || !q.ar) return q.r;
+    if (!art || !q.ar) return q.r;
     const cola = ', de ' + q.ar;
     return q.r.slice(-cola.length) === cola ? q.ar + ' («' + q.r.slice(0, -cola.length) + '»)' : q.r;
   }
   // La frase con la que el presentador anuncia el tema.
-  function fraseDeTema(q, art) { return 'f:cat_' + q.c + (q.ap && art ? '_quien' : ''); }
+  function fraseDeTema(q, art) { return 'f:cat_' + q.c + (q.ar && art ? '_quien' : ''); }
   function esUltima() { return partida.i >= partida.rondas.length - 1; }
   function enJuego() { return pantalla === 'p-juego' && fase !== null; }
 
@@ -840,6 +851,57 @@
     const r = ronda();
     if (r.tipo === 'duelo') return j === r.a || j === r.b;
     if (r.tipo === 'reto') return j === r.j;
+    if (r.tipo === 'desempate') return r.js.indexOf(j) >= 0;
+    return true;
+  }
+
+  // ---------- desempate ----------
+
+  // Las preguntas de la partida sin contar las de desempate, que se añaden al final si hacen falta.
+  function planeadas(p) { return p.rondas.filter(function (r) { return r.tipo !== 'desempate'; }).length; }
+  function desempates(p) { return p.rondas.length - planeadas(p); }
+
+  // Los que van primeros con los mismos puntos (por equipos, todos si los dos equipos van igualados).
+  function empatados(p) {
+    const todos = p.jugadores.map(function (_, j) { return j; });
+    if (p.equipos) {
+      return puntosDeEquipo(p.jugadores, 0, 'puntos') === puntosDeEquipo(p.jugadores, 1, 'puntos') ? todos : [];
+    }
+    const mas = Math.max.apply(null, p.jugadores.map(function (j) { return j.puntos; }));
+    const primeros = todos.filter(function (j) { return p.jugadores[j].puntos === mas; });
+    return primeros.length > 1 ? primeros : [];
+  }
+
+  // ¿Acabadas las preguntas, hay que desempatar?
+  function tocaDesempate(p) {
+    return desempates(p) < MAX_DESEMPATES && empatados(p).length > 1;
+  }
+
+  // Una pregunta para el desempate: mejor de las que se leen (no hay que cargar nada) y sin ver.
+  function preguntaDeDesempate() {
+    const dentro = new Set();
+    partida.rondas.forEach(function (r) { (r.op || [r.q]).forEach(function (id) { dentro.add(id); }); });
+    const libres = banco(ajustes).filter(function (q) { return !dentro.has(q.id); });
+    const gustos = [
+      function (q) { return !sonora(q) && !usadas.has(q.id); },
+      function (q) { return !sonora(q); },
+      function (q) { return !usadas.has(q.id); },
+      function () { return true; },
+    ];
+    for (let k = 0; k < gustos.length; k++) {
+      const lista = libres.filter(gustos[k]);
+      if (lista.length) return barajar(lista)[0];
+    }
+    return null;
+  }
+
+  // Tras la última pregunta, con empate en cabeza: una más, solo para los empatados. Quien
+  // acierte se pone por delante; quien falle, por detrás. Devuelve si la ha añadido.
+  function anadirDesempate() {
+    if (!esUltima() || !tocaDesempate(partida)) return false;
+    const q = preguntaDeDesempate();
+    if (!q) return false;
+    partida.rondas.push({ tipo: 'desempate', js: empatados(partida), q: q.id });
     return true;
   }
 
@@ -876,10 +938,11 @@
     (r.op || [r.q]).forEach(function (id) {
       const q = porId.get(id);
       claves.push('f:cat_' + q.c, 'r:' + q.id);
-      if (q.m) claves.push('m:' + q.m); else if (q.ap) claves.push('f:cat_' + q.c + '_quien'); else claves.push('p:' + q.id);
+      if (q.m) claves.push('m:' + q.m); else if (q.ar) claves.push('f:cat_' + q.c + '_quien'); else if (!q.ap) claves.push('p:' + q.id);
     });
     if (r.tipo === 'duelo') claves.push('f:duelo_' + parDeColores(r.a, r.b));
     if (r.tipo === 'reto') claves.push('f:reto_' + colorDe(r.j).id);
+    if (r.tipo === 'desempate') claves.push('f:desempate', 'f:desempate_otra');
     return claves;
   }
 
@@ -924,7 +987,7 @@
     guardada = null;
     salaId = partida.sala;
     if (partida.resuelta) {
-      if (esUltima()) { irAlFinal(); return; }
+      if (esUltima() && !anadirDesempate()) { irAlFinal(); return; }
       partida.i++;
       partida.resuelta = false;
     }
@@ -933,7 +996,7 @@
 
   function entrarEnJuego(conBienvenida) {
     const fijas = ['correcto', 'incorrecto', 'tiempo_agotado', 'nadie_pulso', 'suma_100', 'suma_150',
-      'resta_100', 'enhorabuena', 'empate', 'ultima', 'escucha_melodia', 'reto_tema',
+      'resta_100', 'enhorabuena', 'empate', 'desempate', 'ultima', 'escucha_melodia', 'reto_tema',
       'premios', 'premio_rapido', 'premio_racha', 'premio_fallon'];
     if (partida.equipos) fijas.push('equipos', 'gana_sol', 'gana_luna');
     partida.jugadores.forEach(function (j) {
@@ -941,11 +1004,22 @@
     });
     reservas = [];
     if (C && cancionesDesde(0).length) {
-      fijas.push('sin_cancion');
-      // Unas canciones de reserva, por si alguna de la partida ya no se puede poner.
-      const dentro = new Set();
-      partida.rondas.forEach(function (r) { (r.op || [r.q]).forEach(function (id) { dentro.add(id); }); });
-      reservas = barajar(banco(ajustes).filter(function (q) { return q.ap && !dentro.has(q.id); })).slice(0, RESERVAS);
+      fijas.push('sin_cancion', 'sin_musica');
+      // Unas canciones de reserva, por si alguna de la partida ya no se puede poner: a partes
+      // iguales de cada tema con fragmentos (canciones, bandas sonoras) que salga en la partida.
+      const dentro = new Set(), temas = [];
+      partida.rondas.forEach(function (r) {
+        (r.op || [r.q]).forEach(function (id) {
+          dentro.add(id);
+          const q = porId.get(id);
+          if (q.ap && temas.indexOf(q.c) < 0) temas.push(q.c);
+        });
+      });
+      const libres = barajar(banco(ajustes).filter(function (q) { return q.ap && !dentro.has(q.id); }));
+      const montones = temas.map(function (c) { return libres.filter(function (q) { return q.c === c; }); });
+      while (reservas.length < RESERVAS && montones.some(function (m) { return m.length; })) {
+        montones.forEach(function (m) { if (m.length && reservas.length < RESERVAS) reservas.push(m.shift()); });
+      }
       pedirCanciones(0);
     }
     S.precargar(fijas.map(function (f) { return 'f:' + f; }));
@@ -979,7 +1053,7 @@
     ultimo = null;
     partida.resuelta = false;
     // Canción: ¿título o artista? Se decide una vez y se guarda con la partida.
-    if (q.ap && typeof r.art !== 'boolean') r.art = Math.random() < PARTE_ARTISTA;
+    if (q.ar && typeof r.art !== 'boolean') r.art = Math.random() < PARTE_ARTISTA;
     usadas.add(q.id);
     guardarUsadas();
     guardarPartida();
@@ -996,7 +1070,8 @@
     pintarRonda();
 
     const previas = [];
-    if (partida.rondas.length > 1 && esUltima()) previas.push('f:ultima');
+    if (r.tipo === 'desempate') previas.push(desempates(partida) > 1 ? 'f:desempate_otra' : 'f:desempate');
+    else if (planeadas(partida) > 1 && partida.i === planeadas(partida) - 1) previas.push('f:ultima');
     if (r.tipo === 'duelo') previas.push('f:duelo_' + parDeColores(r.a, r.b));
     if (r.tipo === 'reto' && trasVoto !== true) previas.push('f:reto_' + colorDe(r.j).id);
     previas.push(fraseDeTema(q, r.art));
@@ -1195,7 +1270,7 @@
     marcos.panel.modo('baile');
     if (!C) { cancionFallida('sin'); return; }
     S.desbloquear();
-    ponerEstado('Cargando la canción…', '');
+    ponerEstado('Cargando ' + loQueSuena(q) + '…', '');
     const ms = C.tocar(q.ap, {
       insistir: insistir === true,
       alEmpezar: function () {
@@ -1203,7 +1278,7 @@
         // Se puede pulsar cuando suena de verdad, no mientras se carga.
         armar(false);
         panel.classList.add('sonando');
-        ponerEstado('Suena la canción', '');
+        ponerEstado('Suena ' + loQueSuena(q), '');
       },
       alTerminar: function () { if (mia === serie) abrirCuenta(); },
       alFallar: function (motivo) { if (mia === serie) cancionFallida(motivo); },
@@ -1221,17 +1296,19 @@
     $('panel-melodia').classList.remove('sonando');
     const otra = motivo === 'bloqueo' ? null : sustituta();
     if (otra) { cambiarPregunta(otra); return; }
-    ponerEstado(motivo === 'bloqueo' ? 'Toca «Oír otra vez» para escuchar la canción' : 'No se puede cargar la canción. Toca «Oír otra vez».', '');
+    const cosa = loQueSuena(preguntaActual());
+    ponerEstado(motivo === 'bloqueo' ? 'Toca «Oír otra vez» para escuchar ' + cosa : 'No se puede cargar ' + cosa + '. Toca «Oír otra vez».', '');
     luego(1500, abrirCuenta);
   }
 
-  // Con qué cambiar una canción que no se puede poner: mejor otra canción que se sepa que
-  // tiene fragmento; si no la hay (Apple no contesta), una pregunta de otro tema.
+  // Con qué cambiar una canción que no se puede poner: mejor otra del mismo tema que se sepa
+  // que tiene fragmento; si no la hay (Apple no contesta), una pregunta de otro tema.
   function sustituta() {
     const dentro = new Set();
     partida.rondas.forEach(function (r) { (r.op || [r.q]).forEach(function (id) { dentro.add(id); }); });
     if (cambiosDeCancion < MAX_CAMBIOS_CANCION) {
-      const lista = reservas.filter(function (q) { return !dentro.has(q.id) && C && C.lista(q.ap); });
+      const tema = preguntaActual().c;
+      const lista = reservas.filter(function (q) { return q.c === tema && !dentro.has(q.id) && C && C.lista(q.ap); });
       if (lista.length) return lista[0];
     }
     const libres = banco(ajustes).filter(function (q) { return !q.ap && !dentro.has(q.id); });
@@ -1256,8 +1333,9 @@
       sonarCancion();
       return;
     }
-    ponerEstado('Esa canción no se puede poner: cambio de pregunta', '');
-    const previas = ['f:sin_cancion', 'f:cat_' + nueva.c];
+    const musica = vieja.c === 'bandas';
+    ponerEstado((musica ? 'Esa música' : 'Esa canción') + ' no se puede poner: cambio de pregunta', '');
+    const previas = [musica ? 'f:sin_musica' : 'f:sin_cancion', 'f:cat_' + nueva.c];
     if (nueva.m && nueva.c !== 'instrumentos') previas.push('f:escucha_melodia');
     narrar(previas, 1800, leerPregunta);
   }
@@ -1442,7 +1520,7 @@
   function siguiente() {
     if (fase !== 'resultado') return;
     S.soltar(ronda().q, porId.get(ronda().q).m);
-    if (esUltima()) { irAlFinal(); return; }
+    if (esUltima() && !anadirDesempate()) { irAlFinal(); return; }
     partida.i++;
     empezarRonda();
   }
@@ -1598,9 +1676,9 @@
   }
 
   function pintarCabecera(hechas) {
-    const total = partida.rondas.length;
-    $('hud-numero').textContent = (partida.i + 1) + '/' + total;
-    $('hud-barra').style.width = (hechas / total * 100).toFixed(1) + '%';
+    const total = planeadas(partida);
+    $('hud-numero').textContent = partida.i >= total ? 'Desempate' : (partida.i + 1) + '/' + total;
+    $('hud-barra').style.width = (Math.min(hechas, total) / total * 100).toFixed(1) + '%';
   }
 
   function pintarEntrada() {
@@ -1629,6 +1707,11 @@
       cartel.append(crear('strong', '', 'Duelo'), nombreConColor(r.a), crear('span', 'cartel-contra', 'contra'), nombreConColor(r.b));
     } else if (r.tipo === 'reto') {
       cartel.append(crear('strong', '', 'Reto'), nombreConColor(r.j), crear('span', 'cartel-contra', 'tiene que responder'));
+    } else if (r.tipo === 'desempate') {
+      cartel.append(crear('strong', '', 'Desempate'));
+      if (partida.equipos) cartel.append(crear('span', 'cartel-contra', 'el equipo que acierte, gana'));
+      else if (r.js.length === 2) cartel.append(nombreConColor(r.js[0]), crear('span', 'cartel-contra', 'contra'), nombreConColor(r.js[1]));
+      else cartel.append(crear('span', 'cartel-contra', 'entre ' + r.js.length + ': quien acierte, gana'));
     }
 
     const pide = porArtista() ? PREGUNTA_ARTISTA : ENUNCIADO[q.c];
@@ -1774,7 +1857,7 @@
     $('res-apple').hidden = !enlace;
     if (enlace) $('res-apple').href = enlace; else $('res-apple').removeAttribute('href');
     $('btn-deshacer').hidden = !ultimo;
-    $('btn-siguiente').textContent = esUltima() ? 'Ver el podio' : 'Siguiente';
+    $('btn-siguiente').textContent = !esUltima() ? 'Siguiente' : (tocaDesempate(partida) ? 'Desempate' : 'Ver el podio');
     $('panel-melodia').classList.remove('sonando');
     $('btn-repetir').hidden = true;
     ponerEstado('', '');
@@ -2118,7 +2201,7 @@
       }),
       equipos: !!partida.equipos,
       ronda: partida.i,
-      total: partida.rondas.length,
+      total: planeadas(partida),
       fase: fase,
       armado: armado,
       quien: quien,
@@ -2422,7 +2505,7 @@
       pausa: e.pausa === true,
       esperar: e.esperar === true,
       llave: typeof e.llave === 'string' ? e.llave.slice(0, 12) : '',
-      tipo: e.tipo === 'duelo' || e.tipo === 'reto' ? e.tipo : 'normal',
+      tipo: e.tipo === 'duelo' || e.tipo === 'reto' || e.tipo === 'desempate' ? e.tipo : 'normal',
       puede: js.map(function (_, k) { return !Array.isArray(e.puede) || e.puede[k] === true; }),
       res: null,
       q: typeof e.q === 'string' && porId.has(e.q) ? e.q : null,
@@ -2640,7 +2723,7 @@
     const q = dentro && vista.etapa === 'jugando' && !vista.pausa && vista.q && fases.indexOf(vista.fase) >= 0 ? porId.get(vista.q) : null;
     $('mando-pregunta').hidden = !q;
     if (!q) return;
-    const tipo = vista.tipo === 'duelo' ? 'Duelo · ' : (vista.tipo === 'reto' ? 'Reto · ' : '');
+    const tipo = vista.tipo === 'duelo' ? 'Duelo · ' : (vista.tipo === 'reto' ? 'Reto · ' : (vista.tipo === 'desempate' ? 'Desempate · ' : ''));
     $('mando-tema').textContent = tipo + catPorId.get(q.c).nombre;
     $('mando-enunciado').textContent = enunciadoDe(q, vista.art);
     $('mando-enunciado').className = 'mando-enunciado' + (q.p.length > 90 ? ' larga' : '');
@@ -2706,7 +2789,7 @@
     const miEquipo = yo && vista.equipos ? EQUIPOS[yo.eq] : null;
     $('mando-puntos').textContent = !yo || vista.etapa === 'sala' ? ''
       : (miEquipo ? 'Equipo ' + miEquipo.nombre + ': ' + puntosTexto(totalesVistos()[yo.eq]) : puntosTexto(yo.p) + ' puntos');
-    $('mando-ronda').textContent = yo && vista.etapa === 'jugando' && vista.total ? (vista.ronda + 1) + '/' + vista.total : '';
+    $('mando-ronda').textContent = !(yo && vista.etapa === 'jugando' && vista.total) ? '' : (vista.ronda >= vista.total ? 'Desempate' : (vista.ronda + 1) + '/' + vista.total);
 
     let estado = 'espera', aviso = 'Esperando a quien lleva la partida…', texto = 'Espera';
     if (yo && vista.etapa === 'sala') {
@@ -2750,9 +2833,10 @@
     } else if (yo && (vista.fase === 'leyendo' || vista.fase === 'abierta')) {
       if (!vista.puede[k]) {
         estado = 'fuera';
-        aviso = (vista.tipo === 'duelo' ? 'Duelo' : 'Reto') + ': esta pregunta no es para ti.';
+        aviso = (vista.tipo === 'duelo' ? 'Duelo' : (vista.tipo === 'desempate' ? 'Desempate' : 'Reto')) + ': esta pregunta no es para ti.';
       } else if (!vista.armado) {
-        aviso = vista.tipo === 'reto' ? '¡Reto! Esta pregunta es para ti.' : (vista.tipo === 'duelo' ? '¡Duelo! Prepárate.' : (vista.esperar ? 'Espera a que termine la pregunta' : 'Atento a la pregunta'));
+        aviso = vista.tipo === 'reto' ? '¡Reto! Esta pregunta es para ti.' : (vista.tipo === 'duelo' ? '¡Duelo! Prepárate.' :
+          (vista.tipo === 'desempate' ? '¡Desempate! Si aciertas, ganas.' : (vista.esperar ? 'Espera a que termine la pregunta' : 'Atento a la pregunta')));
         texto = 'Atento';
       } else if (mando.toque && mando.toque.llave === vista.llave) {
         estado = 'enviado';
@@ -2760,7 +2844,7 @@
         texto = 'Pulsa';
       } else {
         estado = 'listo';
-        aviso = vista.tipo === 'reto' ? 'Pulsa cuando vayas a responder' : 'Pulsa si te la sabes';
+        aviso = vista.tipo === 'reto' ? 'Pulsa cuando vayas a responder' : (vista.tipo === 'desempate' ? 'Desempate: pulsa si te la sabes' : 'Pulsa si te la sabes');
         texto = 'Pulsa';
       }
     } else if (yo && (vista.fase === 'respondiendo' || vista.fase === 'juzgando')) {

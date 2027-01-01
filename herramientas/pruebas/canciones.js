@@ -1,6 +1,6 @@
 // Tema «Canciones»: suena el fragmento que se pide a Apple Music. Aquí Apple es de mentira (ver
 // comun.js): se comprueba la ronda completa y lo que pasa cuando la canción no se puede poner.
-//   node canciones.js <solo|artista|caida|sin|sincors|bloqueo|audiocaido|sala>
+//   node canciones.js <solo|artista|bandas|caida|sin|sincors|bloqueo|audiocaido|sala>
 //   node canciones.js real [artista]   lo mismo que «solo», en corto, pero con Apple de verdad
 const { navegador, abrir, est, espera, pulsa, clic, prepara, comprueba } = require('./comun');
 const cual = process.argv[2] || 'solo';
@@ -30,7 +30,7 @@ const allanar = (p, cambios) => p.evaluate(cambios => {
   pa.rondas.forEach(r => { r.tipo = 'normal'; delete r.a; delete r.b; delete r.j; delete r.op; r.art = false; });
   const ya = new Set(pa.rondas.map(r => r.q));
   Object.entries(cambios || {}).forEach(([k, que]) => {
-    const q = TS_PREGUNTAS.find(q => !ya.has(q.id) && (que.startsWith('cancion') ? !!q.ap : q.c === que && !q.m));
+    const q = TS_PREGUNTAS.find(q => !ya.has(q.id) && (que.startsWith('cancion') ? q.c === 'canciones' : que === 'banda' ? q.c === 'bandas' : q.c === que && !q.m));
     ya.add(q.id);
     pa.rondas[k] = que === 'cancion-reto' ? { tipo: 'reto', j: 0, q: q.id, art: false } : { tipo: 'normal', q: q.id, art: que === 'cancion-artista' };
   });
@@ -43,7 +43,7 @@ const empezar = async (p, cambios) => {
   await clic(p, 'btn-saltar');
   return plan;
 };
-const nCanciones = p => p.evaluate(() => TS_PREGUNTAS.filter(q => q.ap).length);
+const nCanciones = p => p.evaluate(() => TS_PREGUNTAS.filter(q => q.c === 'canciones').length);
 const sinErrores = (x, donde) => comprueba(x.errores.length === 0, 'errores' + (donde ? ' en ' + donde : '') + ': ' + x.errores.join(' | '));
 
 const pruebas = {
@@ -52,8 +52,8 @@ const pruebas = {
     const x = await abrir(b, { vel: 6, apple: { lento: 250, audioLento: 1200 } }); const p = x.p;
     await espiar(p);
     const total = await nCanciones(p); comprueba(total >= 150, 'hay pocas canciones: ' + total);
-    comprueba(await p.evaluate(() => TS_CATEGORIAS[1].id === 'canciones' && TS_PREGUNTAS.filter(q => q.ap).every(q => q.c === 'canciones' && !q.m && Number.isInteger(q.ap) && q.ap > 0 && q.s === 0 && /, de |, la canción de /.test(q.r))), 'fichas de las canciones');
-    comprueba(new Set(await p.evaluate(() => TS_PREGUNTAS.filter(q => q.ap).map(q => q.ap))).size === total, 'pistas repetidas');
+    comprueba(await p.evaluate(() => TS_CATEGORIAS[1].id === 'canciones' && TS_PREGUNTAS.filter(q => q.c === 'canciones').every(q => q.ar && !q.m && Number.isInteger(q.ap) && q.ap > 0 && q.s === 0 && /, de |, la canción de /.test(q.r))), 'fichas de las canciones');
+    comprueba(await p.evaluate(() => { const v = TS_PREGUNTAS.filter(q => q.ap).map(q => q.ap); return new Set(v).size === v.length; }), 'pistas repetidas');
     await clic(p, 'btn-ayuda'); comprueba(await p.isVisible('#ayuda-canciones'), 'la ayuda no habla de las canciones'); await clic(p, 'btn-ayuda-cerrar');
     await prepara(p, 3, 10, 'mixto');
     comprueba(await p.getAttribute('#cat-canciones', 'aria-pressed') === 'true', 'el tema nuevo no viene marcado');
@@ -132,7 +132,7 @@ const pruebas = {
   async artista(b) {
     const x = await abrir(b, { vel: 6 }); const p = x.p;
     await espiar(p);
-    comprueba(await p.evaluate(() => TS_PREGUNTAS.filter(q => q.ap).every(q => q.ar && q.r.endsWith(', de ' + q.ar) && q.r.length > q.ar.length + 5)), 'canciones sin artista aparte');
+    comprueba(await p.evaluate(() => TS_PREGUNTAS.filter(q => q.c === 'canciones').every(q => q.ar && q.r.endsWith(', de ' + q.ar) && q.r.length > q.ar.length + 5)), 'canciones sin artista aparte');
     const esperada = id => p.evaluate(id => { const q = TS_PREGUNTAS.find(q => q.id === id); return q.ar + ' («' + q.r.slice(0, -(', de ' + q.ar).length) + '»)'; }, id);
     await clic(p, 'btn-ayuda'); comprueba(/quién la canta/.test(await texto(p, 'ayuda-canciones')), 'la ayuda no lo cuenta'); await clic(p, 'btn-ayuda-cerrar');
     await prepara(p, 3, 10, 'mixto'); await temas(p, ['canciones']);
@@ -172,6 +172,63 @@ const pruebas = {
     sinErrores(x);
   },
 
+  // Bandas sonoras: suena la música y se pregunta de qué película o serie es. Nunca por el artista.
+  async bandas(b) {
+    const x = await abrir(b, { vel: 6, apple: { lento: 250, audioLento: 1200 } }); const p = x.p;
+    await espiar(p);
+    const n = await p.evaluate(() => {
+      const v = TS_PREGUNTAS.filter(q => q.c === 'bandas');
+      return { total: v.length, bien: TS_CATEGORIAS[2].id === 'bandas' && TS_CATEGORIAS[2].nombre === 'Bandas Sonoras' && v.every(q => Number.isInteger(q.ap) && q.ap > 0 && !q.ar && !q.m && q.s === 0 && q.p === '¿De qué película o serie es?' && q.r.length > 1),
+        familiar: v.filter(q => q.d === 'familiar').length };
+    });
+    comprueba(n.total >= 60 && n.bien && n.familiar >= 20, 'fichas de las bandas sonoras: ' + JSON.stringify(n));
+    await prepara(p, 3, 10, 'mixto');
+    comprueba(await p.getAttribute('#cat-bandas', 'aria-pressed') === 'true', 'el tema nuevo no viene marcado');
+    await temas(p, ['bandas']);
+    comprueba((await texto(p, 'ajustes-aviso')) === n.total + ' preguntas disponibles', 'aviso de ajustes: ' + await texto(p, 'ajustes-aviso'));
+    const plan = await empezar(p);
+    comprueba(plan.length === 10 && plan.every(id => id.startsWith('bandas_')), 'plan: ' + plan);
+    await estadoEs(p, 'Cargando la música…');
+    await estadoEs(p, 'Suena la música', 20000);
+    let f = await foto(p);
+    comprueba(f.rotulo === 'Bandas Sonoras · ¿De qué película o serie es?' && f.armado && f.sonando && f.texto === null && f.c9.pista === f.ap, 'al sonar: ' + JSON.stringify(f));
+    let d = await dicho(p); comprueba(d.some(t => t === 'f:cat_bandas') && !d.some(t => /quien|escucha_melodia|p:bandas/.test(t)), 'anuncio: ' + d.join(' / '));
+    comprueba(await p.evaluate(() => TSJuego.estado().partida.rondas.every(r => r.art === undefined || r.art === false)), 'una banda sonora pregunta por el artista');
+    // las de reserva son también bandas sonoras
+    comprueba(x.apple.length === 1 && x.apple[0].ids.length === 16, 'consulta: ' + JSON.stringify(x.apple));
+    comprueba(await p.evaluate(ids => ids.every(id => TS_PREGUNTAS.find(q => q.ap === id).c === 'bandas'), x.apple[0].ids), 'reservas de otro tema');
+    await pulsa(p, 1); await clic(p, 'btn-ver');
+    comprueba((await texto(p, 'juez-respuesta-texto')) === f.r, 'para el juez: ' + await texto(p, 'juez-respuesta-texto'));
+    await clic(p, 'btn-acierto');
+    f = await foto(p); comprueba(f.titulo === '¡Correcto!' && f.respuesta === f.r && f.apple, 'resultado: ' + JSON.stringify(f));
+    // aunque la ronda lleve la marca de «por artista», en una banda sonora no cuenta
+    await p.evaluate(() => { TSJuego.estado().partida.rondas[1].art = true; });
+    await clic(p, 'btn-siguiente'); await estadoEs(p, 'Suena la música', 20000);
+    f = await foto(p); comprueba(f.rotulo === 'Bandas Sonoras · ¿De qué película o serie es?', 'segunda: ' + f.rotulo);
+    d = await dicho(p); comprueba(d.some(t => t === 'f:cat_bandas') && !d.some(t => /quien/.test(t)), 'anuncio de la segunda: ' + d.join(' / '));
+    await pulsa(p, 0); await clic(p, 'btn-ver'); comprueba((await texto(p, 'juez-respuesta-texto')) === f.r, 'respuesta de la segunda');
+    await clic(p, 'btn-fallo');
+    sinErrores(x);
+  },
+
+  // Canciones y bandas sonoras juntas; si Apple no contesta, el presentador lo dice con la frase de cada tema.
+  async mezcla(b) {
+    const x = await abrir(b, { vel: 8, apple: { caida: true }, fallosEsperados: /itunes\.apple\.com/ }); const p = x.p;
+    await espiar(p);
+    await prepara(p, 3, 10, 'mixto');
+    const plan = await empezar(p, { 0: 'banda', 1: 'cancion' });
+    await estadoEs(p, 'Esa música no se puede poner: cambio de pregunta', 20000);
+    let f = await foto(p);
+    comprueba(!f.ap && f.q !== plan[0] && (f.texto || f.panel) && f.fase === 'leyendo', 'cambio de pregunta: ' + JSON.stringify(f));
+    await espera(p, () => TSJuego.estado().fase === 'abierta', null, 30000);
+    let d = await dicho(p); comprueba(d.some(t => t === 'f:sin_musica f:cat_' + f.c), 'lo dicho: ' + d.join(' / '));
+    await pulsa(p, 1); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto'); await clic(p, 'btn-siguiente');
+    await estadoEs(p, 'Esa canción no se puede poner: cambio de pregunta', 20000);
+    f = await foto(p);
+    await espera(p, () => window.__dicho.some(t => t.startsWith('f:sin_cancion f:cat_')));
+    sinErrores(x);
+  },
+
   // Apple no contesta: la ronda sigue con una pregunta de otro tema y el presentador lo dice.
   async caida(b) {
     const x = await abrir(b, { vel: 8, apple: { caida: true }, fallosEsperados: /itunes\.apple\.com/ }); const p = x.p;
@@ -180,7 +237,8 @@ const pruebas = {
     const plan = await empezar(p, { 0: 'cancion', 1: 'historia', 2: 'cancion-reto' });
     await estadoEs(p, 'Esa canción no se puede poner: cambio de pregunta', 20000);
     let f = await foto(p);
-    comprueba(!f.ap && f.q !== plan[0] && !plan.includes(f.q) && f.texto && !f.panel && !f.armado && f.fase === 'leyendo', 'cambio de pregunta: ' + JSON.stringify(f));
+    const deOir = await p.evaluate(id => !!TS_PREGUNTAS.find(q => q.id === id).m, f.q);
+    comprueba(!f.ap && f.q !== plan[0] && !plan.includes(f.q) && (deOir ? f.panel : f.texto && !f.panel) && !f.armado && f.fase === 'leyendo', 'cambio de pregunta: ' + JSON.stringify(f));
     comprueba(f.usadas.includes(f.q) && !f.usadas.includes(plan[0]), 'vistas tras el cambio');
     // Cada consulta se intenta de las dos maneras y no se repite. (Si la partida sorteada ya traía
     // canciones hay dos consultas: la de esas y la de las que pone la prueba.)
@@ -361,15 +419,15 @@ const pruebas = {
   async real(b) {
     const x = await abrir(b, { vel: 1, appleReal: true }); const p = x.p;
     const pedidos = []; p.on('response', r => { if (/apple\.com/.test(r.url())) pedidos.push(r.status() + ' ' + r.url().split('?')[0].slice(0, 90)); });
-    await prepara(p, 2, 10, 'mixto'); await temas(p, ['canciones']);
+    // «node canciones.js real artista»: preguntando quién la canta; «real bandas»: una banda sonora
+    const ART = process.argv[3] === 'artista', BAN = process.argv[3] === 'bandas';
+    await prepara(p, 2, 10, 'mixto'); await temas(p, [BAN ? 'bandas' : 'canciones']);
     await clic(p, 'btn-empezar'); await espera(p, () => TSJuego.estado().fase === 'entrada'); await allanar(p);
-    // «node canciones.js real artista»: preguntando quién la canta
-    const ART = process.argv[3] === 'artista';
     if (ART) await p.evaluate(() => { TSJuego.estado().partida.rondas[0].art = true; });
     await clic(p, 'btn-saltar');
-    await estadoEs(p, 'Suena la canción', 30000);
+    await estadoEs(p, BAN ? 'Suena la música' : 'Suena la canción', 30000);
     let f = await foto(p); comprueba(f.ap && f.armado && f.c9.pista === f.ap && f.c9.empezada, 'no suena: ' + JSON.stringify(f));
-    comprueba(f.rotulo === 'Canciones · ' + (ART ? '¿Quién la canta?' : '¿Qué canción suena?'), 'rótulo: ' + f.rotulo);
+    comprueba(f.rotulo === (BAN ? 'Bandas Sonoras · ¿De qué película o serie es?' : 'Canciones · ' + (ART ? '¿Quién la canta?' : '¿Qué canción suena?')), 'rótulo: ' + f.rotulo);
     await dormir(4000);
     const oido = await p.evaluate(() => TSCanciones.estado());
     comprueba(oido.segundo > 2.5 && !oido.pausada, 'no avanza: ' + JSON.stringify(oido));

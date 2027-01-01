@@ -103,5 +103,9 @@ window.TS_FRASES = {
   "duelo_rosa_turquesa": [1129824,1142640],
   "cat_canciones": [1142640,1156896],
   "cat_canciones_quien": [1156896,1172448],
-  "sin_cancion": [1172448,1192896]
+  "sin_cancion": [1172448,1192896],
+  "desempate": [1192896,1227744],
+  "desempate_otra": [1227744,1248912],
+  "cat_bandas": [1248912,1270944],
+  "sin_musica": [1270944,1291824]
 };
