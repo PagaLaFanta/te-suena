@@ -107,5 +107,8 @@ window.TS_FRASES = {
   "desempate": [1192896,1227744],
   "desempate_otra": [1227744,1248912],
   "cat_bandas": [1248912,1270944],
-  "sin_musica": [1270944,1291824]
+  "sin_musica": [1270944,1291824],
+  "cat_animales": [1291824,1302048],
+  "cat_mundo": [1302048,1311552],
+  "cat_curiosidades": [1311552,1318032]
 };
