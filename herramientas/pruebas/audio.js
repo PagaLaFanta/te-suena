@@ -18,6 +18,8 @@ const { navegador, abrir, comprueba } = require('./comun'); const fs = require('
     // grabaciones de las melodías y sintonías
     for (const [k, m] of Object.entries(TS_MELODIAS)) { const res = await fetch('audio/m/' + k + '.mp3'); if (!res.ok) { out.fallos.push('falta la melodía ' + k); continue; } const a = await ctx.decodeAudioData(await res.arrayBuffer()); let pico = 0; for (let c = 0; c < a.numberOfChannels; c++) { const d = a.getChannelData(c); for (let i = 0; i < d.length; i += 5) pico = Math.max(pico, Math.abs(d[i])); } if (Math.abs(a.duration - m.d) > 0.3 || a.numberOfChannels !== 2 || pico < 0.2 || pico > 0.99 || m.id !== k) out.fallos.push('melodía rara ' + k + ' ' + a.duration.toFixed(1) + ' s, pico ' + pico.toFixed(2)); }
     for (const k of ['entrada', 'fanfarria', 'acierto', 'fallo', 'listo']) { const res = await fetch('audio/x/' + k + '.mp3'); if (!res.ok) { out.fallos.push('falta la sintonía ' + k); continue; } const a = await ctx.decodeAudioData(await res.arrayBuffer()); if (a.duration < 0.8 || a.duration > 9) out.fallos.push('sintonía rara ' + k); }
+    // la música de la cuenta atrás dura lo que la cuenta más larga, y el redoble acaba poco después de su golpe
+    for (const [k, min, max] of [['tension', 14.9, 15.2], ['redoble', 1.2, 1.8]]) { const res = await fetch('audio/x/' + k + '.mp3'); if (!res.ok) { out.fallos.push('falta ' + k); continue; } const a = await ctx.decodeAudioData(await res.arrayBuffer()); if (a.duration < min || a.duration > max) out.fallos.push(k + ' dura ' + a.duration.toFixed(2) + ' s'); }
     return out;
   });
   comprueba(r.fallos.length === 0, 'fallos: ' + r.fallos.slice(0, 8).join(' | '));

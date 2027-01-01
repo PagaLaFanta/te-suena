@@ -83,7 +83,7 @@ const pruebas = {
     f = await foto(p);
     comprueba(f.fase === 'resultado' && f.titulo === '¡Correcto!' && f.respuesta === f.r && f.apple === 'https://music.apple.com/es/album/prueba/1?i=' + f.ap && f.zona === 'resultado', 'resultado: ' + JSON.stringify(f));
     comprueba(await p.evaluate(() => { const a = document.getElementById('res-apple'); return a.target === '_blank' && /noopener/.test(a.rel) && a.getBoundingClientRect().width > 40; }), 'enlace de Apple');
-    await espera(p, q => window.__dicho.some(t => t.includes('f:correcto') && t.includes('r:' + q)), f.q);
+    await espera(p, q => window.__dicho.some(t => /^f:(correcto|ok_\d) /.test(t) && t.includes('r:' + q)), f.q);
     let e = await est(p); comprueba(e.partida.jugadores[1].puntos === 100 && e.partida.jugadores[1].pulsos === 0, 'puntos o rapidez: ' + JSON.stringify(e.partida.jugadores[1]));
 
     // 2) si nadie pulsa, la canción acaba y empieza la cuenta; «Oír otra vez» la repite desde el principio
@@ -104,7 +104,7 @@ const pruebas = {
     f = await foto(p); comprueba(f.fase === 'leyendo' && f.estado === 'Suena la canción' && !f.c9.pausada, 'tras la pausa: ' + JSON.stringify(f));
     await espera(p, () => TSJuego.estado().fase === 'resultado', null, 30000);
     f = await foto(p); comprueba(f.titulo === 'Nadie ha pulsado' && f.respuesta === f.r && f.apple, 'nadie pulsó: ' + JSON.stringify(f));
-    await espera(p, q => window.__dicho.some(t => t === 'f:nadie_pulso r:' + q), f.q);
+    await espera(p, q => window.__dicho.some(t => /^f:(nadie_pulso|nadie_\d) r:/.test(t) && t.split(' ')[1] === 'r:' + q), f.q);
 
     // 4) fallo, y la siguiente con el teclado
     await clic(p, 'btn-siguiente'); await estadoEs(p, 'Suena la canción');

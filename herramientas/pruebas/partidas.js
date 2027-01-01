@@ -185,7 +185,7 @@ const txt = n => n < 0 ? '\u2212' + Math.abs(n) : String(n);
     comprueba(dado('fallon') === esperado('fallon', modelo.map(m => m.fallos), 1), 'premio al fallón: ' + JSON.stringify(premios) + ' ' + JSON.stringify(modelo));
     const rap = premios.find(q => q.id === 'rapido');
     if (rap) { const minimo = e.partida.jugadores.some(j => j.pulsos >= 2) ? 2 : 1; const med = e.partida.jugadores.map(j => j.pulsos >= minimo ? Math.round(j.msPulso / j.pulsos / 100) : Infinity); comprueba(rap.js.join() === med.map((x, j) => x === Math.min(...med) ? j : -1).filter(j => j >= 0).join() && /^\d+,\d s de media al pulsar$/.test(rap.detalle), 'premio al más rápido: ' + JSON.stringify(rap) + ' ' + med); }
-    comprueba(premios.map(q => q.id).join() === ['rapido', 'racha', 'fallon'].filter(id => premios.some(q => q.id === id)).join(), 'orden de los premios');
+    comprueba(premios.map(q => q.id).join() === ['rapido', 'racha', 'experto', 'nervioso', 'prudente', 'punteria', 'fallon'].filter(id => premios.some(q => q.id === id)).join(), 'orden de los premios: ' + premios.map(q => q.id));
     await espera(p, k => document.querySelectorAll('#premios > li:not([hidden])').length === k, premios.length, 20000);
     const filas = await p.evaluate(() => ({ oculto: document.getElementById('premios').hidden, t: [...document.querySelectorAll('#premios > li')].map(li => [li.querySelector('.premio-titulo').textContent, li.querySelector('.premio-nombres').textContent, li.querySelector('.premio-detalle').textContent]) }));
     comprueba(filas.oculto === (premios.length === 0) && filas.t.length === premios.length, 'filas de premios: ' + JSON.stringify(filas));

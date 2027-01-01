@@ -45,6 +45,10 @@
   const TRAMO_FINAL_MIN = 3;
   const SEG_PULSAR = 15;
   const SEG_RESPONDER = 10;
+  // Los premios, como se le dicen a cada uno en su móvil: «Te llevas el premio …».
+  const PREMIOS_MANDO = [['rapido', 'al más rápido'], ['racha', 'a la mejor racha'], ['experto', ''], ['nervioso', 'al pulsador nervioso'],
+    ['prudente', 'a quien menos se arriesga'], ['punteria', 'a la mejor puntería'], ['fallon', 'al más fallón']];
+  const MAX_PREMIOS = 5;        // con menos premios que estos, se da también el de la mejor puntería
   const SEG_VOTAR = 15;         // lo que tienen los demás para elegir el tema de un reto
   const OPCIONES_RETO = 3;      // temas entre los que eligen
   const RESERVAS = 6;           // canciones de repuesto que se piden por si alguna de la partida falla
@@ -142,6 +146,7 @@
   let tArmado = 0;          // cuándo se activaron los pulsadores: para saber quién pulsa más rápido
   let tPausa = 0;
   let premiosFinal = null;  // premios de la partida terminada, para los móviles
+  let msDeEstePulso = null; // lo que tardó en pulsar quien está respondiendo (si se ha medido)
   let serie = 0;            // cambia en cada paso: invalida relojes y voces del paso anterior
   let relojes = [];
   let relojCuenta = null;
@@ -242,10 +247,20 @@
       if (!j || !Number.isInteger(j.color) || !COLORES[j.color] || colores.has(j.color)) return null;
       colores.add(j.color);
       j.nombre = limpiarNombre(j.nombre) || COLORES[j.color].nombre;
-      ['puntos', 'racha', 'aciertos', 'fallos', 'mejor', 'pulsos', 'msPulso'].forEach(function (campo) {
+      ['puntos', 'racha', 'aciertos', 'fallos', 'mejor', 'pulsos', 'msPulso', 'malas'].forEach(function (campo) {
         if (!Number.isFinite(j[campo])) j[campo] = 0;
       });
+      // Aciertos por tema (para el premio al especialista).
+      const temas = {};
+      if (j.temas && typeof j.temas === 'object') {
+        CATEGORIAS.forEach(function (c) { if (Number.isInteger(j.temas[c.id]) && j.temas[c.id] > 0) temas[c.id] = j.temas[c.id]; });
+      }
+      j.temas = temas;
     }
+    // Lo que el presentador lleva comentado, y las puntuaciones de las últimas rondas.
+    if (!Array.isArray(p.marcas) || !p.marcas.every(function (m) { return Array.isArray(m) && m.every(Number.isFinite); })) delete p.marcas;
+    if (!Number.isInteger(p.sinPulsar)) delete p.sinPulsar;
+    if (typeof p.comentario !== 'string' || !Number.isInteger(p.comentada)) { delete p.comentario; delete p.comentada; }
     // Por equipos solo si cada jugador tiene el suyo y ninguno de los dos está vacío.
     p.equipos = p.equipos === true && [0, 1].every(function (e) { return p.jugadores.some(function (j) { return j.eq === e; }); }) &&
       p.jugadores.every(function (j) { return j.eq === 0 || j.eq === 1; });
@@ -872,6 +887,99 @@
   // ---------- partida ----------
 
   function colorDe(j) { return COLORES[partida.jugadores[j].color]; }
+
+  // ---------- el presentador comenta la partida ----------
+  // Varias formas de decir lo de siempre («¡Correcto!», «¡Exacto!»…) y comentarios según lo que
+  // pasa: una racha, un cambio de líder, una remontada… Son frases de audio/frases.mp3; la que no
+  // esté grabada, no se usa.
+  const VARIANTES = { correcto: ['correcto', 'ok_1', 'ok_2', 'ok_3', 'ok_4', 'ok_5'], incorrecto: ['incorrecto', 'mal_1', 'mal_2', 'mal_3', 'mal_4'],
+    tiempo_agotado: ['tiempo_agotado', 'tiempo'], nadie_pulso: ['nadie_pulso', 'nadie_1', 'nadie_2'] };
+  ['reto_ok', 'reto_mal', 'duelo_ok', 'racha3', 'racha4', 'racha5', 'racha_mas', 'finracha', 'remontada', 'empate_cabeza', 'reflejos',
+    'prisas', 'animo', 'callados', 'rojos', 'mitad', 'apretado', 'escapada'].forEach(function (g) { VARIANTES[g] = [g + '_1', g + '_2']; });
+  VARIANTES.lider = ['lider_1', 'lider_2', 'lider_3'];
+  // Comentarios de poca monta: solo de vez en cuando, y nunca dos rondas seguidas con comentario.
+  const FLOJOS = ['reflejos', 'prisas', 'animo'];
+  // Cambios en cabeza: si dos van a la par y se adelantan uno a otro, no se comenta cada vez.
+  const EN_CABEZA = ['lider', 'empate_cabeza'];
+  const PUNTOS_PARA_CABEZA = 200;   // con menos puntos que estos, la partida acaba de empezar
+  const MS_REFLEJOS = 400;       // pulsar antes de esto es pulsar rapidísimo
+  const VENTAJA_ESCAPADA = 500;  // puntos de ventaja con los que el primero «se escapa»
+  const ATRAS_REMONTADA = 300;   // puntos por detrás desde los que adelantar es una remontada
+  const ultimaVariante = {};
+  function hayFrase(k) { return !!(window.TS_FRASES || {})[k]; }
+  // Una de las formas de decir «grupo», distinta de la última vez ('' si no hay ninguna grabada).
+  function frase(grupo) {
+    const v = (VARIANTES[grupo] || []).filter(hayFrase);
+    if (!v.length) return '';
+    let libres = v.filter(function (k) { return k !== ultimaVariante[grupo]; });
+    if (!libres.length) libres = v;
+    const k = libres[Math.floor(Math.random() * libres.length)];
+    ultimaVariante[grupo] = k;
+    return k;
+  }
+  // Los puntos de cada bando: de cada equipo si se juega por equipos, o de cada jugador.
+  function puntosPorBando() {
+    if (!partida.equipos) return partida.jugadores.map(function (j) { return j.puntos; });
+    return [0, 1].map(function (e) { return partida.jugadores.reduce(function (t, j) { return t + (j.eq === e ? j.puntos : 0); }, 0); });
+  }
+  // Quién va primero en solitario (-1 si hay empate en cabeza).
+  function liderDe(pts) {
+    const max = Math.max.apply(null, pts);
+    return pts.indexOf(max) === pts.lastIndexOf(max) ? pts.indexOf(max) : -1;
+  }
+  // La ventaja del primero sobre el segundo.
+  function ventajaDe(pts) {
+    const v = pts.slice().sort(function (a, b) { return b - a; });
+    return v.length > 1 ? v[0] - v[1] : 0;
+  }
+  // Qué comentar de la ronda que acaba de resolverse: el grupo de frases, o ''. Como mucho un
+  // comentario por ronda, y el mismo no se repite en dos rondas seguidas.
+  function comentarioDe(j, acierto, porTiempo, antes, ptsAntes, ms) {
+    const jug = partida.jugadores[j], pts = puntosPorBando();
+    const lAntes = liderDe(ptsAntes), lAhora = liderDe(pts);
+    const maxAntes = Math.max.apply(null, ptsAntes), max = Math.max.apply(null, pts);
+    const bando = partida.equipos ? jug.eq : j;
+    const c = [];
+    if (lAhora >= 0 && lAhora !== lAntes && Math.max(maxAntes, max) >= PUNTOS_PARA_CABEZA) {
+      // ¿Venía de muy atrás? (en las últimas rondas)
+      const lejos = lAntes >= 0 && acierto && (partida.marcas || []).some(function (m) {
+        return Math.max.apply(null, m) - m[lAhora] >= ATRAS_REMONTADA;
+      });
+      if (lejos) c.push('remontada');
+      c.push('lider');
+    }
+    if (lAntes >= 0 && lAhora < 0 && max >= PUNTOS_PARA_CABEZA) c.push('empate_cabeza');
+    if (acierto && jug.racha >= 3) c.push(jug.racha === 3 ? 'racha3' : (jug.racha === 4 ? 'racha4' : (jug.racha === 5 ? 'racha5' : 'racha_mas')));
+    if (!acierto && antes.racha >= 3) c.push('finracha');
+    // Números rojos: el primero que se queda por debajo de cero (pasadas las dos primeras preguntas).
+    if (ptsAntes[bando] >= 0 && pts[bando] < 0 && partida.i >= 2 && pts.filter(function (x) { return x < 0; }).length === 1) c.push('rojos');
+    if (lAhora >= 0 && ventajaDe(pts) >= VENTAJA_ESCAPADA && !(lAntes === lAhora && ventajaDe(ptsAntes) >= VENTAJA_ESCAPADA) && !esUltima()) c.push('escapada');
+    if (!acierto && jug.malas === 3) c.push('animo');
+    if (ms !== null && ms < MS_REFLEJOS) c.push(acierto ? 'reflejos' : (porTiempo ? '' : 'prisas'));
+    const seguidas = partida.comentada === partida.i - 1;
+    return c.filter(function (g) {
+      if (!g || !(VARIANTES[g] || []).some(hayFrase)) return false;
+      if (seguidas && (g === partida.comentario || (EN_CABEZA.indexOf(g) >= 0 && EN_CABEZA.indexOf(partida.comentario) >= 0))) return false;
+      return FLOJOS.indexOf(g) < 0 || (!seguidas && Math.random() < 0.5);
+    })[0] || '';
+  }
+  // «¡Llegamos a la mitad de la partida!»: al empezar la ronda que abre la segunda mitad, en
+  // partidas de ocho preguntas o más.
+  function fraseDeMitad() {
+    const n = planeadas(partida);
+    return n >= 8 && partida.i === Math.floor(n / 2) ? frase('mitad') : '';
+  }
+  // Apunta el comentario de la ronda (para no repetirse) y devuelve su frase.
+  function comentar(grupo) {
+    if (!grupo) return '';
+    partida.comentario = grupo;
+    partida.comentada = partida.i;
+    return frase(grupo);
+  }
+  // Las puntuaciones de las últimas rondas, para saber si alguien remonta.
+  function apuntarMarcas(ptsAntes) {
+    partida.marcas = (partida.marcas || []).concat([ptsAntes]).slice(-5);
+  }
   // Cómo nombra el presentador a un jugador: por su nombre ('n_dani') si es uno de los que tiene
   // grabados y nadie más en la partida se llama igual; si no, por el color de su pulsador ('rojo').
   function nombreConVoz(j) {
@@ -1003,6 +1111,7 @@
     relojes = [];
     S.callar();
     S.pararMelodia();
+    S.fx.pararRedoble();
     if (C) C.parar();
   }
 
@@ -1054,7 +1163,7 @@
       v: 1,
       sala: salaId,
       jugadores: ajustes.jugadores.map(function (j) {
-        return { color: j.color, nombre: nombreDe(j), eq: j.eq, puntos: 0, racha: 0, aciertos: 0, fallos: 0, mejor: 0, pulsos: 0, msPulso: 0 };
+        return { color: j.color, nombre: nombreDe(j), eq: j.eq, puntos: 0, racha: 0, aciertos: 0, fallos: 0, mejor: 0, pulsos: 0, msPulso: 0, malas: 0, temas: {} };
       }),
       equipos: ajustes.equipos,
       rondas: planificar(ajustes),
@@ -1089,6 +1198,9 @@
       'resta_100', 'enhorabuena', 'empate', 'desempate', 'ultima', 'escucha_melodia', 'reto_tema',
       'premios', 'premio_rapido', 'premio_racha', 'premio_fallon'];
     if (partida.equipos) fijas.push('equipos', 'gana_sol', 'gana_luna');
+    // Las otras formas de decir lo mismo, los comentarios y los premios nuevos.
+    Object.keys(VARIANTES).forEach(function (g) { VARIANTES[g].forEach(function (k) { if (fijas.indexOf(k) < 0 && hayFrase(k)) fijas.push(k); }); });
+    ['premio_punteria', 'premio_nervioso', 'premio_prudente'].forEach(function (k) { if (hayFrase(k)) fijas.push(k); });
     partida.jugadores.forEach(function (j, k) {
       const v = vozDe(k);
       fijas.push('pulsa_' + v, 'gana_' + v, 'color_' + v);
@@ -1164,7 +1276,16 @@
 
     const previas = [];
     if (r.tipo === 'desempate') previas.push(desempates(partida) > 1 ? 'f:desempate_otra' : 'f:desempate');
-    else if (planeadas(partida) > 1 && partida.i === planeadas(partida) - 1) previas.push('f:ultima');
+    else if (planeadas(partida) > 1 && partida.i === planeadas(partida) - 1) {
+      previas.push('f:ultima');
+      // Si el primero y el segundo están a un acierto, todo puede cambiar.
+      const pts = puntosPorBando();
+      const apretado = Math.max.apply(null, pts) > 0 && ventajaDe(pts) <= PUNTOS_ACIERTO ? frase('apretado') : '';
+      if (apretado) previas.push('f:' + apretado);
+    } else if (trasVoto !== true) {
+      const mitad = fraseDeMitad();
+      if (mitad) previas.push('f:' + mitad);
+    }
     if (r.tipo === 'duelo') clavesDeDuelo(r.a, r.b).forEach(function (c) { previas.push(c); });
     if (r.tipo === 'reto' && trasVoto !== true) previas.push('f:reto_' + vozDe(r.j));
     anuncioDe(q, r.art).forEach(function (c) { previas.push(c); });
@@ -1194,7 +1315,8 @@
     S.precargar(clavesDeRonda(partida.i));
     pintarVotacion();
     // Se puede votar mientras el presentador lo anuncia; la cuenta atrás empieza cuando termina.
-    narrar(['f:reto_' + vozDe(r.j), 'f:reto_tema'], 1200, function () {
+    const mitad = fraseDeMitad();
+    narrar((mitad ? ['f:' + mitad] : []).concat(['f:reto_' + vozDe(r.j), 'f:reto_tema']), 1200, function () {
       voto.narrado = true;
       const e = estadoVoto();
       if (e.hechos >= e.total) cerrarVotacion(); else cuenta(SEG_VOTAR, cerrarVotacion);
@@ -1530,12 +1652,14 @@
     const r = ronda();
     cuenta(SEG_PULSAR, function () {
       if (r.tipo === 'reto') resolver(r.j, false, true); else nadie(false);
-    });
+    }, undefined, !sonora(preguntaActual()));
   }
 
   // Cuenta atrás: las bombillas del panel se apagan una a una.
-  function cuenta(segundos, alAgotar, colorCss) {
+  // (musica: con la música de tensión de fondo; no mientras suena una canción o se vota)
+  function cuenta(segundos, alAgotar, colorCss, musica) {
     pararCuenta();
+    if (musica) S.tension.empezar(segundos);
     const mia = ++serieCuenta;
     const n = marcos.panel.total;
     const paso = segundos * 1000 / n;
@@ -1568,6 +1692,7 @@
 
   function pararCuenta() {
     serieCuenta++;
+    S.tension.parar();
     if (relojCuenta) relojCuenta.cancelar();
     relojCuenta = null;
   }
@@ -1581,12 +1706,14 @@
     // Lo que ha tardado en pulsar, para el premio al más rápido. No cuentan los retos (no compite
     // con nadie), ni las melodías y canciones (hay que escuchar un rato antes de saberla), ni las
     // fotos (empiezan borrosas).
+    msDeEstePulso = null;
     if (ronda().tipo !== 'reto' && !sonora(preguntaActual()) && !visual(preguntaActual()) && tArmado) {
       let ms = (performance.now() - tArmado) * T.VEL;
       // Quien juega con su móvil manda lo que tardó allí: así no le perjudica el retraso de la red.
       if (Number.isFinite(msEnSuMovil) && msEnSuMovil >= 0 && msEnSuMovil < ms) ms = msEnSuMovil;
       partida.jugadores[j].pulsos++;
       partida.jugadores[j].msPulso += Math.round(ms);
+      msDeEstePulso = ms;
     }
     const c = colorDe(j);
     S.fx.pulsador(j);
@@ -1594,7 +1721,7 @@
     destello(c.css);
     pintarJuez(false);
     narrar(['f:pulsa_' + vozDe(j)], 300, function () {
-      cuenta(SEG_RESPONDER, function () { resolver(j, false, true); }, c.css);
+      cuenta(SEG_RESPONDER, function () { resolver(j, false, true); }, c.css, true);
     });
   }
 
@@ -1603,6 +1730,13 @@
     limpiarRonda();
     fase = 'juzgando';
     pintarJuez(true);
+    // Redoble: la respuesta se descubre con el golpe final. Los botones ya están ahí: si el juez
+    // no quiere esperar, puede marcar antes.
+    const ms = S.fx.redoble();
+    if (ms) {
+      $('juez-respuesta').classList.add('velada');
+      luego(ms, function () { $('juez-respuesta').classList.remove('velada'); });
+    }
   }
 
   function juzgar(acierto) {
@@ -1615,31 +1749,49 @@
     fase = 'resultado';
     quien = j;
     const jug = partida.jugadores[j];
-    const antes = { puntos: jug.puntos, racha: jug.racha, aciertos: jug.aciertos, fallos: jug.fallos, mejor: jug.mejor };
+    const q = preguntaActual();
+    const antes = { puntos: jug.puntos, racha: jug.racha, aciertos: jug.aciertos, fallos: jug.fallos, mejor: jug.mejor,
+      malas: jug.malas || 0, temas: Object.assign({}, jug.temas),
+      partida: { marcas: partida.marcas, sinPulsar: partida.sinPulsar, comentario: partida.comentario, comentada: partida.comentada } };
+    const ptsAntes = puntosPorBando();
     let delta;
     if (acierto) {
       jug.racha++;
       jug.aciertos++;
+      jug.malas = 0;
+      // (los aciertos de cada tema, para el premio al especialista)
+      jug.temas = Object.assign({}, jug.temas);
+      jug.temas[q.c] = (jug.temas[q.c] || 0) + 1;
       if (jug.racha > jug.mejor) jug.mejor = jug.racha;
       delta = PUNTOS_ACIERTO + (jug.racha >= RACHA_MINIMA ? BONUS_RACHA : 0);
     } else {
       jug.racha = 0;
       jug.fallos++;
+      jug.malas = (jug.malas || 0) + 1;
       delta = PUNTOS_FALLO;
     }
     jug.puntos += delta;
+    partida.sinPulsar = 0;
+    // Qué decir: en un reto o en un duelo, lo suyo; y al final, si viene a cuento, un comentario.
+    const tipo = ronda().tipo;
+    let cabeza = acierto ? 'correcto' : (porTiempo ? 'tiempo_agotado' : 'incorrecto');
+    if (tipo === 'reto') cabeza = (acierto ? frase('reto_ok') : frase('reto_mal')) || cabeza;
+    else if (tipo === 'duelo' && acierto && Math.random() < 0.5) cabeza = frase('duelo_ok') || cabeza;
+    if (VARIANTES[cabeza]) cabeza = frase(cabeza);
+    const chispa = tipo === 'desempate' ? '' : comentar(comentarioDe(j, acierto, porTiempo, antes, ptsAntes, porTiempo ? null : msDeEstePulso));
+    apuntarMarcas(ptsAntes);
     ultimo = { j: j, antes: antes };
     partida.resuelta = true;
     guardarPartida();
     if (acierto) S.fx.acierto(); else S.fx.fallo();
     pintarMarcador(j);
     pintarResultado({ tipo: acierto ? 'acierto' : (porTiempo ? 'tiempo' : 'fallo'), j: j, delta: delta, racha: jug.racha });
-    const q = preguntaActual();
     const claves = [
-      acierto ? 'f:correcto' : (porTiempo ? 'f:tiempo_agotado' : 'f:incorrecto'),
+      'f:' + cabeza,
       'r:' + q.id,
       acierto ? (delta > PUNTOS_ACIERTO ? 'f:suma_150' : 'f:suma_100') : 'f:resta_100',
     ];
+    if (chispa) claves.push('f:' + chispa);
     luego(450, function () { narrar(claves, 0, function () {}); });
   }
 
@@ -1656,7 +1808,15 @@
     pintarMarcador(null);
     pintarResultado({ tipo: saltada ? 'saltada' : 'nadie' });
     const q = preguntaActual();
-    const claves = saltada ? ['r:' + q.id] : ['f:nadie_pulso', 'r:' + q.id];
+    const claves = saltada ? ['r:' + q.id] : ['f:' + frase('nadie_pulso'), 'r:' + q.id];
+    if (!saltada) {
+      // Dos rondas seguidas sin que nadie pulse: el presentador lo comenta.
+      partida.sinPulsar = (partida.sinPulsar || 0) + 1;
+      apuntarMarcas(puntosPorBando());
+      const chispa = partida.sinPulsar % 2 === 0 && ronda().tipo !== 'desempate' ? comentar('callados') : '';
+      if (chispa) claves.push('f:' + chispa);
+      guardarPartida();
+    }
     luego(saltada ? 150 : 450, function () { narrar(claves, 0, function () {}); });
   }
 
@@ -1670,6 +1830,9 @@
     jug.aciertos = ultimo.antes.aciertos;
     jug.fallos = ultimo.antes.fallos;
     jug.mejor = ultimo.antes.mejor;
+    jug.malas = ultimo.antes.malas;
+    jug.temas = ultimo.antes.temas;
+    Object.assign(partida, ultimo.antes.partida);
     quien = ultimo.j;
     ultimo = null;
     fase = 'juzgando';
@@ -1987,6 +2150,7 @@
     $('juez-quien').textContent = jug.nombre;
     $('juez-guia').textContent = revelada ? '¿Ha acertado?' : 'Responde en voz alta';
     $('juez-respuesta').hidden = !revelada;
+    $('juez-respuesta').classList.remove('velada');
     ponRespuesta('juez-respuesta-texto', 'juez-tambien', q, porArtista());
     $('btn-ver').hidden = revelada;
     $('btn-fallo').hidden = !revelada;
@@ -2055,11 +2219,14 @@
   function premios() {
     const js = partida.jugadores;
     const lista = [];
-    const dar = function (id, titulo, valor, medida, detalle) {
+    // (tope: cuántos pueden compartirlo como mucho; si no se dice, todos menos uno)
+    const dar = function (id, titulo, valor, medida, detalle, tope) {
       const quienes = [];
       js.forEach(function (jug, j) { if (medida(jug) === valor) quienes.push(j); });
-      if (quienes.length && quienes.length < js.length) lista.push({ id: id, titulo: titulo, js: quienes, detalle: detalle });
+      if (quienes.length && quienes.length <= (tope || js.length - 1)) lista.push({ id: id, titulo: titulo, js: quienes, detalle: detalle });
     };
+    // Los premios a una forma de jugar son para quien destaca: uno solo, o dos si son seis o más.
+    const pocos = Math.max(1, Math.floor(js.length / 3));
     // Con dos pulsaciones medidas como mínimo, si alguien las tiene: una sola puede ser suerte.
     const minimo = js.some(function (j) { return j.pulsos >= 2; }) ? 2 : 1;
     const decimas = function (j) { return j.pulsos >= minimo ? Math.round(j.msPulso / j.pulsos / 100) : -1; };
@@ -2070,7 +2237,33 @@
     }
     const racha = Math.max.apply(null, js.map(function (j) { return j.mejor; }));
     if (racha >= 2) dar('racha', 'La mejor racha', racha, function (j) { return j.mejor; }, racha + ' aciertos seguidos');
+    // Especialista: quien más ha acertado de un mismo tema (con dos aciertos como mínimo). Si hay
+    // varios temas así, el de más aciertos y, a igualdad, aquel en el que destaca uno solo.
+    const de = function (j, c) { return (j.temas && j.temas[c]) || 0; };
+    let tema = null, nota = 0;
+    CATEGORIAS.forEach(function (c) {
+      const v = js.map(function (j) { return de(j, c.id); });
+      const m = Math.max.apply(null, v), con = v.filter(function (x) { return x === m; }).length;
+      if (m >= 2 && con < js.length && m * 10 + (con === 1 ? 1 : 0) > nota) { nota = m * 10 + (con === 1 ? 1 : 0); tema = c; }
+    });
+    if (tema) {
+      const m = Math.floor(nota / 10);
+      dar('experto', 'Especialista en ' + tema.nombre, m, function (j) { return de(j, tema.id); }, m + ' aciertos en este tema');
+      lista[lista.length - 1].voz = 'premio_experto_' + tema.id;
+      lista[lista.length - 1].tema = tema.id;
+    }
+    // Quien más veces ha respondido y, con tres jugadores o más, quien menos (si hay diferencia).
+    const veces = function (j) { return j.aciertos + j.fallos; };
+    const muchas = Math.max.apply(null, js.map(veces)), pocas = Math.min.apply(null, js.map(veces));
+    if (muchas >= 3) dar('nervioso', 'Pulsador nervioso', muchas, veces, muchas + ' respuestas', pocos);
+    if (js.length >= 3 && muchas >= 3 && muchas - pocas >= 2) {
+      dar('prudente', 'Quien menos se arriesga', pocas, veces, pocas === 0 ? 'ninguna respuesta' : (pocas === 1 ? 'solo 1 respuesta' : 'solo ' + pocas + ' respuestas'), pocos);
+    }
     const fallos = Math.max.apply(null, js.map(function (j) { return j.fallos; }));
+    // La mejor puntería (con tres respuestas como mínimo) entra cuando hay pocos premios que dar.
+    const punteria = function (j) { return veces(j) >= 3 ? Math.round(100 * j.aciertos / veces(j)) : -1; };
+    const fina = Math.max.apply(null, js.map(punteria));
+    if (fina >= 50 && lista.length + (fallos >= 1 ? 1 : 0) < MAX_PREMIOS) dar('punteria', 'La mejor puntería', fina, punteria, fina + ' % de respuestas acertadas', pocos);
     if (fallos >= 1) dar('fallon', 'El más fallón', fallos, function (j) { return j.fallos; }, fallos + (fallos === 1 ? ' fallo' : ' fallos'));
     return lista;
   }
@@ -2102,10 +2295,11 @@
       const li = $('premio-' + p.id);
       li.hidden = false;
       premiosFinal[p.id] = p.js;   // y cada móvil se entera del suyo
+      if (p.tema) premiosFinal.tema = p.tema;
       difundir();
       try { li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* sin desplazamiento suave */ }
       S.fx.tic(false);
-      const claves = ['f:premio_' + p.id].concat(p.js.map(function (j) { return 'f:color_' + vozDe(j); }));
+      const claves = ['f:' + (p.voz || 'premio_' + p.id)].concat(p.js.map(function (j) { return 'f:color_' + vozDe(j); }));
       narrar(claves, 1100, function () { anunciarPremios(lista, k + 1); });
     };
     if (k === 0) narrar(['f:premios'], 700, uno); else uno();
@@ -2179,6 +2373,7 @@
 
     const listaPremios = premios();
     pintarPremios(listaPremios);
+    S.precargar(listaPremios.map(function (p) { return 'f:' + (p.voz || 'premio_' + p.id); }));
     premiosFinal = {};
 
     mostrar('p-final');
@@ -2253,6 +2448,8 @@
   function aplicarSonido() {
     S.prefs.voz = ajustes.voz;
     S.prefs.efectos = ajustes.efectos;
+    // Si se quitan los efectos con la música de la cuenta atrás sonando, se calla.
+    if (!ajustes.efectos) { S.tension.parar(); S.fx.pararRedoble(); }
   }
 
   function pausar() {
@@ -2703,7 +2900,9 @@
     }
     if (e.premios && typeof e.premios === 'object') {
       const lista = function (x) { return Array.isArray(x) ? x.filter(function (j) { return indice(j) !== null; }) : []; };
-      s.premios = { rapido: lista(e.premios.rapido), racha: lista(e.premios.racha), fallon: lista(e.premios.fallon) };
+      s.premios = {};
+      PREMIOS_MANDO.forEach(function (par) { s.premios[par[0]] = lista(e.premios[par[0]]); });
+      s.premios.tema = CATEGORIAS.filter(function (c) { return c.id === e.premios.tema; })[0] || null;
     }
     if (e.res && typeof e.res === 'object') {
       s.res = { tipo: String(e.res.tipo), j: indice(e.res.j), delta: Number.isFinite(e.res.delta) ? e.res.delta : 0 };
@@ -3036,9 +3235,10 @@
       }
       const mios = [];
       if (vista.premios) {
-        if (vista.premios.rapido.indexOf(k) >= 0) mios.push('al más rápido');
-        if (vista.premios.racha.indexOf(k) >= 0) mios.push('a la mejor racha');
-        if (vista.premios.fallon.indexOf(k) >= 0) mios.push('al más fallón');
+        PREMIOS_MANDO.forEach(function (par) {
+          if (vista.premios[par[0]].indexOf(k) < 0) return;
+          mios.push(par[0] === 'experto' ? (vista.premios.tema ? 'de especialista en ' + vista.premios.tema.nombre : 'de especialista') : par[1]);
+        });
       }
       if (mios.length) aviso += ' Te llevas el premio ' + (mios.length > 1 ? mios.slice(0, -1).join(', ') + ' y ' : '') + mios[mios.length - 1] + '.';
     } else if (yo && vista.pausa) {

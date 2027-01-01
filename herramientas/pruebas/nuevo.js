@@ -250,29 +250,30 @@ const pruebas = {
     await juega(2, true); let z = await jug(2); comprueba(z.pulsos === 1 && z.mejor === 1, 'la melodía contó como pulsación: ' + JSON.stringify(z));
     await clic(p, 'btn-siguiente');
     await juega(2, false); z = await jug(2); comprueba(z.pulsos === 1 && z.fallos === 2 && z.puntos === -100, 'el reto contó como pulsación: ' + JSON.stringify(z));
-    // se termina aquí
+    // se termina aquí (sin especialista: los temas de las preguntas cambian con el banco)
+    await p.evaluate(() => { TSJuego.estado().partida.jugadores.forEach(j => { j.temas = {}; }); });
     const antes = (await dicho(p)).length;
     await clic(p, 'btn-pausa'); await clic(p, 'btn-terminar'); await clic(p, 'dialogo-si');
     await espera(p, () => TSJuego.estado().pantalla === 'p-final');
     let filas = await p.evaluate(() => ({ oculto: document.getElementById('premios').hidden, vistos: document.querySelectorAll('#premios > li:not([hidden])').length, total: document.querySelectorAll('#premios > li').length }));
-    comprueba(!filas.oculto && filas.total === 3 && filas.vistos === 0, 'los premios salen antes de anunciarlos: ' + JSON.stringify(filas));
+    comprueba(!filas.oculto && filas.total === 4 && filas.vistos === 0, 'los premios salen antes de anunciarlos: ' + JSON.stringify(filas));
     const premios = await p.evaluate(() => TSJuego.premios());
-    comprueba(premios.map(x => x.id + ':' + x.js.join('+')).join() === 'rapido:0,racha:0,fallon:1+2', 'premios: ' + JSON.stringify(premios));
-    comprueba(/^0,\d s de media al pulsar$/.test(premios[0].detalle) && premios[1].detalle === '2 aciertos seguidos' && premios[2].detalle === '2 fallos', 'detalles: ' + premios.map(x => x.detalle));
+    comprueba(premios.map(x => x.id + ':' + x.js.join('+')).join() === 'rapido:0,racha:0,punteria:0,fallon:1+2', 'premios: ' + JSON.stringify(premios));
+    comprueba(/^0,\d s de media al pulsar$/.test(premios[0].detalle) && premios[1].detalle === '2 aciertos seguidos' && premios[2].detalle === '67 % de respuestas acertadas' && premios[3].detalle === '2 fallos', 'detalles: ' + premios.map(x => x.detalle));
     // van saliendo de uno en uno, al ritmo del presentador
     const orden = [];
-    for (let k = 1; k <= 3; k++) { await espera(p, k => document.querySelectorAll('#premios > li:not([hidden])').length >= k, k, 20000); orden.push(await p.evaluate(() => [...document.querySelectorAll('#premios > li:not([hidden])')].map(li => li.id).join())); }
-    comprueba(orden[2] === 'premio-rapido,premio-racha,premio-fallon' && orden[0].startsWith('premio-rapido'), 'orden de aparición: ' + orden);
-    await espera(p, n => window.__dicho.length >= n + 5, antes, 20000);
+    for (let k = 1; k <= 4; k++) { await espera(p, k => document.querySelectorAll('#premios > li:not([hidden])').length >= k, k, 20000); orden.push(await p.evaluate(() => [...document.querySelectorAll('#premios > li:not([hidden])')].map(li => li.id).join())); }
+    comprueba(orden[3] === 'premio-rapido,premio-racha,premio-punteria,premio-fallon' && orden[0].startsWith('premio-rapido'), 'orden de aparición: ' + orden);
+    await espera(p, n => window.__dicho.length >= n + 6, antes, 20000);
     const dichos = (await dicho(p)).slice(antes);
-    comprueba(dichos.join('|') === 'f:gana_amarillo f:enhorabuena|f:premios|f:premio_rapido f:color_amarillo|f:premio_racha f:color_amarillo|f:premio_fallon f:color_verde f:color_azul', 'lo que dijo en el final: ' + dichos.join('|'));
+    comprueba(dichos.join('|') === 'f:gana_amarillo f:enhorabuena|f:premios|f:premio_rapido f:color_amarillo|f:premio_racha f:color_amarillo|f:premio_punteria f:color_amarillo|f:premio_fallon f:color_verde f:color_azul', 'lo que dijo en el final: ' + dichos.join('|'));
     const textos = await p.evaluate(() => [...document.querySelectorAll('#premios > li')].map(li => [li.querySelector('.premio-titulo').textContent, li.querySelector('.premio-nombres').textContent, li.querySelector('.premio-detalle').textContent, li.getAttribute('aria-label')].join(' / ')));
-    comprueba(textos[0].startsWith('El más rápido / Amarillo / 0,') && textos[1] === 'La mejor racha / Amarillo / 2 aciertos seguidos / La mejor racha: Amarillo, 2 aciertos seguidos' && textos[2].startsWith('El más fallón / Verde y Azul / 2 fallos'), 'textos de los premios: ' + JSON.stringify(textos));
+    comprueba(textos[0].startsWith('El más rápido / Amarillo / 0,') && textos[1] === 'La mejor racha / Amarillo / 2 aciertos seguidos / La mejor racha: Amarillo, 2 aciertos seguidos' && textos[2] === 'La mejor puntería / Amarillo / 67 % de respuestas acertadas / La mejor puntería: Amarillo, 67 % de respuestas acertadas' && textos[3].startsWith('El más fallón / Verde y Azul / 2 fallos'), 'textos de los premios: ' + JSON.stringify(textos));
     const caja = await p.evaluate(() => { const r = document.getElementById('premios').getBoundingClientRect(); return { izq: r.left, der: r.right, ancho: innerWidth, desborde: document.documentElement.scrollWidth > innerWidth + 1, filas: [...document.querySelectorAll('#premios > li')].map(li => { const c = li.getBoundingClientRect(); return [Math.round(c.left), Math.round(c.right), Math.round(c.height)]; }) }; });
     comprueba(!caja.desborde && caja.filas.every(f => f[0] >= 0 && f[1] <= caja.ancho && f[2] >= 40 && f[2] < 110), 'caja de premios: ' + JSON.stringify(caja));
 
     // --- reglas de los premios, con marcadores puestos a mano ---
-    const con = datos => p.evaluate(datos => { const js = TSJuego.estado().partida.jugadores; js.forEach((j, k) => Object.assign(j, { mejor: 0, fallos: 0, pulsos: 0, msPulso: 0 }, datos[k])); return TSJuego.premios().map(x => x.id + ':' + x.js.join('+')).join(); }, datos);
+    const con = datos => p.evaluate(datos => { const js = TSJuego.estado().partida.jugadores; js.forEach((j, k) => Object.assign(j, { mejor: 0, fallos: 0, aciertos: 0, temas: {}, pulsos: 0, msPulso: 0 }, datos[k])); return TSJuego.premios().map(x => x.id + ':' + x.js.join('+')).join(); }, datos);
     comprueba(await con([{}, {}, {}]) === '', 'premios sin haber jugado');
     comprueba(await con([{ fallos: 1 }, { fallos: 1 }, { fallos: 1 }]) === '', 'premio que comparten todos');
     comprueba(await con([{ mejor: 1 }, { mejor: 1 }, {}]) === '', 'racha de un solo acierto');

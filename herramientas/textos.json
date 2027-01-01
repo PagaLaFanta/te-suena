@@ -16014,5 +16014,321 @@
 {
 "k": "f/duelo1_n_vicky",
 "t": "¡Duelo! Vicky contra…"
+},
+{
+"k": "f/ok_1",
+"t": "¡Exacto!"
+},
+{
+"k": "f/ok_2",
+"t": "¡Eso es!"
+},
+{
+"k": "f/ok_3",
+"t": "¡Muy bien!"
+},
+{
+"k": "f/ok_4",
+"t": "¡Perfecto!"
+},
+{
+"k": "f/ok_5",
+"t": "¡Así es!"
+},
+{
+"k": "f/mal_1",
+"t": "¡Oh, no!"
+},
+{
+"k": "f/mal_2",
+"t": "No es correcto."
+},
+{
+"k": "f/mal_3",
+"t": "¡Qué lástima!"
+},
+{
+"k": "f/mal_4",
+"t": "Pues no."
+},
+{
+"k": "f/tiempo",
+"t": "¡Tiempo!"
+},
+{
+"k": "f/nadie_1",
+"t": "¿Nadie? Pues os lo digo yo."
+},
+{
+"k": "f/nadie_2",
+"t": "Nadie se ha atrevido."
+},
+{
+"k": "f/reto_ok_1",
+"t": "¡Reto superado!"
+},
+{
+"k": "f/reto_ok_2",
+"t": "¡Reto conseguido!"
+},
+{
+"k": "f/reto_mal_1",
+"t": "Reto fallido."
+},
+{
+"k": "f/reto_mal_2",
+"t": "No ha podido con el reto."
+},
+{
+"k": "f/duelo_ok_1",
+"t": "¡Duelo ganado!"
+},
+{
+"k": "f/duelo_ok_2",
+"t": "¡Se lleva el duelo!"
+},
+{
+"k": "f/racha3_1",
+"t": "¡Tres seguidas! Esto es un abuso."
+},
+{
+"k": "f/racha3_2",
+"t": "¡Tres de tres! Está en racha."
+},
+{
+"k": "f/racha4_1",
+"t": "¡Cuatro seguidas! No hay quien le pare."
+},
+{
+"k": "f/racha4_2",
+"t": "¡Cuatro de cuatro! ¿Alguien piensa hacer algo?"
+},
+{
+"k": "f/racha5_1",
+"t": "¡Cinco seguidas! Esto ya es un recital."
+},
+{
+"k": "f/racha5_2",
+"t": "¡Cinco! ¿Los demás habéis venido a mirar?"
+},
+{
+"k": "f/racha_mas_1",
+"t": "¡Y sigue la racha!"
+},
+{
+"k": "f/racha_mas_2",
+"t": "¡Otra más! Increíble."
+},
+{
+"k": "f/finracha_1",
+"t": "Se acabó la racha."
+},
+{
+"k": "f/finracha_2",
+"t": "Hasta aquí llegó la racha."
+},
+{
+"k": "f/lider_1",
+"t": "¡Hay nuevo líder!"
+},
+{
+"k": "f/lider_2",
+"t": "¡Cambio en cabeza!"
+},
+{
+"k": "f/lider_3",
+"t": "¡Adelantamiento!"
+},
+{
+"k": "f/remontada_1",
+"t": "¡Vaya remontada!"
+},
+{
+"k": "f/remontada_2",
+"t": "¡Menuda remontada!"
+},
+{
+"k": "f/empate_cabeza_1",
+"t": "¡Empate en cabeza!"
+},
+{
+"k": "f/empate_cabeza_2",
+"t": "¡Igualados en cabeza! Esto está que arde."
+},
+{
+"k": "f/reflejos_1",
+"t": "¡Qué reflejos!"
+},
+{
+"k": "f/reflejos_2",
+"t": "¡Eso sí que es rapidez!"
+},
+{
+"k": "f/prisas_1",
+"t": "Las prisas no son buenas."
+},
+{
+"k": "f/prisas_2",
+"t": "Pulsar rápido no lo es todo."
+},
+{
+"k": "f/animo_1",
+"t": "¡Ánimo, que la siguiente es la buena!"
+},
+{
+"k": "f/animo_2",
+"t": "No pasa nada. A la próxima, seguro."
+},
+{
+"k": "f/callados_1",
+"t": "Estáis muy callados hoy."
+},
+{
+"k": "f/callados_2",
+"t": "¡Venga, que no muerdo!"
+},
+{
+"k": "f/rojos_1",
+"t": "¡Números rojos!"
+},
+{
+"k": "f/rojos_2",
+"t": "Alguien está en números rojos."
+},
+{
+"k": "f/mitad_1",
+"t": "¡Llegamos a la mitad de la partida!"
+},
+{
+"k": "f/mitad_2",
+"t": "Mitad de la partida. Todavía puede pasar de todo."
+},
+{
+"k": "f/apretado_1",
+"t": "Y está todo por decidir."
+},
+{
+"k": "f/apretado_2",
+"t": "Puede ganar cualquiera."
+},
+{
+"k": "f/escapada_1",
+"t": "Esto empieza a ser un paseo."
+},
+{
+"k": "f/escapada_2",
+"t": "¡Alguien se está escapando!"
+},
+{
+"k": "f/premio_punteria",
+"t": "La mejor puntería…"
+},
+{
+"k": "f/premio_nervioso",
+"t": "El pulsador más nervioso…"
+},
+{
+"k": "f/premio_prudente",
+"t": "Quien menos se ha arriesgado…"
+},
+{
+"k": "f/premio_experto_musica",
+"t": "Especialista en música clásica…"
+},
+{
+"k": "f/premio_experto_canciones",
+"t": "Especialista en canciones…"
+},
+{
+"k": "f/premio_experto_bandas",
+"t": "Especialista en bandas sonoras…"
+},
+{
+"k": "f/premio_experto_fotos",
+"t": "Especialista en fotos…"
+},
+{
+"k": "f/premio_experto_peliculas",
+"t": "Especialista en cine…"
+},
+{
+"k": "f/premio_experto_tv",
+"t": "Especialista en series y televisión…"
+},
+{
+"k": "f/premio_experto_frases",
+"t": "Especialista en frases célebres…"
+},
+{
+"k": "f/premio_experto_cultura",
+"t": "Especialista en cultura general…"
+},
+{
+"k": "f/premio_experto_curiosidades",
+"t": "Especialista en curiosidades…"
+},
+{
+"k": "f/premio_experto_primaria",
+"t": "Especialista en preguntas de primaria…"
+},
+{
+"k": "f/premio_experto_ciencia",
+"t": "Especialista en ciencia y tecnología…"
+},
+{
+"k": "f/premio_experto_animales",
+"t": "Especialista en animales y naturaleza…"
+},
+{
+"k": "f/premio_experto_historia",
+"t": "Especialista en historia…"
+},
+{
+"k": "f/premio_experto_geografia",
+"t": "Especialista en geografía…"
+},
+{
+"k": "f/premio_experto_mundo",
+"t": "Especialista en países y costumbres…"
+},
+{
+"k": "f/premio_experto_deportes",
+"t": "Especialista en deportes…"
+},
+{
+"k": "f/premio_experto_literatura",
+"t": "Especialista en literatura y arte…"
+},
+{
+"k": "f/premio_experto_economia",
+"t": "Especialista en economía…"
+},
+{
+"k": "f/premio_experto_refranes",
+"t": "Especialista en refranes…"
+},
+{
+"k": "f/premio_experto_videojuegos",
+"t": "Especialista en videojuegos…"
+},
+{
+"k": "f/premio_experto_cocina",
+"t": "Especialista en comida y cocina…"
+},
+{
+"k": "f/premio_experto_pop",
+"t": "Especialista en música pop…"
+},
+{
+"k": "f/premio_experto_decadas",
+"t": "Especialista en los ochenta, los noventa y los dos mil…"
+},
+{
+"k": "f/premio_experto_espana",
+"t": "Especialista en España…"
+},
+{
+"k": "f/premio_experto_instrumentos",
+"t": "Especialista en instrumentos…"
 }
 ]

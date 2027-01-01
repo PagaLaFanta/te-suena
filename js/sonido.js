@@ -126,7 +126,7 @@
 
   // Sintonías grabadas con instrumentos reales (audio/x/). Mientras no hayan cargado,
   // o si fallan, suena en su lugar el efecto sintetizado de siempre.
-  const GRABADOS = ['entrada', 'fanfarria', 'acierto', 'fallo', 'listo'];
+  const GRABADOS = ['entrada', 'fanfarria', 'acierto', 'fallo', 'listo', 'tension', 'redoble'];
 
   // Hace sonar la grabación si está lista. Devuelve lo que dura en ms, o 0 si no la hay.
   function grabado(nombre) {
@@ -139,7 +139,83 @@
     return Math.round(buf.duration * 1000);
   }
 
+  // Redoble antes de descubrir la respuesta: un redoble de caja que acaba en un golpe.
+  const REDOBLE_GOLPE_MS = 900;   // cuándo cae el golpe final, desde que empieza
+  let redoble = null;
+
+  function pararRedoble() {
+    if (!redoble) return;
+    const r = redoble;
+    redoble = null;
+    apagar(r, 0.06);
+  }
+
+  // Apaga enseguida, sin chasquido, algo que está sonando ({ fuente, gana }).
+  function apagar(x, seg) {
+    try {
+      x.fuente.onended = null;
+      // (en pausa el reloj del sonido está parado: se corta sin más)
+      if (ctx.state !== 'running') { x.gana.disconnect(); x.fuente.stop(); return; }
+      const ahora = ctx.currentTime;
+      x.gana.gain.cancelScheduledValues(ahora);
+      x.gana.gain.setValueAtTime(x.gana.gain.value, ahora);
+      x.gana.gain.linearRampToValueAtTime(0.0001, ahora + seg);
+      x.fuente.stop(ahora + seg + 0.02);
+    } catch (e) { /* ya había terminado */ }
+  }
+
+  // Pone a sonar una grabación por su propio regulador de volumen, para poder apagarla.
+  function sonar(nombre, volumen, desde) {
+    const buf = listos.get('x:' + nombre);
+    if (!buf || !activo() || !prefs.efectos) return null;
+    try {
+      const fuente = ctx.createBufferSource(), gana = ctx.createGain();
+      fuente.buffer = buf;
+      gana.gain.value = volumen;
+      fuente.connect(gana);
+      gana.connect(canalFx);
+      fuente.start(0, Math.max(0, Math.min(desde || 0, buf.duration - 0.05)));
+      return { fuente: fuente, gana: gana };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Música de tensión de la cuenta atrás. Dura TENSION_S segundos y está hecha para acabar justo
+  // cuando la cuenta llega a cero: en una cuenta más corta se empieza más adelante. (Con el
+  // reloj acelerado de las pruebas va igual de acelerada.)
+  const TENSION_S = 15;
+  const VOL_TENSION = 0.7;
+  let tension = null;
+
+  function pararTension() {
+    if (!tension) return;
+    const t = tension;
+    tension = null;
+    apagar(t, 0.14);
+  }
+
+  function empezarTension(segundos) {
+    pararTension();
+    const t = sonar('tension', VOL_TENSION, TENSION_S - segundos);
+    if (!t) return false;
+    try { t.fuente.playbackRate.value = VEL; } catch (e) { /* a su velocidad */ }
+    t.fuente.onended = function () { if (tension === t) tension = null; };
+    tension = t;
+    return true;
+  }
+
   const fx = {
+    // Devuelve cuánto falta (ms) para el golpe final, o 0 si no hay redoble que tocar.
+    redoble: function () {
+      pararRedoble();
+      const r = sonar('redoble', 1, 0);
+      if (!r) return 0;
+      r.fuente.onended = function () { if (redoble === r) redoble = null; };
+      redoble = r;
+      return REDOBLE_GOLPE_MS;
+    },
+    pararRedoble: pararRedoble,
     toque: function () {
       efecto(function (t) { nota(880, t, 0.05, { tipo: 'triangle', vol: 0.06 }); });
     },
@@ -516,6 +592,7 @@
     reanudar: desbloquear,
     prefs: prefs,
     fx: fx,
+    tension: { empezar: empezarTension, parar: pararTension, sonando: function () { return !!tension; } },
     tocarMelodia: tocarMelodia,
     pararMelodia: pararMelodia,
     decir: decir,

@@ -108,9 +108,9 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
       await clic(H.p, 'btn-siguiente'); await hasta(M.p, () => !document.getElementById('mando-pregunta').hidden && document.getElementById('mando-foto').hidden, null, 60000);
     }
     await clic(H.p, 'btn-pausa'); await hasta(M.p, () => document.getElementById('mando-aviso').textContent === 'Partida en pausa'); await revisa('pausa');
-    await H.p.evaluate(() => { const js = TSJuego.estado().partida.jugadores; js.forEach((j, k) => { j.mejor = k === 2 ? 5 : 1; j.fallos = k === 2 ? 12 : 3; j.pulsos = 3; j.msPulso = k === 2 ? 2400 : 9000; }); });
+    await H.p.evaluate(() => { const js = TSJuego.estado().partida.jugadores; js.forEach((j, k) => { j.mejor = k === 2 ? 5 : 1; j.fallos = k === 2 ? 12 : 3; j.pulsos = 3; j.msPulso = k === 2 ? 2400 : 9000; j.aciertos = k === 2 ? 5 : 1; j.temas = {}; }); const largo = TS_CATEGORIAS.slice().sort((a, b) => b.nombre.length - a.nombre.length)[0]; js[2].temas[largo.id] = 4; });
     await clic(H.p, 'btn-terminar'); await clic(H.p, 'dialogo-si');
-    await hasta(M.p, () => document.getElementById('mando-aviso').textContent.endsWith('al más rápido, a la mejor racha y al más fallón.'), null, 60000); await revisa('final-premios');
+    await hasta(M.p, () => /Te llevas el premio al más rápido, a la mejor racha, de especialista en .+, al pulsador nervioso y al más fallón\.$/.test(document.getElementById('mando-aviso').textContent), null, 60000); await revisa('final-premios');
     comprueba(M.errores.length === 0 && H.errores.length === 0, etiqueta + ' errores: ' + M.errores.concat(H.errores).join(' | '));
     await H.ctx.close(); await M.ctx.close();
   }

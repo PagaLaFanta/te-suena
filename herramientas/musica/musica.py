@@ -5,6 +5,8 @@
         -> herramientas/musica/mid/<id>.mid  (el fragmento, ya instrumentado y con su tempo)
   python musica.py componer [id ...]
         -> herramientas/musica/mid/inst_<id>.mid  (las frases de «¿Qué instrumento suena?», de instrumentos.py)
+  python musica.py componer_efectos [id ...]
+        -> herramientas/musica/mid/x_<id>.mid  (la tensión de la cuenta atrás y el redoble, de efectos.py)
   python musica.py grabar <dir del juego> [id ...]
         -> <juego>/audio/m/<id>.mp3 y herramientas/musica/melodias.json
            (las sintonías y efectos, que aquí se llaman x_<nombre>, van a <juego>/audio/x/<nombre>.mp3)
@@ -21,10 +23,14 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from obras import OBRAS  # noqa: E402
 from instrumentos import INSTRUMENTOS  # noqa: E402
+from efectos import EFECTOS  # noqa: E402
 
 # Los instrumentos se graban como las obras, con el nombre inst_<id>.
 for _k, _v in INSTRUMENTOS.items():
     OBRAS['inst_' + _k] = dict({x: _v[x] for x in ('sala', 'reverb', 'nivel', 'fundido') if x in _v}, instrumento=True)
+# Y las piezas de efectos.py, como los demás efectos, con el nombre x_<id>.
+for _k, _v in EFECTOS.items():
+    OBRAS['x_' + _k] = dict({x: _v[x] for x in ('reverb', 'fundido', 'pico', 'entrada', 'nivel_tramo') if x in _v}, efecto=True)
 
 SF2 = os.environ.get('SF2', '/usr/share/sounds/sf2/FluidR3_GM.sf2')
 TPS = 960            # tics por segundo en los recortes (480 por negra a 120)
@@ -179,31 +185,58 @@ def tono(x):
 
 def componer(ident):
     """Escribe mid/inst_<id>.mid a partir de la frase de instrumentos.py."""
-    o = INSTRUMENTOS[ident]
+    escribir('inst_' + ident, INSTRUMENTOS[ident])
+
+
+def componer_efecto(ident):
+    """Escribe mid/x_<id>.mid a partir de la pieza de efectos.py."""
+    escribir('x_' + ident, EFECTOS[ident])
+
+
+def escribir(nombre, o):
+    """Pasa a mid/<nombre>.mid unas voces escritas nota a nota.
+
+    Cada voz es (fuerza, notas), con el instrumento de la frase (instrumentos.py), o un
+    diccionario con su propio instrumento y sus matices (efectos.py).
+    """
     negra = 60.0 / o['bpm']
+    entrada = o.get('entrada', 0)                # margen antes del primer compás; «grabar» lo descarta
     salida = mido.MidiFile(ticks_per_beat=480)
     cabecera = mido.MidiTrack()
     cabecera.append(mido.MetaMessage('set_tempo', tempo=500000, time=0))
-    cabecera.append(mido.MetaMessage('track_name', name='inst_' + ident, time=0))
+    cabecera.append(mido.MetaMessage('track_name', name=nombre, time=0))
     salida.tracks.append(cabecera)
     largo, cuantas = 0.0, 0
-    for k, (fuerza, texto) in enumerate(o['voces']):
-        canal = 9 if o['prog'] < 0 else (k if k < 9 else k + 1)
+    for k, voz in enumerate(o['voces']):
+        if isinstance(voz, tuple):
+            voz = dict(fuerza=voz[0], notas=voz[1])
+        prog = voz.get('prog', o.get('prog'))
+        canal = 9 if prog < 0 else (k if k < 9 else k + 1)
         ev = [(0, 0, mido.Message('control_change', channel=canal, control=7, value=110)),
               (0, 0, mido.Message('control_change', channel=canal, control=91, value=o.get('sala', 70))),
               (0, 0, mido.Message('control_change', channel=canal, control=93, value=0))]
-        if o['prog'] >= 0:
-            ev.insert(0, (0, 0, mido.Message('program_change', channel=canal, program=o['prog'])))
+        if prog >= 0:
+            ev.insert(0, (0, 0, mido.Message('program_change', channel=canal, program=prog)))
+        elif voz.get('bateria'):                 # otra batería del banco en vez de la normal
+            ev.insert(0, (0, 0, mido.Message('program_change', channel=canal, program=voz['bateria'])))
+        # Reguladores: la expresión (controlador 11) va de un valor al siguiente poco a poco.
+        curva = voz.get('expresion', [])
+        for (b0, v0), (b1, v1) in zip(curva, curva[1:] + curva[-1:]):
+            pasos = max(1, round((b1 - b0) * negra / 0.02))
+            for p in range(pasos):
+                ev.append((round((entrada + (b0 + (b1 - b0) * p / pasos) * negra) * TPS), 0,
+                           mido.Message('control_change', channel=canal, control=11, value=round(v0 + (v1 - v0) * p / pasos))))
+        suelto, resuena = o.get('suelto', 1.0), voz.get('resuena', o.get('resuena', 0))
         t = 0.0
-        for trozo in texto.replace('|', ' ').split():
+        for trozo in voz['notas'].replace('|', ' ').split():
             cuerpo, _, propia = trozo.partition('@')
             nombres, dur = cuerpo.split(':')
             dur = float(dur)
             if nombres != 'r':
-                suena = max(dur * o.get('suelto', 1.0), o.get('resuena', 0))
+                suena = max(dur * suelto, resuena)
                 for x in nombres.split('+'):
-                    s0, s1 = t * negra, (t + suena) * negra
-                    vel = max(1, min(127, int(propia) if propia else fuerza))
+                    s0, s1 = entrada + t * negra, entrada + (t + suena) * negra
+                    vel = max(1, min(127, int(propia) if propia else voz['fuerza']))
                     ev.append((round(s0 * TPS), 2, mido.Message('note_on', channel=canal, note=tono(x), velocity=vel)))
                     ev.append((max(round(s0 * TPS) + 20, round(s1 * TPS)), 1, mido.Message('note_off', channel=canal, note=tono(x))))
                     cuantas += 1
@@ -215,10 +248,10 @@ def componer(ident):
             pista.append(m.copy(time=cuando - antes))
             antes = cuando
         salida.tracks.append(pista)
-    fin = round((largo * negra + o.get('cola', 2.0)) * TPS)
+    fin = round((entrada + largo * negra + o.get('cola', 2.0)) * TPS)
     cabecera.append(mido.MetaMessage('marker', text='fin', time=fin))
-    salida.save(os.path.join(AQUI, 'mid', 'inst_' + ident + '.mid'))
-    print('%-22s %3d notas  %5.1f s' % ('inst_' + ident, cuantas, fin / TPS))
+    salida.save(os.path.join(AQUI, 'mid', nombre + '.mid'))
+    print('%-22s %3d notas  %5.1f s' % (nombre, cuantas, fin / TPS))
 
 
 def linea_sencilla(ruta):
@@ -259,10 +292,14 @@ def grabar(juego, ident):
                         '-o', 'synth.chorus.active=0', '-o', 'synth.polyphony=512', SF2, mid],
                        check=True, capture_output=True)
         y, sr = sf.read(wav, dtype='float32', always_2d=True)
-    fuerte = np.where(np.abs(y).max(axis=1) > 10 ** (-48 / 20))[0]
-    y = y[max(0, fuerte[0] - int(0.02 * sr)):]
     total = mido.MidiFile(mid).length
-    y = y[:int(total * sr)]
+    if o.get('entrada'):                     # tiempos exactos: el audio empieza justo en el primer compás
+        y = y[round(o['entrada'] * sr):round(total * sr)]
+        y[:44] *= np.linspace(0, 1, 44)[:, None]
+    else:
+        fuerte = np.where(np.abs(y).max(axis=1) > 10 ** (-48 / 20))[0]
+        y = y[max(0, fuerte[0] - int(0.02 * sr)):]
+        y = y[:int(total * sr)]
     n = int(o.get('fundido', 1.2) * sr)
     y[-n:] *= np.linspace(1, 0, n)[:, None] ** 2
     # Mismo volumen para todas: nivel medio de los tramos con sonido, y sin saturar.
@@ -271,6 +308,9 @@ def grabar(juego, ident):
     gana = min(10 ** (o.get('nivel', -20.5) / 20) / medio, 0.89 / np.abs(y).max())
     if o.get('efecto'):                      # los efectos cortos se igualan por el pico
         gana = o.get('pico', 0.7) / np.abs(y).max()
+    if o.get('nivel_tramo'):                 # (de, a, dB): ese tramo queda a ese nivel medio, sin pasar del pico
+        de, a, db = o['nivel_tramo']
+        gana = min(10 ** (db / 20) / np.sqrt((y[round(de * sr):round(a * sr)] ** 2).mean()), gana)
     y *= gana
     destino = os.path.join(juego, 'audio', 'x' if o.get('efecto') else 'm', (ident[2:] if o.get('efecto') else ident) + '.mp3')
     os.makedirs(os.path.dirname(destino), exist_ok=True)
@@ -296,6 +336,9 @@ if __name__ == '__main__':
     elif orden == 'componer':
         for ident in (sys.argv[2:] or list(INSTRUMENTOS)):
             componer(ident)
+    elif orden == 'componer_efectos':
+        for ident in (sys.argv[2:] or list(EFECTOS)):
+            componer_efecto(ident)
     elif orden == 'grabar':
         ficha = os.path.join(AQUI, 'melodias.json')
         datos = json.load(open(ficha, encoding='utf-8')) if os.path.exists(ficha) else {}

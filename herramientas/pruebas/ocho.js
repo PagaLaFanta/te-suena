@@ -80,9 +80,12 @@ async function solo(b) {
   await espera(p, () => TSJuego.estado().pantalla === 'p-final');
   comprueba((await p.textContent('#final-titulo')) === '¡Gana Turquesa!', 'título: ' + await p.textContent('#final-titulo'));
   comprueba(await p.evaluate(() => document.querySelectorAll('.clasificado').length === 8 && document.querySelectorAll('#podio > li').length === 3), 'clasificación de ocho');
-  await espera(p, () => document.querySelectorAll('#premios > li:not([hidden])').length === 3, null, 60000);
+  // (con ocho jugadores, «quien menos se arriesga» no se da si lo comparten más de dos)
+  const dados = await p.evaluate(() => TSJuego.premios().map(x => x.id + ':' + x.js.join('+')).join());
+  comprueba(dados === 'rapido:5,racha:5,nervioso:6,fallon:6', 'premios de ocho: ' + dados);
+  await espera(p, () => document.querySelectorAll('#premios > li:not([hidden])').length === 4 && window.__dicho.some(x => x.startsWith('f:premio_fallon')), null, 60000);
   const voz = (await dicho(p)).slice(antes);
-  comprueba(voz.includes('f:gana_turquesa f:enhorabuena') && voz.includes('f:premio_rapido f:color_naranja') && voz.includes('f:premio_racha f:color_naranja') && voz.includes('f:premio_fallon f:color_rosa'), 'voz del final: ' + voz.join(' | '));
+  comprueba(voz.includes('f:gana_turquesa f:enhorabuena') && voz.includes('f:premio_rapido f:color_naranja') && voz.includes('f:premio_racha f:color_naranja') && voz.includes('f:premio_nervioso f:color_rosa') && voz.includes('f:premio_fallon f:color_rosa'), 'voz del final: ' + voz.join(' | '));
   comprueba(errores.length === 0, 'errores: ' + errores.join(' | '));
   await p.context().close();
   // seis y siete: reparto de los pulsadores

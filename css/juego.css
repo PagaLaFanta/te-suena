@@ -1239,6 +1239,9 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   white-space: nowrap;
 }
 .res-apple[hidden] { display: none; }
+/* Mientras suena el redoble la respuesta aún no se lee: aparece con el golpe final. */
+.respuesta strong, .respuesta .respuesta-tambien { transition: filter 0.14s ease-out, opacity 0.14s ease-out; }
+.respuesta.velada strong, .respuesta.velada .respuesta-tambien { filter: blur(10px); opacity: 0.2; transition: none; }
 .respuesta strong {
   display: block;
   font-size: clamp(17px, 4.9vw, 22px);
@@ -1383,6 +1386,8 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
 }
 .premio-racha { border-left-color: var(--acierto); }
 .premio-fallon { border-left-color: var(--fallo); }
+.premio-experto, .premio-punteria { border-left-color: var(--acierto); }
+.premio-prudente { border-left-color: var(--humo); }
 .premio-titulo { grid-area: titulo; font-family: var(--f-rotulo); font-size: 16px; line-height: 1.15; text-transform: uppercase; }
 .premio-detalle { grid-area: detalle; color: var(--humo); font-size: 13px; }
 .premio-nombres { grid-area: nombres; max-width: 42vw; font-weight: 800; font-size: 17px; text-align: right; overflow-wrap: anywhere; }
