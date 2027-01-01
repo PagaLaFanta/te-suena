@@ -4,18 +4,21 @@
 //
 // Hace falta donde hay un tope de archivos (la versión que vive dentro de Claude admite 512).
 // La copia lleva audio/k/<n>.mp3 en lugar de audio/q/<id>.mp3, y en js/preguntas.js cada
-// pregunta gana el campo "k": [número de paquete, primer byte, longitud]. Las fotos van igual:
-// img/k/<n>.bin en lugar de img/f/<archivo>.webp, y el campo "fk". Lo demás es igual.
+// pregunta gana el campo "k": [número de paquete, primer byte, longitud]. Las fotos van en
+// láminas: varias fotos juntas en una sola imagen, img/k/<n>.webp, en lugar de una por archivo
+// (img/f/<archivo>.webp); cada pregunta con foto gana el campo "fk": [lámina, x, y, ancho, alto].
+// Las láminas las hace laminas.py (Python con Pillow). Lo demás es igual.
 //
 // Las preguntas con foto se agrupan aparte y al final: su voz es solo la respuesta, así que
 // caben más por archivo, y al añadir fotos no se mueven los paquetes de las demás preguntas.
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const [origen, destino] = process.argv.slice(2, 4).map(p => path.resolve(p));
 const porPaquete = Number(process.argv[4] || 4);
 const VOCES_DE_FOTO = 16;   // respuestas de preguntas con foto por archivo de voz
-const FOTOS = 12;           // fotos por archivo
+const FOTOS = 8;            // fotos por lámina
 if (!origen || !destino || !(porPaquete >= 1)) { console.error('Uso: node empaquetar.js <juego> <salida> [n]'); process.exit(2); }
 
 global.window = {};
@@ -68,19 +71,24 @@ paquetes = agrupar(conFoto, VOCES_DE_FOTO, voz, 'k', n => path.join(destino, 'au
 let paquetesDeFotos = 0;
 if (conFoto.length) {
   fs.mkdirSync(path.join(destino, 'img', 'k'), { recursive: true });
-  paquetesDeFotos = agrupar(conFoto, FOTOS, q => fs.readFileSync(path.join(origen, 'img', 'f', q.f + '.webp')), 'fk', n => path.join(destino, 'img', 'k', n + '.bin'), 0);
+  const grupos = [];
+  for (let i = 0; i < conFoto.length; i += FOTOS) grupos.push(conFoto.slice(i, i + FOTOS).map(q => q.f));
+  const sitios = JSON.parse(execFileSync('python3', [path.join(__dirname, 'laminas.py'), path.join(origen, 'img', 'f'), path.join(destino, 'img', 'k')],
+    { input: JSON.stringify(grupos), maxBuffer: 1 << 26 }));
+  conFoto.forEach(q => { if (!sitios[q.f]) throw new Error('foto sin lámina: ' + q.id); q.fk = sitios[q.f]; });
+  paquetesDeFotos = grupos.length;
 }
 
 const lineas = lista => '[\n' + lista.map(x => '  ' + JSON.stringify(x)).join(',\n') + '\n]';
 fs.writeFileSync(path.join(destino, 'js', 'preguntas.js'),
   '// Banco de preguntas de ¿Te suena? con la voz agrupada. Archivo generado por empaquetar.js: no editar a mano.\n' +
   '// k: [paquete, primer byte, longitud] de la pregunta dentro de audio/k/<paquete>.mp3\n' +
-  '// fk: lo mismo para la foto, dentro de img/k/<paquete>.bin\n' +
+  '// fk: [lámina, x, y, ancho, alto] de la foto dentro de img/k/<lámina>.webp\n' +
   'window.TS_CATEGORIAS = ' + lineas(TS_CATEGORIAS) + ';\n' +
   'window.TS_MELODIAS = ' + JSON.stringify(TS_MELODIAS) + ';\n' +
   'window.TS_PREGUNTAS = ' + lineas(TS_PREGUNTAS) + ';\n');
 
 const todos = [];
 (function andar(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) f.isDirectory() ? andar(path.join(d, f.name)) : todos.push(path.join(d, f.name)); })(destino);
-console.log('preguntas', TS_PREGUNTAS.length, 'paquetes', paquetes, 'de fotos', paquetesDeFotos, 'archivos', todos.length,
+console.log('preguntas', TS_PREGUNTAS.length, 'paquetes', paquetes, 'láminas de fotos', paquetesDeFotos, 'archivos', todos.length,
   'MB', (todos.reduce((a, f) => a + fs.statSync(f).size, 0) / 1e6).toFixed(1));

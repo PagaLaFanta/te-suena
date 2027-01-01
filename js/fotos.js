@@ -4,8 +4,8 @@
 // partida la foto empieza borrosa y se va aclarando.
 //
 //   img/f/<archivo>.webp   una foto por archivo
-//   img/k/<n>.bin          (solo en la versión agrupada) varias fotos seguidas; cada pregunta
-//                          lleva «fk»: [número de paquete, primer byte, longitud]
+//   img/k/<n>.webp         (solo en la versión agrupada) una lámina: varias fotos juntas en una
+//                          imagen; cada pregunta lleva «fk»: [lámina, x, y, ancho, alto]
 (function () {
   'use strict';
 
@@ -14,10 +14,11 @@
   const COLUMNAS = 5;        // lo más borrosa: la foto reducida a este ancho
   const CURVA = 1.45;        // cuánto se resiste al principio a aclararse
   const LADO_MAX = 1400;     // tope del lienzo, en píxeles reales
+  const LAMINAS = 2;         // láminas que se tienen a mano
 
   const cargas = new Map();    // archivo -> promesa de la foto
   const listas = new Map();    // archivo -> { fuente, ancho, alto, pasos } (en orden de uso)
-  const paquetes = new Map();  // número -> promesa de los bytes del paquete
+  const laminas = new Map();   // número -> promesa de la lámina (en orden de uso)
   const borrador = document.createElement('canvas');
 
   function deUrl(url) {
@@ -30,25 +31,22 @@
     });
   }
 
-  function dePaquete(k) {
-    let p = paquetes.get(k[0]);
-    if (!p) {
-      p = fetch('img/k/' + k[0] + '.bin').then(function (r) {
-        if (!r.ok) throw new Error('paquete');
-        return r.arrayBuffer();
-      });
-      paquetes.set(k[0], p);
-      p.catch(function () { paquetes.delete(k[0]); });
+  // La foto, recortada de su lámina.
+  function deLamina(k) {
+    let p = laminas.get(k[0]);
+    if (p) laminas.delete(k[0]);   // (la recién usada pasa al final: es la última que se soltará)
+    else {
+      p = deUrl('img/k/' + k[0] + '.webp');
+      p.catch(function () { if (laminas.get(k[0]) === p) laminas.delete(k[0]); });
     }
-    return p.then(function (bytes) {
-      const trozo = new Blob([bytes.slice(k[1], k[1] + k[2])], { type: 'image/webp' });
-      // Sin dirección de por medio cuando se puede: vale también donde no dejan abrir «blob:».
-      if (window.createImageBitmap) return window.createImageBitmap(trozo);
-      const url = URL.createObjectURL(trozo);
-      const soltar = function () { URL.revokeObjectURL(url); };
-      const carga = deUrl(url);
-      carga.then(soltar, soltar);
-      return carga;
+    laminas.set(k[0], p);
+    while (laminas.size > LAMINAS) laminas.delete(laminas.keys().next().value);
+    return p.then(function (lamina) {
+      const c = document.createElement('canvas');
+      c.width = k[3];
+      c.height = k[4];
+      c.getContext('2d').drawImage(lamina, k[1], k[2], k[3], k[4], 0, 0, k[3], k[4]);
+      return c;
     });
   }
 
@@ -96,7 +94,7 @@
     }
     let p = cargas.get(q.f);
     if (p) return p;
-    const origen = q.fk ? dePaquete(q.fk) : deUrl('img/f/' + q.f + '.webp');
+    const origen = q.fk ? deLamina(q.fk) : deUrl('img/f/' + q.f + '.webp');
     p = new Promise(function (bien, mal) {
       const tope = setTimeout(function () { mal(new Error('tarda')); }, ESPERA_MS);
       origen.then(function (fuente) { clearTimeout(tope); bien(guardar(q.f, fuente)); })

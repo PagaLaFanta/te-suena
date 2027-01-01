@@ -1,5 +1,5 @@
 // Tema «Fotos»: sale una foto borrosa que se va aclarando y hay que decir qué es.
-//   node fotos.js <solo|caida|sinotra|lenta|pausa|recarga|sala>
+//   node fotos.js <solo|nitida|caida|sinotra|lenta|pausa|recarga|sala|salanitida>
 const { navegador, abrir, est, espera, pulsa, clic, prepara, comprueba } = require('./comun');
 const cual = process.argv[2] || 'solo';
 const MIN = Number(process.env.TS_MIN_FOTOS || 100);
@@ -77,6 +77,7 @@ const pruebas = {
       comprueba(Array.isArray(q.fc) && q.fc.length === 3 && q.fc.every(t => typeof t === 'string' && t.trim()) && q.fc[2].startsWith('https://commons.wikimedia.org/wiki/File:'), 'crédito de ' + q.id + ': ' + JSON.stringify(q.fc));
       comprueba(/^(dominio público|CC0|CC BY(-SA)? \d\.\d( [a-z]+)?|uso libre citando al autor)$/i.test(q.fc[1]), 'licencia de ' + q.id + ': ' + q.fc[1]);
       comprueba(empaquetada === !!q.fk, 'unas fotos van en paquete y otras no: ' + q.id);
+      comprueba(!q.fk || (q.fk.length === 5 && q.fk.every(n => Number.isInteger(n) && n >= 0) && q.fk[3] > 0 && q.fk[4] > 0), 'sitio de la foto en su lámina: ' + q.id);
     });
     comprueba(new Set(fichas.map(q => q.f)).size === fichas.length, 'fotos repetidas');
     ['lugar', 'monumento', 'persona', 'cuadro', 'obra', 'cosa'].forEach(t => comprueba(MIN < 100 || fichas.filter(q => q.ft === t).length >= 8, 'pocas fotos de ' + t));
@@ -152,6 +153,51 @@ const pruebas = {
   },
 
   // La foto de la primera ronda no carga: se cambia por una pregunta de otro tema.
+  // Con las fotos «Nítidas» en los ajustes de la partida: la foto sale bien desde el principio y
+  // empieza ya la cuenta atrás.
+  async nitida(b) {
+    const x = await abrir(b, { ignorar: LECTURA, vel: 6 }); const p = x.p;
+    await espiar(p);
+    await p.evaluate(() => { window.__nit = []; const o = TSFotos.pintar; TSFotos.pintar = function (l, q, n) { if (l.id === 'foto-lienzo') window.__nit.push(n); return o.apply(TSFotos, arguments); }; });
+    await prepara(p, 3, 10, 'mixto');
+    const opcion = () => p.evaluate(() => ({ visible: document.getElementById('bloque-fotos').getClientRects().length > 0,
+      dif: document.getElementById('fotos-difuminadas').getAttribute('aria-checked'), nit: document.getElementById('fotos-nitidas').getAttribute('aria-checked'),
+      texto: document.getElementById('difuminar-detalle').textContent }));
+    let o = await opcion();
+    comprueba(o.visible && o.dif === 'true' && o.nit === 'false' && /borrosa/.test(o.texto), 'la opción, de entrada: ' + JSON.stringify(o));
+    await clic(p, 'fotos-nitidas'); o = await opcion();
+    comprueba(o.dif === 'false' && o.nit === 'true' && /desde el primer momento/.test(o.texto), 'la opción, al cambiarla: ' + JSON.stringify(o));
+    await temas(p, ['fotos']);
+    const plan = await empezar(p);
+    comprueba(plan.every(id => id.startsWith('fotos_')), 'plan: ' + plan.join());
+    // 1) sale nítida, con los pulsadores listos y la cuenta en marcha
+    await nitidezDe(p, 0); let f = await mira(p);
+    comprueba(f.nitidez === 1 && f.fase === 'abierta' && f.armado && f.caja && f.vista && f.pintado > 500 && f.credito === null && /^\d+$/.test(f.estado) && f.foto === f.f, 'al aparecer: ' + JSON.stringify(f));
+    comprueba(await p.evaluate(() => window.__avisos) === 1, 'aviso de pulsadores');
+    let d = await dicho(p);
+    comprueba(d.some(t => t.endsWith('f:foto_' + f.ft)) && !d.some(t => /(^| )p:/.test(t)), 'lo dicho: ' + d.join(' | '));
+    const nitida = f.detalle;
+    await pulsa(p, 0); f = await mira(p);
+    comprueba(f.fase === 'respondiendo' && f.quien === 0 && f.nitidez === 1, 'al pulsar: ' + JSON.stringify(f));
+    await clic(p, 'btn-ver'); await clic(p, 'btn-acierto'); f = await mira(p);
+    comprueba(f.fase === 'resultado' && f.nitidez === 1 && f.respuesta === f.r && Math.abs(f.detalle - nitida) < nitida * 0.1, 'resultado: ' + JSON.stringify(f) + ' · ' + nitida);
+    creditoBien(f, 'resultado');
+    comprueba((await est(p)).partida.jugadores[0].puntos === 100, 'puntos');
+    // 2) nadie pulsa: se acaba la cuenta y se ve la respuesta
+    await clic(p, 'btn-siguiente');
+    await espera(p, () => TSJuego.estado().partida.i === 1);
+    await nitidezDe(p, 0); f = await mira(p);
+    comprueba(f.nitidez === 1 && f.fase === 'abierta' && f.i === 1 && f.foto === f.f && f.credito === null, 'la segunda: ' + JSON.stringify(f));
+    await espera(p, () => TSJuego.estado().fase === 'resultado', null, 60000); f = await mira(p);
+    comprueba(f.nitidez === 1 && f.respuesta === f.r, 'sin pulsar: ' + JSON.stringify(f));
+    const pintadas = await p.evaluate(() => window.__nit);
+    comprueba(pintadas.length >= 2 && pintadas.every(n => n === 1), 'alguna vez se pintó borrosa: ' + pintadas.join());
+    // 3) la opción se recuerda, y al volver a «Difuminadas» la foto vuelve a salir borrosa
+    await p.reload(); await p.waitForFunction(() => window.TSJuego && TSJuego.estado);
+    comprueba(await p.evaluate(() => document.getElementById('fotos-nitidas').getAttribute('aria-checked') === 'true'), 'la opción no se recuerda');
+    sinErrores(x);
+  },
+
   async caida(b) {
     let malas = 0;
     const x = await abrir(b, { ignorar: LECTURA, vel: 6, fallosEsperados: /img\/(f|k)\//, ruta: p => p.route(/img\/(f|k)\//, r => { if (malas > 0) { r.abort('failed').catch(() => {}); } else r.continue().catch(() => {}); }) }); const p = x.p;
@@ -197,11 +243,15 @@ const pruebas = {
 
   // La foto tarda un poco: se espera a tenerla y luego se destapa desde el principio.
   async lenta(b) {
-    const x = await abrir(b, { ignorar: LECTURA, vel: 2, ruta: p => p.route(/img\/(f|k)\//, async r => { await dormir(1300); r.continue().catch(() => {}); }) }); const p = x.p;
+    // Las fotos no llegan hasta que la prueba las suelta: así no depende de lo que tarde el presentador.
+    let soltar; const puerta = new Promise(r => { soltar = r; });
+    const x = await abrir(b, { ignorar: LECTURA, vel: 2, ruta: p => p.route(/img\/(f|k)\//, async r => { await puerta; r.continue().catch(() => {}); }) }); const p = x.p;
     await prepara(p, 2, 10, 'mixto'); await temas(p, ['fotos']);
     await empezar(p);
     await estadoEs(p, 'Cargando la foto…', 60000);
     let f = await mira(p); comprueba(!f.armado && !f.vista && f.nitidez === null, 'armado sin foto: ' + JSON.stringify(f));
+    await dormir(700); f = await mira(p); comprueba(!f.armado && f.estado === 'Cargando la foto…', 'no espera a la foto: ' + JSON.stringify(f));
+    soltar();
     await nitidezDe(p, 0); f = await mira(p);
     comprueba(f.armado && f.nitidez < 0.2 && f.vista, 'no empieza desde borrosa: ' + JSON.stringify(f));
     sinErrores(x);
@@ -244,7 +294,9 @@ const pruebas = {
 
   // Cada uno con su móvil: la foto se ve también en los móviles, se aclara a la vez y se queda
   // igual que en la pantalla principal cuando alguien pulsa.
-  async sala(b) {
+  async salanitida(b) { return this.sala(b, true); },
+
+  async sala(b, nitida) {
     const SRV = ['ws://127.0.0.1:18883', 'ws://127.0.0.1:18884']; let enlace = '';
     // TS_TAM=360x640 TS_CAP=1: con otro tamaño de móvil y guardando capturas de lo que ve un jugador
     const [AN, AL] = (process.env.TS_TAM || '390x780').split('x').map(Number);
@@ -277,6 +329,25 @@ const pruebas = {
     }
     await hasta(H.p, () => TSJuego.estado().remotos.length === 2);
     await clic(H.p, 'modo-mixto'); await clic(H.p, 'total-10');
+    if (nitida) {
+      // Con las fotos «Nítidas»: en los móviles la foto aparece ya bien, con la cuenta en marcha.
+      await clic(H.p, 'fotos-nitidas');
+      await empezar(H.p, { 0: 'foto', 1: 'foto' });
+      await hasta(H.p, () => TSJuego.estado().fase === 'abierta', null, 60000);
+      for (const x of M) await hasta(x.p, () => document.getElementById('mando-boton').dataset.estado === 'listo' && document.getElementById('mando-foto').classList.contains('vista'));
+      let h = await mira(H.p);
+      for (const x of M) { const m = await enMovil(x.p); comprueba(m.nitidez === 1 && h.nitidez === 1 && m.caja && m.pintado > 300 && m.credito === null && !m.fueraDePantalla, 'la foto nítida en el móvil: ' + JSON.stringify(m)); }
+      await cap(M[0], 'n1nitida');
+      await tocar(M[0].p);
+      await hasta(H.p, () => TSJuego.estado().fase === 'respondiendo');
+      await clic(H.p, 'btn-ver'); await clic(H.p, 'btn-fallo'); h = await mira(H.p);
+      for (const x of M) {
+        await hasta(x.p, () => !document.getElementById('mando-credito').hidden);
+        const m = await enMovil(x.p); comprueba(m.nitidez === 1 && m.credito === h.credito && m.respuesta === 'Respuesta: ' + h.r, 'resultado en el móvil: ' + JSON.stringify(m));
+      }
+      for (const x of [H, ...M]) sinErrores(x);
+      return;
+    }
     const plan = await empezar(H.p, { 0: 'foto', 1: 'foto', 2: 'cultura', 3: 'foto' });
     // antes de que se pueda pulsar, en los móviles se lee qué se pide pero la foto no se ve
     await hasta(M[0].p, () => !document.getElementById('mando-pregunta').hidden);

@@ -67,6 +67,10 @@
     si: 'Los pulsadores se activan, con un aviso, cuando el presentador termina de leer.',
     no: 'Se puede pulsar mientras el presentador lee, para adelantarse a los demás.',
   };
+  const TEXTO_DIFUMINAR = {
+    si: 'Cada foto sale borrosa y se va aclarando poco a poco: quien antes la reconoce, antes pulsa.',
+    no: 'Cada foto se ve bien desde el primer momento.',
+  };
   const TEXTO_MODO = {
     familiar: 'Preguntas para todas las edades.',
     adultos: 'Cultura general más difícil.',
@@ -180,6 +184,7 @@
       categorias: CATEGORIAS.map(function (c) { return c.id; }),
       vistas: CATEGORIAS.map(function (c) { return c.id; }),   // temas que había al guardar
       esperar: true,   // los pulsadores se activan cuando el presentador termina de leer
+      difuminar: true, // las fotos salen borrosas y se van aclarando
       voz: true,
       efectos: true,
     };
@@ -210,6 +215,7 @@
         .filter(function (id) { return a.categorias.indexOf(id) >= 0 || vistas.indexOf(id) < 0; });
     }
     b.esperar = a.esperar !== false;
+    b.difuminar = a.difuminar !== false;
     b.voz = a.voz !== false;
     b.efectos = a.efectos !== false;
     return b;
@@ -769,6 +775,9 @@
     document.querySelectorAll('#grupo-esperar button').forEach(function (b) {
       b.setAttribute('aria-checked', String((b.dataset.esperar === '1') === ajustes.esperar));
     });
+    document.querySelectorAll('#grupo-difuminar button').forEach(function (b) {
+      b.setAttribute('aria-checked', String((b.dataset.difuminar === '1') === ajustes.difuminar));
+    });
     document.querySelectorAll('#grupo-equipos button').forEach(function (b) {
       b.setAttribute('aria-checked', String((b.dataset.equipos === '1') === ajustes.equipos));
     });
@@ -776,6 +785,7 @@
       ? 'Sol contra Luna: los puntos de cada jugador suman para su equipo. Con las flechas se cambia a alguien de equipo.'
       : 'Cada jugador suma sus propios puntos.';
     $('esperar-detalle').textContent = ajustes.esperar ? TEXTO_ESPERAR.si : TEXTO_ESPERAR.no;
+    $('difuminar-detalle').textContent = ajustes.difuminar ? TEXTO_DIFUMINAR.si : TEXTO_DIFUMINAR.no;
     $('modo-detalle').textContent = TEXTO_MODO[ajustes.modo];
   }
 
@@ -1312,10 +1322,12 @@
   }
 
   // La foto aparece borrosa y se va aclarando. Se puede pulsar desde el primer momento: quien se
-  // adelanta se la juega.
+  // adelanta se la juega. Si en los ajustes de la partida se ha pedido que las fotos no se
+  // difuminen, sale nítida y empieza ya la cuenta atrás.
   function destaparFoto() {
-    fotoNitidez = 0;
     fotoALaVista = true;
+    if (!ajustes.difuminar) { abrirCuenta(); return; }
+    fotoNitidez = 0;
     pintarFoto();
     armar(true);
     ponerEstado('La foto se va aclarando', '');
@@ -3253,6 +3265,13 @@
         difundir();
       });
     });
+    document.querySelectorAll('#grupo-difuminar button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        ajustes.difuminar = b.dataset.difuminar === '1';
+        guardarAjustes();
+        pintarSegmentos();
+      });
+    });
     alTocar('btn-cat-todas', function () {
       ajustes.categorias = CATEGORIAS.map(function (c) { return c.id; });
       guardarAjustes();
@@ -3311,7 +3330,7 @@
       if (e.target === e.currentTarget && cierreDialogo) cierreDialogo(false);
     });
     $('ayuda-canciones').hidden = !C || !PREGUNTAS.some(function (q) { return q.ap; });
-    $('ayuda-fotos').hidden = $('nota-fotos').hidden = !F || !PREGUNTAS.some(function (q) { return q.f; });
+    $('ayuda-fotos').hidden = $('nota-fotos').hidden = $('bloque-fotos').hidden = !F || !PREGUNTAS.some(function (q) { return q.f; });
     $('capa-ayuda').addEventListener('click', function (e) {
       if (e.target === e.currentTarget) cerrarCapa('capa-ayuda');
     });
