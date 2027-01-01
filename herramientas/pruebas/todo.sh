@@ -12,7 +12,7 @@ else
 fi
 ej f_solo fotos.js solo; ej f_caida fotos.js caida; ej f_sinotra fotos.js sinotra; ej f_lenta fotos.js lenta; wait
 ej f_pausa fotos.js pausa; ej f_recarga fotos.js recarga; ej f_nitida fotos.js nitida; if [ "$CUAL" = web ]; then ej f_sala fotos.js sala; fi; wait
-if [ "$CUAL" = web ]; then ej f_salanitida fotos.js salanitida; wait; fi
+ej nombres nombres.js; ej niveles niveles.js; if [ "$CUAL" = web ]; then ej f_salanitida fotos.js salanitida; fi; wait
 ej d_solo desempate.js solo; ej d_tope desempate.js tope; ej d_equipos desempate.js equipos; ej d_sala desempate.js sala; wait
 ej musica musica.js; ej v_pausa varias.js pausa; ej v_recarga varias.js recarga; ej v_sinaudio varias.js sinaudio; wait
 ej v_ajustes varias.js ajustes; ej v_lectura varias.js lectura; ej v_directo varias.js directo; ej v_temas varias.js temas; wait

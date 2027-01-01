@@ -85,6 +85,12 @@ with ThreadPoolExecutor(int(os.environ.get('HILOS', '4'))) as grupo:
     mp3 = dict(zip(claves, grupo.map(a_mp3, claves)))
 faltan = [k for k, v in mp3.items() if v is None]
 
+# Niveles (1, 2 o 3) de las fotos y de la música: herramientas/niveles.json, «id de la pregunta: nivel».
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'niveles.json'), encoding='utf-8') as f:
+    NIVELES = json.load(f)
+CON_NIVEL = ('fotos', 'musica', 'canciones', 'bandas')   # los temas que van por nivel
+sin_nivel = []
+
 # preguntas
 preguntas, sin_audio = [], []
 for cat in datos['c']:
@@ -122,6 +128,12 @@ for cat in datos['c']:
             ficha['f'] = q['foto']
             ficha['ft'] = q['fotoTipo']
             ficha['fc'] = q['credito']
+        if q['categoria'] in CON_NIVEL:
+            # Las fotos y la música se eligen por nivel y no por la dificultad (ver «Nivel» en js/juego.js).
+            if NIVELES.get(q['id']) in (1, 2, 3):
+                ficha['n'] = NIVELES[q['id']]
+            else:
+                sin_nivel.append(q['id'])
         preguntas.append(ficha)
 assert len({q['id'] for q in preguntas}) == len(preguntas), 'ids repetidos'
 
@@ -145,6 +157,7 @@ with open(os.path.join(SALIDA, 'js', 'preguntas.js'), 'w', encoding='utf-8') as 
     f.write('// ar: artista de la canción (a veces se pregunta quién la canta),\n')
     f.write('// tb: otras películas o series donde suena la misma música (también valen como respuesta),\n')
     f.write('// f: foto (img/f/<f>.webp; ver js/fotos.js), ft: qué se pregunta de ella, fc: [autor, licencia, página de la foto],\n')
+    f.write('// n: nivel de las fotos y de la música (1, las que reconoce casi todo el mundo; 2, medias; 3, difíciles),\n')
     f.write('// s: byte donde acaba la pregunta y empieza la respuesta en audio/q/<id>.mp3\n')
     f.write('window.TS_CATEGORIAS = [\n' + ',\n'.join('  ' + js({'id': c['id'], 'nombre': c['nombre'], 'color': c['color']}) for c in datos['c']) + '\n];\n')
     f.write('window.TS_MELODIAS = {\n' + ',\n'.join('  %s: %s' % (js(k), js(dict(grabadas[k], id=k))) for k in datos['m'] if k in grabadas) + '\n};\n')
@@ -160,5 +173,7 @@ con_foto = {q['id'] for q in preguntas if q.get('f')}
 sin_foto = [k for k in datos['fotos'] if 'fotos_' + k not in con_foto]
 if sin_foto:
     print('fotos de la lista sin bajar:', len(sin_foto), sin_foto[:10])
-if ESTRICTO and (faltan or sin_audio or sin_grabar or sin_foto):
-    sys.exit('Faltan clips o fotos: %s' % ((faltan + sin_grabar + sin_foto)[:10],))
+if sin_nivel:
+    print('fotos o música sin nivel en niveles.json:', len(sin_nivel), sin_nivel[:10])
+if ESTRICTO and (faltan or sin_audio or sin_grabar or sin_foto or sin_nivel):
+    sys.exit('Faltan clips, fotos o niveles: %s' % ((faltan + sin_grabar + sin_foto + sin_nivel)[:10],))

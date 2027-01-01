@@ -67,6 +67,14 @@
     si: 'Los pulsadores se activan, con un aviso, cuando el presentador termina de leer.',
     no: 'Se puede pulsar mientras el presentador lee, para adelantarse a los demás.',
   };
+  // Las fotos y la música (canciones, bandas sonoras, clásica) llevan nivel: 1, las que reconoce
+  // casi todo el mundo; 2, las de dificultad media; 3, las difíciles. Se juega hasta el nivel elegido.
+  const NIVELES = [1, 2, 3];
+  const TEXTO_NIVEL = {
+    1: 'Solo las más conocidas: las que reconoce casi todo el mundo.',
+    2: 'Las más conocidas y las de dificultad media. Las difíciles no salen.',
+    3: 'Todas, también las difíciles: para quien sabe mucho.',
+  };
   const TEXTO_DIFUMINAR = {
     si: 'Cada foto sale borrosa y se va aclarando poco a poco: quien antes la reconoce, antes pulsa.',
     no: 'Cada foto se ve bien desde el primer momento.',
@@ -185,6 +193,7 @@
       vistas: CATEGORIAS.map(function (c) { return c.id; }),   // temas que había al guardar
       esperar: true,   // los pulsadores se activan cuando el presentador termina de leer
       difuminar: true, // las fotos salen borrosas y se van aclarando
+    nivel: 2,        // hasta qué nivel salen las fotos y la música
       voz: true,
       efectos: true,
     };
@@ -216,6 +225,7 @@
     }
     b.esperar = a.esperar !== false;
     b.difuminar = a.difuminar !== false;
+    if (NIVELES.indexOf(a.nivel) >= 0) b.nivel = a.nivel;
     b.voz = a.voz !== false;
     b.efectos = a.efectos !== false;
     return b;
@@ -275,6 +285,15 @@
   function guardarPartida() { if (partida) Memoria.guardar(K_PARTIDA, partida); }
 
   function nombreDe(j) { return j.nombre || COLORES[j.color].nombre; }
+  // Nombres que el presentador tiene grabados. Quien se pone uno de ellos (con o sin tilde, en
+  // mayúsculas o en minúsculas) oye su nombre en vez del color de su pulsador.
+  const NOMBRES_CON_VOZ = { jeny: 'jeny', jenny: 'jeny', yeni: 'jeny', dani: 'dani', antonio: 'antonio', juan: 'juan',
+    chispa: 'chispa', mami: 'mami', mariam: 'mariam', carmen: 'carmen', victor: 'victor', papa: 'papa', mama: 'mama',
+    yasmina: 'yasmina', amira: 'amira', leila: 'leila', leyla: 'leila', maria: 'maria', soto: 'soto',
+    vicky: 'vicky', viki: 'vicky', vicki: 'vicky', viky: 'vicky' };
+  function nombreLlano(t) {
+    return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+  }
   // ¿Tiene jugadores cada equipo? (lista de jugadores con su equipo en «eq»)
   function equiposCompletos(js) {
     return [0, 1].every(function (e) { return js.some(function (j) { return j.eq === e; }); });
@@ -497,9 +516,14 @@
     const conMelodias = S.disponible();
     const conCanciones = conMelodias && !!C && C.disponible();
     return PREGUNTAS.filter(function (q) {
-      return cats.has(q.c) && (a.modo === 'mixto' || q.d === a.modo) && (!q.m || conMelodias) && (!q.ap || conCanciones) && (!q.f || !!F);
+      // Las que llevan nivel (fotos y música) se eligen por él; las demás, por la dificultad.
+      const entra = q.n ? q.n <= (a.nivel || 2) : (a.modo === 'mixto' || q.d === a.modo);
+      return cats.has(q.c) && entra && (!q.m || conMelodias) && (!q.ap || conCanciones) && (!q.f || !!F);
     });
   }
+
+  // Las difíciles son las que se guardan para los retos.
+  function dificil(q) { return q.n ? q.n >= 2 : q.d === 'adultos'; }
 
   function barajar(v) {
     for (let i = v.length - 1; i > 0; i--) {
@@ -584,7 +608,7 @@
       grupos.get(q.c).push(q);
     });
     // Mejor una que no haya salido aún y, como en todos los retos, de las difíciles.
-    const nota = function (q) { return (usadas.has(q.id) ? 0 : 2) + (q.d === 'adultos' ? 1 : 0); };
+    const nota = function (q) { return (usadas.has(q.id) ? 0 : 2) + (dificil(q) ? 1 : 0); };
     const candidatas = barajar(Array.from(grupos.keys())).map(function (c) {
       const lista = barajar(grupos.get(c));
       let mejor = lista[0];
@@ -593,8 +617,8 @@
     });
     // Primero los temas que tienen una pregunta difícil que ofrecer.
     const op = [q0.id];
-    candidatas.filter(function (q) { return q.d === 'adultos'; })
-      .concat(candidatas.filter(function (q) { return q.d !== 'adultos'; }))
+    candidatas.filter(dificil)
+      .concat(candidatas.filter(function (q) { return !dificil(q); }))
       .slice(0, OPCIONES_RETO - 1).forEach(function (q) {
         ocupadas.add(q.id);
         op.push(q.id);
@@ -633,7 +657,7 @@
         paraReto = 0;
         const retado = elegirSinRepetir(todos, retosVistos, String);
         // El reto usa una pregunta difícil si queda alguna en el mazo.
-        let k = mazo.findIndex(function (q) { return q.d === 'adultos'; });
+        let k = mazo.findIndex(dificil);
         if (k < 0) k = 0;
         const q0 = mazo.splice(k, 1)[0];
         const reto = { tipo: 'reto', j: retado, q: q0.id };
@@ -778,6 +802,9 @@
     document.querySelectorAll('#grupo-difuminar button').forEach(function (b) {
       b.setAttribute('aria-checked', String((b.dataset.difuminar === '1') === ajustes.difuminar));
     });
+    document.querySelectorAll('#grupo-nivel button').forEach(function (b) {
+      b.setAttribute('aria-checked', String(Number(b.dataset.nivel) === ajustes.nivel));
+    });
     document.querySelectorAll('#grupo-equipos button').forEach(function (b) {
       b.setAttribute('aria-checked', String((b.dataset.equipos === '1') === ajustes.equipos));
     });
@@ -786,6 +813,7 @@
       : 'Cada jugador suma sus propios puntos.';
     $('esperar-detalle').textContent = ajustes.esperar ? TEXTO_ESPERAR.si : TEXTO_ESPERAR.no;
     $('difuminar-detalle').textContent = ajustes.difuminar ? TEXTO_DIFUMINAR.si : TEXTO_DIFUMINAR.no;
+    $('nivel-detalle').textContent = TEXTO_NIVEL[ajustes.nivel];
     $('modo-detalle').textContent = TEXTO_MODO[ajustes.modo];
   }
 
@@ -844,6 +872,24 @@
   // ---------- partida ----------
 
   function colorDe(j) { return COLORES[partida.jugadores[j].color]; }
+  // Cómo nombra el presentador a un jugador: por su nombre ('n_dani') si es uno de los que tiene
+  // grabados y nadie más en la partida se llama igual; si no, por el color de su pulsador ('rojo').
+  function nombreConVoz(j) {
+    const id = NOMBRES_CON_VOZ[nombreLlano(j.nombre)];
+    return id && (window.TS_FRASES || {})['pulsa_n_' + id] ? id : '';
+  }
+  function vozDe(j) {
+    const jug = partida.jugadores[j], id = nombreConVoz(jug);
+    if (id && !partida.jugadores.some(function (o, k) { return k !== j && nombreConVoz(o) === id; })) return 'n_' + id;
+    return COLORES[jug.color].id;
+  }
+  // El anuncio de un duelo: la frase entera si los dos van por color; si alguno va por su nombre,
+  // en dos trozos («¡Duelo! Dani contra…» y «¡Rojo!»).
+  function clavesDeDuelo(a, b) {
+    const x = vozDe(a), y = vozDe(b);
+    if (x.indexOf('n_') && y.indexOf('n_')) return ['f:duelo_' + parDeColores(a, b)];
+    return ['f:duelo1_' + x, 'f:color_' + y];
+  }
   function ronda() { return partida.rondas[partida.i]; }
   function preguntaActual() { return porId.get(ronda().q); }
   // ¿Es una pregunta para escuchar (una melodía o una canción) y no para leer?
@@ -984,8 +1030,8 @@
       claves.push('f:cat_' + q.c, 'r:' + q.id);
       if (q.m) claves.push('m:' + q.m); else if (q.ar) claves.push('f:cat_' + q.c + '_quien'); else if (q.f) claves.push('f:foto_' + q.ft); else if (!q.ap) claves.push('p:' + q.id);
     });
-    if (r.tipo === 'duelo') claves.push('f:duelo_' + parDeColores(r.a, r.b));
-    if (r.tipo === 'reto') claves.push('f:reto_' + colorDe(r.j).id);
+    if (r.tipo === 'duelo') clavesDeDuelo(r.a, r.b).forEach(function (c) { claves.push(c); });
+    if (r.tipo === 'reto') claves.push('f:reto_' + vozDe(r.j));
     if (r.tipo === 'desempate') claves.push('f:desempate', 'f:desempate_otra');
     return claves;
   }
@@ -1043,8 +1089,9 @@
       'resta_100', 'enhorabuena', 'empate', 'desempate', 'ultima', 'escucha_melodia', 'reto_tema',
       'premios', 'premio_rapido', 'premio_racha', 'premio_fallon'];
     if (partida.equipos) fijas.push('equipos', 'gana_sol', 'gana_luna');
-    partida.jugadores.forEach(function (j) {
-      fijas.push('pulsa_' + COLORES[j.color].id, 'gana_' + COLORES[j.color].id, 'color_' + COLORES[j.color].id);
+    partida.jugadores.forEach(function (j, k) {
+      const v = vozDe(k);
+      fijas.push('pulsa_' + v, 'gana_' + v, 'color_' + v);
     });
     reservas = [];
     if (C && cancionesDesde(0).length) {
@@ -1118,8 +1165,8 @@
     const previas = [];
     if (r.tipo === 'desempate') previas.push(desempates(partida) > 1 ? 'f:desempate_otra' : 'f:desempate');
     else if (planeadas(partida) > 1 && partida.i === planeadas(partida) - 1) previas.push('f:ultima');
-    if (r.tipo === 'duelo') previas.push('f:duelo_' + parDeColores(r.a, r.b));
-    if (r.tipo === 'reto' && trasVoto !== true) previas.push('f:reto_' + colorDe(r.j).id);
+    if (r.tipo === 'duelo') clavesDeDuelo(r.a, r.b).forEach(function (c) { previas.push(c); });
+    if (r.tipo === 'reto' && trasVoto !== true) previas.push('f:reto_' + vozDe(r.j));
     anuncioDe(q, r.art).forEach(function (c) { previas.push(c); });
 
     // La pregunta empieza cuando ha pasado el tiempo de armado y el
@@ -1147,7 +1194,7 @@
     S.precargar(clavesDeRonda(partida.i));
     pintarVotacion();
     // Se puede votar mientras el presentador lo anuncia; la cuenta atrás empieza cuando termina.
-    narrar(['f:reto_' + colorDe(r.j).id, 'f:reto_tema'], 1200, function () {
+    narrar(['f:reto_' + vozDe(r.j), 'f:reto_tema'], 1200, function () {
       voto.narrado = true;
       const e = estadoVoto();
       if (e.hechos >= e.total) cerrarVotacion(); else cuenta(SEG_VOTAR, cerrarVotacion);
@@ -1546,7 +1593,7 @@
     vibrar(60);
     destello(c.css);
     pintarJuez(false);
-    narrar(['f:pulsa_' + c.id], 300, function () {
+    narrar(['f:pulsa_' + vozDe(j)], 300, function () {
       cuenta(SEG_RESPONDER, function () { resolver(j, false, true); }, c.css);
     });
   }
@@ -2058,7 +2105,7 @@
       difundir();
       try { li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* sin desplazamiento suave */ }
       S.fx.tic(false);
-      const claves = ['f:premio_' + p.id].concat(p.js.map(function (j) { return 'f:color_' + colorDe(j).id; }));
+      const claves = ['f:premio_' + p.id].concat(p.js.map(function (j) { return 'f:color_' + vozDe(j); }));
       narrar(claves, 1100, function () { anunciarPremios(lista, k + 1); });
     };
     if (k === 0) narrar(['f:premios'], 700, uno); else uno();
@@ -2101,7 +2148,7 @@
       });
     } else {
       $('final-titulo').textContent = ganadores.length === 1 ? '¡Gana ' + ganadores[0].jug.nombre + '!' : '¡Empate!';
-      claveGanador = ganadores.length === 1 ? 'f:gana_' + COLORES[ganadores[0].jug.color].id : 'f:empate';
+      claveGanador = ganadores.length === 1 ? 'f:gana_' + vozDe(ganadores[0].j) : 'f:empate';
     }
     // En el podio el primero va en el centro: segundo, primero, tercero.
     (partida.equipos ? [] : [1, 0, 2]).forEach(function (k) {
@@ -3272,6 +3319,14 @@
         pintarSegmentos();
       });
     });
+    document.querySelectorAll('#grupo-nivel button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        ajustes.nivel = Number(b.dataset.nivel);
+        guardarAjustes();
+        pintarSegmentos();
+        pintarAvisoAjustes();
+      });
+    });
     alTocar('btn-cat-todas', function () {
       ajustes.categorias = CATEGORIAS.map(function (c) { return c.id; });
       guardarAjustes();
@@ -3331,6 +3386,8 @@
     });
     $('ayuda-canciones').hidden = !C || !PREGUNTAS.some(function (q) { return q.ap; });
     $('ayuda-fotos').hidden = $('nota-fotos').hidden = $('bloque-fotos').hidden = !F || !PREGUNTAS.some(function (q) { return q.f; });
+    $('bloque-nivel').hidden = $('ayuda-nivel').hidden = !PREGUNTAS.some(function (q) { return q.n; });
+    $('ayuda-nombres').hidden = !(window.TS_FRASES || {}).pulsa_n_dani;
     $('capa-ayuda').addEventListener('click', function (e) {
       if (e.target === e.currentTarget) cerrarCapa('capa-ayuda');
     });

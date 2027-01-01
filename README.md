@@ -19,6 +19,10 @@ Tema «Bandas Sonoras»: funciona igual, con fragmentos de Apple Music, pero sue
 
 Tema «Fotos»: en lugar de una pregunta sale una foto —un lugar, un monumento, un personaje histórico, un cuadro famoso, una escultura o un objeto— y hay que decir qué es o quién es. La foto aparece borrosa y se va aclarando durante unos segundos; se puede pulsar desde el primer momento, y si alguien pulsa se queda como estaba. Al preparar la partida se puede elegir que las fotos salgan nítidas desde el principio (bloque «Fotos»: Difuminadas o Nítidas). Se ve en la pantalla principal y en el móvil de cada jugador. Las fotos son de [Wikimedia Commons](https://commons.wikimedia.org/), de dominio público o con licencia libre: con la respuesta se enseña de quién es cada una, con un enlace a su página, y la lista completa está en [`img/CREDITOS.md`](img/CREDITOS.md).
 
+Nivel de fotos y música: las fotos, las canciones, las bandas sonoras y la música clásica están clasificadas en tres niveles (1, las que reconoce casi todo el mundo; 2, las de dificultad media; 3, las difíciles, para quien sabe mucho). Al preparar la partida se elige hasta qué nivel salen; de entrada, hasta el 2, para que nadie se frustre con las más difíciles. En estos temas cuenta el nivel y no «Familiar / Adultos / Mixta». La clasificación está en `herramientas/niveles.json`.
+
+El presentador llama por su nombre a quien se llame Jeny, Dani, Antonio, Juan, Chispa, Mami, Mariam, Carmen, Víctor, Papá, Mamá, Yasmina, Amira, Leila, María, Soto o Vicky (da igual con tilde o sin ella, en mayúsculas o en minúsculas): «¡Dani ha pulsado primero!». A los demás, y a dos jugadores que se llamen igual, los sigue llamando por el color de su pulsador. Son los nombres que tiene grabados: para añadir otro hay que grabar sus frases (`f/pulsa_n_<nombre>`, `gana_n_`, `reto_n_`, `color_n_` y `duelo1_n_` en `herramientas/textos.json`) y apuntarlo en `NOMBRES_CON_VOZ` (`js/juego.js`).
+
 En su móvil, cada jugador ve la pregunta escrita, el marcador de todos y su pulsador. Si alguien no ha oído bien la pregunta, «Repetir pregunta» hace que el presentador la lea otra vez y la cuenta atrás vuelve a empezar.
 
 ## Cómo funciona
@@ -33,6 +37,6 @@ Es una página estática, sin servidor propio.
 - `js/red.js`: la conexión entre móviles. Usa a la vez tres servidores MQTT públicos y gratuitos (HiveMQ, EMQX y shiftr.io); si uno falla, la partida sigue por los demás. `herramientas/comprobar-en-vivo.js` los comprueba, y también se ejecuta en GitHub Actions. Por ellos solo viajan el código de la sala, los nombres, los puntos y los toques, y no son privados.
 - `vendor/`: bibliotecas de terceros (MQTT.js y un generador de códigos QR), con sus licencias.
 - `herramientas/`: el guion que genera los datos y el audio, y las pruebas automáticas.
-- `herramientas/empaquetar.js`: saca una copia con la voz y las fotos agrupadas (varias por archivo) para sitios con tope de archivos.
+- `herramientas/empaquetar.js`: saca una copia con la voz y las fotos agrupadas (varias por archivo) para sitios con tope de archivos. Las fotos van en láminas (imágenes con varias fotos, que monta `herramientas/laminas.py`) y el juego recorta de ellas la que toca.
 
 Las partidas no se guardan en ningún servidor: cada móvil recuerda la suya en su navegador.

@@ -298,7 +298,7 @@ const pruebas = {
         const porId = new Map(TS_PREGUNTAS.map(q => [q.id, q]));
         rs.forEach((r, i) => {
           const q = porId.get(r.q); if (!q) fallos.push('pregunta inexistente');
-          if (modo !== 'mixto' && q.d !== modo) fallos.push('dificultad');
+          if (q.n ? q.n > 2 : (modo !== 'mixto' && q.d !== modo)) fallos.push('dificultad');   // (las fotos y la música van por nivel: sin decir nada, hasta el 2)
           if ((r.tipo === 'duelo') !== ((i + 1) % 4 === 0 && i < ultimaEspecial)) fallos.push('duelo mal colocado');
           if (r.tipo === 'duelo' && !(r.a >= 0 && r.b < n && r.a < r.b)) fallos.push('pareja');
           if (r.tipo === 'reto' && !(r.j >= 0 && r.j < n)) fallos.push('retado');

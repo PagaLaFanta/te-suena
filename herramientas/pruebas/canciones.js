@@ -58,6 +58,7 @@ const pruebas = {
     await prepara(p, 3, 10, 'mixto');
     comprueba(await p.getAttribute('#cat-canciones', 'aria-pressed') === 'true', 'el tema nuevo no viene marcado');
     await temas(p, ['canciones']);
+    await clic(p, 'nivel-3');   // con todos los niveles, el tema entero
     comprueba((await texto(p, 'ajustes-aviso')) === total + ' preguntas disponibles', 'aviso de ajustes: ' + await texto(p, 'ajustes-aviso'));
     const plan = await empezar(p);
     comprueba(plan.length === 10 && plan.every(id => id.startsWith('canciones_')), 'plan: ' + plan);
@@ -185,6 +186,7 @@ const pruebas = {
     await prepara(p, 3, 10, 'mixto');
     comprueba(await p.getAttribute('#cat-bandas', 'aria-pressed') === 'true', 'el tema nuevo no viene marcado');
     await temas(p, ['bandas']);
+    await clic(p, 'nivel-3');   // con todos los niveles, el tema entero
     comprueba((await texto(p, 'ajustes-aviso')) === n.total + ' preguntas disponibles', 'aviso de ajustes: ' + await texto(p, 'ajustes-aviso'));
     const plan = await empezar(p);
     comprueba(plan.length === 10 && plan.every(id => id.startsWith('bandas_')), 'plan: ' + plan);

@@ -41,7 +41,7 @@ const pruebas = {
     await prepara(p, 4, 16, 'mixto');
     // --- el plan de la partida ---
     const planes = await p.evaluate(() => {
-      const cat = Object.fromEntries(TS_PREGUNTAS.map(q => [q.id, q.c])); const dif = Object.fromEntries(TS_PREGUNTAS.map(q => [q.id, q.d]));
+      const cat = Object.fromEntries(TS_PREGUNTAS.map(q => [q.id, q.c])); const dif = Object.fromEntries(TS_PREGUNTAS.map(q => [q.id, q.n ? (q.n >= 2 ? 'adultos' : 'familiar') : q.d]));
       const a = TSJuego.estado().ajustes; const malos = []; let retos = 0, dificiles = 0, extras = 0;
       for (let v = 0; v < 40; v++) {
         const plan = TSJuego.planificar(Object.assign({}, a, { total: [10, 16, 24][v % 3] }));

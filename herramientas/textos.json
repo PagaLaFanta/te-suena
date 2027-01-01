@@ -15642,5 +15642,377 @@
 {
 "k": "f/sin_foto",
 "t": "Esa foto no la puedo enseñar. ¡Cambio de pregunta!"
+},
+{
+"k": "f/pulsa_n_jeny",
+"t": "¡Yeni ha pulsado primero!"
+},
+{
+"k": "f/gana_n_jeny",
+"t": "¡Yeni gana la partida!"
+},
+{
+"k": "f/reto_n_jeny",
+"t": "¡Reto para Yeni! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_jeny",
+"t": "¡Yeni!"
+},
+{
+"k": "f/duelo1_n_jeny",
+"t": "¡Duelo! Yeni contra…"
+},
+{
+"k": "f/pulsa_n_dani",
+"t": "¡Dani ha pulsado primero!"
+},
+{
+"k": "f/gana_n_dani",
+"t": "¡Dani gana la partida!"
+},
+{
+"k": "f/reto_n_dani",
+"t": "¡Reto para Dani! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_dani",
+"t": "¡Dani!"
+},
+{
+"k": "f/duelo1_n_dani",
+"t": "¡Duelo! Dani contra…"
+},
+{
+"k": "f/pulsa_n_antonio",
+"t": "¡Antonio ha pulsado primero!"
+},
+{
+"k": "f/gana_n_antonio",
+"t": "¡Antonio gana la partida!"
+},
+{
+"k": "f/reto_n_antonio",
+"t": "¡Reto para Antonio! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_antonio",
+"t": "¡Antonio!"
+},
+{
+"k": "f/duelo1_n_antonio",
+"t": "¡Duelo! Antonio contra…"
+},
+{
+"k": "f/pulsa_n_juan",
+"t": "¡Juan ha pulsado primero!"
+},
+{
+"k": "f/gana_n_juan",
+"t": "¡Juan gana la partida!"
+},
+{
+"k": "f/reto_n_juan",
+"t": "¡Reto para Juan! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_juan",
+"t": "¡Juan!"
+},
+{
+"k": "f/duelo1_n_juan",
+"t": "¡Duelo! Juan contra…"
+},
+{
+"k": "f/pulsa_n_chispa",
+"t": "¡Chispa ha pulsado primero!"
+},
+{
+"k": "f/gana_n_chispa",
+"t": "¡Chispa gana la partida!"
+},
+{
+"k": "f/reto_n_chispa",
+"t": "¡Reto para Chispa! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_chispa",
+"t": "¡Chispa!"
+},
+{
+"k": "f/duelo1_n_chispa",
+"t": "¡Duelo! Chispa contra…"
+},
+{
+"k": "f/pulsa_n_mami",
+"t": "¡Mami ha pulsado primero!"
+},
+{
+"k": "f/gana_n_mami",
+"t": "¡Mami gana la partida!"
+},
+{
+"k": "f/reto_n_mami",
+"t": "¡Reto para Mami! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_mami",
+"t": "¡Mami!"
+},
+{
+"k": "f/duelo1_n_mami",
+"t": "¡Duelo! Mami contra…"
+},
+{
+"k": "f/pulsa_n_mariam",
+"t": "¡Mariam ha pulsado primero!"
+},
+{
+"k": "f/gana_n_mariam",
+"t": "¡Mariam gana la partida!"
+},
+{
+"k": "f/reto_n_mariam",
+"t": "¡Reto para Mariam! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_mariam",
+"t": "¡Mariam!"
+},
+{
+"k": "f/duelo1_n_mariam",
+"t": "¡Duelo! Mariam contra…"
+},
+{
+"k": "f/pulsa_n_carmen",
+"t": "¡Carmen ha pulsado primero!"
+},
+{
+"k": "f/gana_n_carmen",
+"t": "¡Carmen gana la partida!"
+},
+{
+"k": "f/reto_n_carmen",
+"t": "¡Reto para Carmen! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_carmen",
+"t": "¡Carmen!"
+},
+{
+"k": "f/duelo1_n_carmen",
+"t": "¡Duelo! Carmen contra…"
+},
+{
+"k": "f/pulsa_n_victor",
+"t": "¡Víctor ha pulsado primero!"
+},
+{
+"k": "f/gana_n_victor",
+"t": "¡Víctor gana la partida!"
+},
+{
+"k": "f/reto_n_victor",
+"t": "¡Reto para Víctor! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_victor",
+"t": "¡Víctor!"
+},
+{
+"k": "f/duelo1_n_victor",
+"t": "¡Duelo! Víctor contra…"
+},
+{
+"k": "f/pulsa_n_papa",
+"t": "¡Papá ha pulsado primero!"
+},
+{
+"k": "f/gana_n_papa",
+"t": "¡Papá gana la partida!"
+},
+{
+"k": "f/reto_n_papa",
+"t": "¡Reto para Papá! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_papa",
+"t": "¡Papá!"
+},
+{
+"k": "f/duelo1_n_papa",
+"t": "¡Duelo! Papá contra…"
+},
+{
+"k": "f/pulsa_n_mama",
+"t": "¡Mamá ha pulsado primero!"
+},
+{
+"k": "f/gana_n_mama",
+"t": "¡Mamá gana la partida!"
+},
+{
+"k": "f/reto_n_mama",
+"t": "¡Reto para Mamá! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_mama",
+"t": "¡Mamá!"
+},
+{
+"k": "f/duelo1_n_mama",
+"t": "¡Duelo! Mamá contra…"
+},
+{
+"k": "f/pulsa_n_yasmina",
+"t": "¡Yasmina ha pulsado primero!"
+},
+{
+"k": "f/gana_n_yasmina",
+"t": "¡Yasmina gana la partida!"
+},
+{
+"k": "f/reto_n_yasmina",
+"t": "¡Reto para Yasmina! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_yasmina",
+"t": "¡Yasmina!"
+},
+{
+"k": "f/duelo1_n_yasmina",
+"t": "¡Duelo! Yasmina contra…"
+},
+{
+"k": "f/pulsa_n_amira",
+"t": "¡Amira ha pulsado primero!"
+},
+{
+"k": "f/gana_n_amira",
+"t": "¡Amira gana la partida!"
+},
+{
+"k": "f/reto_n_amira",
+"t": "¡Reto para Amira! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_amira",
+"t": "¡Amira!"
+},
+{
+"k": "f/duelo1_n_amira",
+"t": "¡Duelo! Amira contra…"
+},
+{
+"k": "f/pulsa_n_leila",
+"t": "¡Leila ha pulsado primero!"
+},
+{
+"k": "f/gana_n_leila",
+"t": "¡Leila gana la partida!"
+},
+{
+"k": "f/reto_n_leila",
+"t": "¡Reto para Leila! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_leila",
+"t": "¡Leyla!"
+},
+{
+"k": "f/duelo1_n_leila",
+"t": "¡Duelo! Leyla contra…"
+},
+{
+"k": "f/pulsa_n_maria",
+"t": "¡María ha pulsado primero!"
+},
+{
+"k": "f/gana_n_maria",
+"t": "¡María gana la partida!"
+},
+{
+"k": "f/reto_n_maria",
+"t": "¡Reto para María! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_maria",
+"t": "¡María!"
+},
+{
+"k": "f/duelo1_n_maria",
+"t": "¡Duelo! María contra…"
+},
+{
+"k": "f/duelo1_amarillo",
+"t": "¡Duelo! Amarillo contra…"
+},
+{
+"k": "f/duelo1_verde",
+"t": "¡Duelo! Verde contra…"
+},
+{
+"k": "f/duelo1_azul",
+"t": "¡Duelo! Azul contra…"
+},
+{
+"k": "f/duelo1_rojo",
+"t": "¡Duelo! Rojo contra…"
+},
+{
+"k": "f/duelo1_morado",
+"t": "¡Duelo! Morado contra…"
+},
+{
+"k": "f/duelo1_naranja",
+"t": "¡Duelo! Naranja contra…"
+},
+{
+"k": "f/duelo1_rosa",
+"t": "¡Duelo! Rosa contra…"
+},
+{
+"k": "f/duelo1_turquesa",
+"t": "¡Duelo! Turquesa contra…"
+},
+{
+"k": "f/pulsa_n_soto",
+"t": "¡Soto ha pulsado primero!"
+},
+{
+"k": "f/gana_n_soto",
+"t": "¡Soto gana la partida!"
+},
+{
+"k": "f/reto_n_soto",
+"t": "¡Reto para Soto! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_soto",
+"t": "¡Soto!"
+},
+{
+"k": "f/duelo1_n_soto",
+"t": "¡Duelo! Soto contra…"
+},
+{
+"k": "f/pulsa_n_vicky",
+"t": "¡Vicky ha pulsado primero!"
+},
+{
+"k": "f/gana_n_vicky",
+"t": "¡Vicky gana la partida!"
+},
+{
+"k": "f/reto_n_vicky",
+"t": "¡Reto para Vicky! Tiene que responder sí o sí."
+},
+{
+"k": "f/color_n_vicky",
+"t": "¡Vicky!"
+},
+{
+"k": "f/duelo1_n_vicky",
+"t": "¡Duelo! Vicky contra…"
 }
 ]
