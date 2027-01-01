@@ -30,7 +30,7 @@ async function appleFalso(p, o = {}) {
   });
   return pedidos;
 }
-const URL = 'http://127.0.0.1:4173/index.html';
+const URL = process.env.TS_URL || 'http://127.0.0.1:4173/index.html';   // TS_URL: para probar contra otra copia (la publicada)
 function azar(semilla) { let a = semilla >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 async function navegador() { return chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }); }
 async function abrir(b, o = {}) {
