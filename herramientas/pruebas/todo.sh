@@ -6,7 +6,7 @@ ej() { n=$1; shift; (timeout 295 node "$@" > "z_${P}_$n.log" 2>&1; echo "salida 
 if [ "$CUAL" = web ]; then
   ej c_solo canciones.js solo; ej c_caida canciones.js caida; ej c_sin canciones.js sin; ej c_sincors canciones.js sincors; wait
   ej c_bloqueo canciones.js bloqueo; ej c_audiocaido canciones.js audiocaido; ej c_sala canciones.js sala; ej audio audio.js; wait
-  ej c_artista canciones.js artista; ej c_bandas canciones.js bandas; ej c_mezcla canciones.js mezcla; wait
+  ej c_artista canciones.js artista; ej c_bandas canciones.js bandas; ej c_mezcla canciones.js mezcla; ej c_tambien canciones.js tambien; wait
 else
   ej audio audio.js; ej verclaude2 verclaude.js; wait
 fi

@@ -68,6 +68,15 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
     await hasta(M.p, () => document.getElementById('mando-boton').dataset.estado === 'mio'); await revisa('mio');
     await clic(H.p, 'btn-ver'); await clic(H.p, 'btn-fallo');
     await hasta(M.p, () => !document.getElementById('mando-respuesta').hidden); await revisa('respuesta-larga');
+    // y con una banda sonora que suena en otras obras (la más larga), la caja sigue cabiendo
+    const conOtras = await M.p.evaluate(() => {
+      const largo = q => q.r.length + q.tb.join(', ').length, B = TS_PREGUNTAS.filter(q => q.tb); if (!B.length) return false;
+      const q = B.reduce((a, x) => largo(x) > largo(a) ? x : a), e = document.getElementById('mando-respuesta');
+      e.textContent = 'Respuesta: ' + q.r; const s = document.createElement('span'); s.className = 'mando-tambien';
+      s.textContent = 'También suena en ' + (q.tb.length > 1 ? q.tb.slice(0, -1).join(', ') + ' y ' + q.tb[q.tb.length - 1] : q.tb[0]); e.appendChild(s);
+      return true;
+    });
+    if (conOtras) { await revisa('respuesta-con-otras'); if (!await M.p.evaluate(() => !!document.querySelector('#mando-respuesta .mando-tambien'))) problemas.push(etiqueta + ' respuesta-con-otras: no se ha llegado a medir'); }
     await clic(H.p, 'btn-siguiente');
     await hasta(M.p, () => !document.getElementById('mando-voto').hidden); await revisa('votacion');
     await M.p.tap('#mando-voto-1'); await hasta(M.p, () => document.getElementById('mando-aviso').textContent.startsWith('Has votado')); await revisa('votado');

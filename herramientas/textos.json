@@ -10245,7 +10245,7 @@
 },
 {
 "k": "r/bandas_parque_jurasico",
-"t": "La respuesta era: Parque Jurásico."
+"t": "La respuesta era: Parque Jurásico. También suena en Jurassic World."
 },
 {
 "k": "r/bandas_et",
@@ -10257,7 +10257,7 @@
 },
 {
 "k": "r/bandas_harry_potter",
-"t": "La respuesta era: Harry Potter."
+"t": "La respuesta era: Harry Potter. También suena en Animales fantásticos."
 },
 {
 "k": "r/bandas_lista_schindler",
@@ -10317,7 +10317,7 @@
 },
 {
 "k": "r/bandas_senor_anillos",
-"t": "La respuesta era: El señor de los anillos."
+"t": "La respuesta era: El señor de los anillos. También suena en El hobbit."
 },
 {
 "k": "r/bandas_james_bond",
@@ -10381,7 +10381,7 @@
 },
 {
 "k": "r/bandas_rocky",
-"t": "La respuesta era: Rocky."
+"t": "La respuesta era: Rocky. También suena en Creed."
 },
 {
 "k": "r/bandas_titanic",
@@ -10417,7 +10417,7 @@
 },
 {
 "k": "r/bandas_amelie",
-"t": "La respuesta era: Amélie."
+"t": "La respuesta era: Amélie. También suena en Good Bye, Lenin."
 },
 {
 "k": "r/bandas_chihiro",
@@ -10497,7 +10497,7 @@
 },
 {
 "k": "r/bandas_historia_interminable",
-"t": "La respuesta era: La historia interminable."
+"t": "La respuesta era: La historia interminable. También suena en Stranger Things."
 },
 {
 "k": "r/bandas_aladdin",
@@ -10569,7 +10569,7 @@
 },
 {
 "k": "r/bandas_goldfinger",
-"t": "La respuesta era: Goldfinger."
+"t": "La respuesta era: James Bond contra Goldfinger."
 },
 {
 "k": "r/bandas_barbie",
@@ -10585,7 +10585,7 @@
 },
 {
 "k": "r/bandas_nueve_semanas",
-"t": "La respuesta era: Nueve semanas y media."
+"t": "La respuesta era: Nueve semanas y media. También suena en Full Monty."
 },
 {
 "k": "r/bandas_flash_gordon",
@@ -10593,11 +10593,11 @@
 },
 {
 "k": "r/bandas_dos_hombres",
-"t": "La respuesta era: Dos hombres y un destino."
+"t": "La respuesta era: Dos hombres y un destino. También suena en Spider-Man dos y Forrest Gump."
 },
 {
 "k": "r/bandas_graduado",
-"t": "La respuesta era: El graduado."
+"t": "La respuesta era: El graduado. También suena en Forrest Gump."
 },
 {
 "k": "r/bandas_casablanca",
@@ -10613,11 +10613,11 @@
 },
 {
 "k": "r/bandas_club_lucha",
-"t": "La respuesta era: El club de la lucha."
+"t": "La respuesta era: El club de la lucha. También suena en Míster Róbot."
 },
 {
 "k": "r/bandas_club_cinco",
-"t": "La respuesta era: El club de los cinco."
+"t": "La respuesta era: El club de los cinco. También suena en Dando la nota."
 },
 {
 "k": "r/bandas_apocalypse_now",
@@ -10645,7 +10645,7 @@
 },
 {
 "k": "r/bandas_cantando_lluvia",
-"t": "La respuesta era: Cantando bajo la lluvia."
+"t": "La respuesta era: Cantando bajo la lluvia. También suena en La naranja mecánica."
 },
 {
 "k": "r/bandas_frozen_2",
@@ -10697,7 +10697,7 @@
 },
 {
 "k": "r/bandas_juego_tronos",
-"t": "La respuesta era: Juego de tronos."
+"t": "La respuesta era: Juego de tronos. También suena en La casa del dragón."
 },
 {
 "k": "r/bandas_casa_papel",
@@ -13714,6 +13714,474 @@
 {
 "k": "r/curiosidades_i4x7jf",
 "t": "La respuesta era: El colibrí."
+},
+{
+"k": "r/bandas_libro_selva",
+"t": "La respuesta era: El libro de la selva."
+},
+{
+"k": "r/bandas_aristogatos",
+"t": "La respuesta era: Los Aristogatos."
+},
+{
+"k": "r/bandas_blancanieves",
+"t": "La respuesta era: Blancanieves y los siete enanitos."
+},
+{
+"k": "r/bandas_pinocho",
+"t": "La respuesta era: Pinocho."
+},
+{
+"k": "r/bandas_dumbo",
+"t": "La respuesta era: Dumbo."
+},
+{
+"k": "r/bandas_bambi",
+"t": "La respuesta era: Bambi."
+},
+{
+"k": "r/bandas_peter_pan",
+"t": "La respuesta era: Peter Pan."
+},
+{
+"k": "r/bandas_bella_durmiente",
+"t": "La respuesta era: La bella durmiente. También suena en Maléfica."
+},
+{
+"k": "r/bandas_robin_hood_disney",
+"t": "La respuesta era: Robin Hood."
+},
+{
+"k": "r/bandas_alicia",
+"t": "La respuesta era: Alicia en el país de las maravillas."
+},
+{
+"k": "r/bandas_monstruos",
+"t": "La respuesta era: Monstruos, sociedad anónima."
+},
+{
+"k": "r/bandas_lilo_stitch",
+"t": "La respuesta era: Lilo y Estich."
+},
+{
+"k": "r/bandas_enredados",
+"t": "La respuesta era: Enredados."
+},
+{
+"k": "r/bandas_hercules",
+"t": "La respuesta era: Hércules."
+},
+{
+"k": "r/bandas_jorobado",
+"t": "La respuesta era: El jorobado de Notre Dam."
+},
+{
+"k": "r/bandas_hermano_oso",
+"t": "La respuesta era: Hermano oso."
+},
+{
+"k": "r/bandas_oliver",
+"t": "La respuesta era: Oliver y su pandilla."
+},
+{
+"k": "r/bandas_cars",
+"t": "La respuesta era: Cars."
+},
+{
+"k": "r/bandas_nemo",
+"t": "La respuesta era: Buscando a Nemo."
+},
+{
+"k": "r/bandas_wall_e",
+"t": "La respuesta era: Uoli."
+},
+{
+"k": "r/bandas_zootropolis",
+"t": "La respuesta era: Zootrópolis."
+},
+{
+"k": "r/bandas_frozen",
+"t": "La respuesta era: Frozen."
+},
+{
+"k": "r/bandas_planeta_tesoro",
+"t": "La respuesta era: El planeta del tesoro."
+},
+{
+"k": "r/bandas_hsm",
+"t": "La respuesta era: Jai Scul Miúsical."
+},
+{
+"k": "r/bandas_hannah_montana",
+"t": "La respuesta era: Jana Montana."
+},
+{
+"k": "r/bandas_camp_rock",
+"t": "La respuesta era: Camp Rock."
+},
+{
+"k": "r/bandas_mickey",
+"t": "La respuesta era: La casa de Miki Maus."
+},
+{
+"k": "r/bandas_winnie",
+"t": "La respuesta era: Güini de Pu."
+},
+{
+"k": "r/bandas_patoaventuras",
+"t": "La respuesta era: Patoaventuras."
+},
+{
+"k": "r/bandas_chip_chop",
+"t": "La respuesta era: Chip y Chop: Guardianes rescatadores."
+},
+{
+"k": "r/bandas_osos_gummi",
+"t": "La respuesta era: Los osos Gumi."
+},
+{
+"k": "r/bandas_magos_waverly",
+"t": "La respuesta era: Los magos de Uéiverli Pleis."
+},
+{
+"k": "r/bandas_kim_possible",
+"t": "La respuesta era: Kim Pósibel."
+},
+{
+"k": "r/bandas_zorro",
+"t": "La respuesta era: El Zorro."
+},
+{
+"k": "r/bandas_violetta",
+"t": "La respuesta era: Violeta."
+},
+{
+"k": "r/bandas_phineas_ferb",
+"t": "La respuesta era: Fíneas y Ferb."
+},
+{
+"k": "r/bandas_tres_cerditos",
+"t": "La respuesta era: Los tres cerditos."
+},
+{
+"k": "r/bandas_cenicienta",
+"t": "La respuesta era: La Cenicienta."
+},
+{
+"k": "r/bandas_dama_vagabundo",
+"t": "La respuesta era: La dama y el vagabundo."
+},
+{
+"k": "r/bandas_descendientes",
+"t": "La respuesta era: Los Descendientes."
+},
+{
+"k": "r/bandas_soy_luna",
+"t": "La respuesta era: Soy Luna."
+},
+{
+"k": "r/bandas_gravity_falls",
+"t": "La respuesta era: Gráviti Fols."
+},
+{
+"k": "r/bandas_friends",
+"t": "La respuesta era: Frends."
+},
+{
+"k": "r/bandas_miami",
+"t": "La respuesta era: Corrupción en Miami."
+},
+{
+"k": "r/bandas_csi",
+"t": "La respuesta era: Ce ese i."
+},
+{
+"k": "r/bandas_house",
+"t": "La respuesta era: Jaus."
+},
+{
+"k": "r/bandas_willy_fog",
+"t": "La respuesta era: La vuelta al mundo de Güili Fog."
+},
+{
+"k": "r/bandas_payasos",
+"t": "La respuesta era: Los payasos de la tele."
+},
+{
+"k": "r/bandas_orange",
+"t": "La respuesta era: Óranch is de niu blak."
+},
+{
+"k": "r/bandas_peaky",
+"t": "La respuesta era: Piki Bláinders. También suena en Escrim."
+},
+{
+"k": "r/bandas_smallville",
+"t": "La respuesta era: Esmólvil."
+},
+{
+"k": "r/bandas_breaking_bad",
+"t": "La respuesta era: Bréikin Bad."
+},
+{
+"k": "r/bandas_westworld",
+"t": "La respuesta era: Uést-uorld."
+},
+{
+"k": "r/bandas_calamar",
+"t": "La respuesta era: El juego del calamar."
+},
+{
+"k": "r/bandas_luz_luna",
+"t": "La respuesta era: Luz de luna."
+},
+{
+"k": "r/bandas_chicas_oro",
+"t": "La respuesta era: Las chicas de oro."
+},
+{
+"k": "r/bandas_doctor_who",
+"t": "La respuesta era: Dóctor Ju."
+},
+{
+"k": "r/bandas_white_lotus",
+"t": "La respuesta era: De Uait Lotus."
+},
+{
+"k": "r/bandas_futurama",
+"t": "La respuesta era: Futurama."
+},
+{
+"k": "r/bandas_cuentame",
+"t": "La respuesta era: Cuéntame cómo pasó."
+},
+{
+"k": "r/bandas_pajaro_espino",
+"t": "La respuesta era: El pájaro espino."
+},
+{
+"k": "r/bandas_dark",
+"t": "La respuesta era: Dark."
+},
+{
+"k": "r/bandas_mujeres_desesperadas",
+"t": "La respuesta era: Mujeres desesperadas."
+},
+{
+"k": "r/bandas_miercoles",
+"t": "La respuesta era: Miércoles."
+},
+{
+"k": "r/bandas_crown",
+"t": "La respuesta era: De Cráun."
+},
+{
+"k": "r/bandas_benny_hill",
+"t": "La respuesta era: El show de Beni Jil."
+},
+{
+"k": "r/bandas_patrulla_canina",
+"t": "La respuesta era: La Patrulla Canina."
+},
+{
+"k": "r/bandas_dora",
+"t": "La respuesta era: Dora la exploradora."
+},
+{
+"k": "r/bandas_que_apostamos",
+"t": "La respuesta era: ¿Qué apostamos?"
+},
+{
+"k": "r/bandas_al_filo",
+"t": "La respuesta era: Al filo de lo imposible."
+},
+{
+"k": "r/bandas_comando_g",
+"t": "La respuesta era: Comando Ge."
+},
+{
+"k": "r/bandas_simpson",
+"t": "La respuesta era: Los Simpson."
+},
+{
+"k": "r/bandas_coche_fantastico",
+"t": "La respuesta era: El coche fantástico."
+},
+{
+"k": "r/bandas_soprano",
+"t": "La respuesta era: Los Soprano."
+},
+{
+"k": "r/bandas_vigilantes_playa",
+"t": "La respuesta era: Los vigilantes de la playa."
+},
+{
+"k": "r/bandas_cheers",
+"t": "La respuesta era: Chirs."
+},
+{
+"k": "r/bandas_addams",
+"t": "La respuesta era: La familia Adams."
+},
+{
+"k": "r/bandas_south_park",
+"t": "La respuesta era: Sauz Park."
+},
+{
+"k": "r/bandas_padre_familia",
+"t": "La respuesta era: Padre de familia."
+},
+{
+"k": "r/bandas_himym",
+"t": "La respuesta era: Cómo conocí a vuestra madre."
+},
+{
+"k": "r/bandas_vikingos",
+"t": "La respuesta era: Vikingos."
+},
+{
+"k": "r/bandas_david_gnomo",
+"t": "La respuesta era: David el Gnomo."
+},
+{
+"k": "r/bandas_serrano",
+"t": "La respuesta era: Los Serrano."
+},
+{
+"k": "r/bandas_hombres_paco",
+"t": "La respuesta era: Los hombres de Paco."
+},
+{
+"k": "r/bandas_paso_adelante",
+"t": "La respuesta era: Un paso adelante."
+},
+{
+"k": "r/bandas_fisica_quimica",
+"t": "La respuesta era: Física o Química."
+},
+{
+"k": "r/bandas_bola_cristal",
+"t": "La respuesta era: La bola de cristal."
+},
+{
+"k": "r/bandas_inspector_gadget",
+"t": "La respuesta era: Inspector Gádyet."
+},
+{
+"k": "r/bandas_peppa",
+"t": "La respuesta era: Pepa Pig."
+},
+{
+"k": "r/bandas_dartacan",
+"t": "La respuesta era: Dartacán y los tres mosqueperros."
+},
+{
+"k": "r/bandas_un_dos_tres",
+"t": "La respuesta era: Un, dos, tres... responda otra vez."
+},
+{
+"k": "r/bandas_operacion_triunfo",
+"t": "La respuesta era: Operación Triunfo."
+},
+{
+"k": "r/bandas_pippi",
+"t": "La respuesta era: Pipi Calzaslargas."
+},
+{
+"k": "r/bandas_un_globo",
+"t": "La respuesta era: Un globo, dos globos, tres globos."
+},
+{
+"k": "r/bandas_telenecos",
+"t": "La respuesta era: Los Teleñecos."
+},
+{
+"k": "r/bandas_hawai_cinco",
+"t": "La respuesta era: Hawái cinco cero."
+},
+{
+"k": "r/bandas_pokemon",
+"t": "La respuesta era: Pokémon."
+},
+{
+"k": "r/bandas_dragon_ball_z",
+"t": "La respuesta era: Dragon Bol Zeta."
+},
+{
+"k": "r/bandas_one_piece",
+"t": "La respuesta era: Uan Pis."
+},
+{
+"k": "r/bandas_titanes",
+"t": "La respuesta era: Ataque a los titanes."
+},
+{
+"k": "r/bandas_caballeros_zodiaco",
+"t": "La respuesta era: Los Caballeros del Zodiaco."
+},
+{
+"k": "r/bandas_evangelion",
+"t": "La respuesta era: Neon Génesis Evangelion."
+},
+{
+"k": "r/bandas_guardianes_noche",
+"t": "La respuesta era: Guardianes de la noche."
+},
+{
+"k": "r/bandas_sailor_moon",
+"t": "La respuesta era: Séilor Mun."
+},
+{
+"k": "r/bandas_sakura",
+"t": "La respuesta era: Sakura, cazadora de cartas."
+},
+{
+"k": "r/bandas_doraemon",
+"t": "La respuesta era: Doraemon."
+},
+{
+"k": "r/bandas_shin_chan",
+"t": "La respuesta era: Sin Chan."
+},
+{
+"k": "r/bandas_marco",
+"t": "La respuesta era: Marco."
+},
+{
+"k": "r/bandas_tokyo_ghoul",
+"t": "La respuesta era: Tokio Gul."
+},
+{
+"k": "r/bandas_jujutsu",
+"t": "La respuesta era: Yuyutsu Kaisen."
+},
+{
+"k": "r/bandas_death_note",
+"t": "La respuesta era: Dez Nóut."
+},
+{
+"k": "r/bandas_bebop",
+"t": "La respuesta era: Cáuboi Bibop."
+},
+{
+"k": "r/bandas_naruto",
+"t": "La respuesta era: Naruto."
+},
+{
+"k": "r/bandas_heidi",
+"t": "La respuesta era: Jeidi."
+},
+{
+"k": "r/bandas_abeja_maya",
+"t": "La respuesta era: La abeja Maya."
+},
+{
+"k": "r/bandas_oliver_benji",
+"t": "La respuesta era: Oliver y Benji."
+},
+{
+"k": "r/bandas_vickie",
+"t": "La respuesta era: Viki el vikingo."
 },
 {
 "k": "f/bienvenida",

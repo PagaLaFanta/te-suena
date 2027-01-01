@@ -704,6 +704,13 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   line-height: 1.2;
   overflow-wrap: break-word;
 }
+.mando-tambien {
+  display: block;
+  margin-top: 2px;
+  color: #5d5032;
+  font-weight: 700;
+  font-size: 0.86em;
+}
 .mando-pregunta:not([hidden]) ~ .mando-aviso { min-height: 2.4em; font-size: 17px; }
 .mando-voto {
   flex: 1 1 0;
@@ -1186,6 +1193,19 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   overflow-wrap: break-word;
 }
 
+/* Otras películas o series donde suena lo mismo: también valen. */
+.respuesta-tambien {
+  display: block;
+  margin-top: 3px;
+  color: #5d5032;
+  font-weight: 700;
+  font-size: clamp(12.5px, 3.6vw, 15px);
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.respuesta-tambien[hidden] { display: none; }
+
 .res-titulo {
   font-family: var(--f-rotulo);
   font-size: clamp(22px, 6.6vw, 30px);
@@ -1508,6 +1528,7 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   .res-titulo { font-size: clamp(19px, 5.6vw, 24px); }
   .respuesta { padding: 5px 12px 7px; }
   .respuesta strong { font-size: clamp(15px, 4.4vw, 19px); }
+  .respuesta-tambien { margin-top: 1px; margin-bottom: -2px; font-size: clamp(12px, 3.5vw, 14px); line-height: 1.16; }
   .zona .boton { min-height: 46px; padding: 9px 14px; font-size: 16px; }
   .rotulo { padding: 24px 28px 20px; }
   .rotulo-texto { font-size: clamp(34px, 11vw, 56px); }

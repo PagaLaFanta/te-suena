@@ -56,6 +56,20 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
       r.forEach(x => problemas.push(etiqueta + ' ' + estado + ': ' + x));
       if (CAP) await p.screenshot({ path: `cap/m${EQ ? 'e' : ''}${N > 5 ? N : ''}-${etiqueta}-${estado}.png` });
     };
+    // Todas las bandas sonoras que suenan en más de una obra: su respuesta, con las otras obras, cabe en la zona.
+    const cabenTodas = async (estado, idTexto, idMas, idZona) => {
+      const mal = await p.evaluate(([idTexto, idMas, idZona]) => {
+        const t = document.getElementById(idTexto), m = document.getElementById(idMas), z = document.getElementById(idZona), antes = [t.textContent, m.textContent, m.hidden], mal = [];
+        TS_PREGUNTAS.filter(q => q.tb).forEach(q => {
+          t.textContent = q.r; m.hidden = false;
+          m.textContent = 'También suena en ' + (q.tb.length > 1 ? q.tb.slice(0, -1).join(', ') + ' y ' + q.tb[q.tb.length - 1] : q.tb[0]);
+          if (z.scrollHeight > z.clientHeight + 1) mal.push(q.id + ' ' + z.scrollHeight + '>' + z.clientHeight);
+        });
+        t.textContent = antes[0]; m.textContent = antes[1]; m.hidden = antes[2];
+        return mal;
+      }, [idTexto, idMas, idZona]);
+      mal.forEach(x => problemas.push(etiqueta + ' ' + estado + ': no cabe la respuesta con las otras obras: ' + x));
+    };
     await revisa('portada');
     await clic(p, 'btn-ayuda'); await revisa('ayuda'); await clic(p, 'btn-ayuda-cerrar');
     await prepara(p, N, 10, 'mixto');
@@ -88,7 +102,9 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
       // antes, una canción (si esta versión las lleva): la de respuesta más larga, preguntando
       // por el artista, que es como más ocupa
       const canciones = TS_PREGUNTAS.filter(q => q.c === 'canciones'), bandas = TS_PREGUNTAS.filter(q => q.c === 'bandas');
-      const masLarga = l => l.reduce((a, q) => q.r.length > a.r.length ? q : a).id;
+      // (en las bandas sonoras cuentan también las otras obras donde suena lo mismo)
+      const largo = q => q.r.length + (q.tb ? q.tb.join(', ').length + 18 : 0);
+      const masLarga = l => l.reduce((a, q) => largo(q) > largo(a) ? q : a).id;
       if (canciones.length) { pa.rondas[4] = { tipo: 'normal', q: masLarga(canciones), art: true }; pa.rondas[5] = { tipo: 'normal', q: masLarga(bandas) }; }
       pa.rondas[canciones.length ? 6 : 4] = { tipo: 'reto', j: 0, q: op[0], op };
       return canciones.length;
@@ -100,9 +116,9 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
       comprueba(await p.isVisible('#res-apple'), etiqueta + ' no se ve el enlace de Apple Music');
       await revisa('resultado-cancion'); await clic(p, 'btn-siguiente');
       await espera(p, () => TSJuego.estado().armado && document.getElementById('panel-estado').textContent === 'Suena la música', null, 60000); await revisa('banda');
-      await pulsa(p, 1); await clic(p, 'btn-ver'); await revisa('juez-banda'); await clic(p, 'btn-acierto');
+      await pulsa(p, 1); await clic(p, 'btn-ver'); await revisa('juez-banda'); await cabenTodas('juez-banda', 'juez-respuesta-texto', 'juez-tambien', 'zona-juez'); await clic(p, 'btn-acierto');
       comprueba(await p.isVisible('#res-apple'), etiqueta + ' no se ve el enlace de Apple Music en la banda sonora');
-      await revisa('resultado-banda'); await clic(p, 'btn-siguiente');
+      await revisa('resultado-banda'); await cabenTodas('resultado-banda', 'res-respuesta', 'res-tambien', 'zona-resultado'); await clic(p, 'btn-siguiente');
     }
     await espera(p, () => TSJuego.estado().fase === 'votando');
     await revisa('votacion');

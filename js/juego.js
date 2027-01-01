@@ -842,6 +842,21 @@
     const cola = ', de ' + q.ar;
     return q.r.slice(-cola.length) === cola ? q.ar + ' («' + q.r.slice(0, -cola.length) + '»)' : q.r;
   }
+  // «A, B y C» (o «A e Indiana Jones»).
+  function enLista(v) {
+    if (v.length < 2) return v.join('');
+    const ultimo = v[v.length - 1];
+    return v.slice(0, -1).join(', ') + (/^h?i(?!e)/i.test(ultimo) ? ' e ' : ' y ') + ultimo;
+  }
+  // Una música puede sonar en más de una película o serie famosa: todas valen como respuesta.
+  function tambienDe(q) { return q.tb && q.tb.length ? 'También suena en ' + enLista(q.tb) : ''; }
+  // Pone la respuesta en su cartel: lo principal en grande y debajo, si las hay, las otras que valen.
+  function ponRespuesta(idTexto, idTambien, q, art) {
+    const mas = tambienDe(q);
+    $(idTexto).textContent = respuestaDe(q, art);
+    $(idTambien).textContent = mas;
+    $(idTambien).hidden = !mas;
+  }
   // La frase con la que el presentador anuncia el tema.
   function fraseDeTema(q, art) { return 'f:cat_' + q.c + (q.ar && art ? '_quien' : ''); }
   function esUltima() { return partida.i >= partida.rondas.length - 1; }
@@ -1818,7 +1833,7 @@
     $('juez-quien').textContent = jug.nombre;
     $('juez-guia').textContent = revelada ? '¿Ha acertado?' : 'Responde en voz alta';
     $('juez-respuesta').hidden = !revelada;
-    $('juez-respuesta-texto').textContent = respuestaDe(q, porArtista());
+    ponRespuesta('juez-respuesta-texto', 'juez-tambien', q, porArtista());
     $('btn-ver').hidden = revelada;
     $('btn-fallo').hidden = !revelada;
     $('btn-acierto').hidden = !revelada;
@@ -1851,7 +1866,7 @@
     $('res-puntos').textContent = puntos;
     // El equipo va aparte: en pantallas muy bajas se omite para no ocupar otra línea.
     if (equipo) $('res-puntos').appendChild(crear('span', 'res-equipo', equipo));
-    $('res-respuesta').textContent = respuestaDe(q, porArtista());
+    ponRespuesta('res-respuesta', 'res-tambien', q, porArtista());
     // De las canciones, de dónde sale el fragmento (y dónde oírla entera).
     const enlace = q.ap && C ? C.enlace(q.ap) : '';
     $('res-apple').hidden = !enlace;
@@ -2731,6 +2746,7 @@
     const hecha = vista.fase === 'resultado';
     $('mando-respuesta').hidden = !hecha;
     $('mando-respuesta').textContent = hecha ? 'Respuesta: ' + respuestaDe(q, vista.art) : '';
+    if (hecha && tambienDe(q)) $('mando-respuesta').appendChild(crear('span', 'mando-tambien', tambienDe(q)));
   }
 
   // Los temas del reto: quien no es el retado elige uno en su móvil.

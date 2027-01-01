@@ -1,6 +1,6 @@
 // Tema «Canciones»: suena el fragmento que se pide a Apple Music. Aquí Apple es de mentira (ver
 // comun.js): se comprueba la ronda completa y lo que pasa cuando la canción no se puede poner.
-//   node canciones.js <solo|artista|bandas|caida|sin|sincors|bloqueo|audiocaido|sala>
+//   node canciones.js <solo|artista|bandas|tambien|caida|sin|sincors|bloqueo|audiocaido|sala>
 //   node canciones.js real [artista]   lo mismo que «solo», en corto, pero con Apple de verdad
 const { navegador, abrir, est, espera, pulsa, clic, prepara, comprueba } = require('./comun');
 const cual = process.argv[2] || 'solo';
@@ -211,6 +211,46 @@ const pruebas = {
     sinErrores(x);
   },
 
+  // Una música que suena en más de una película o serie: las otras se enseñan con la respuesta.
+  async tambien(b) {
+    const x = await abrir(b, { vel: 6, apple: { lento: 250, audioLento: 1200 } }); const p = x.p;
+    await espiar(p);
+    const n = await p.evaluate(() => {
+      const v = TS_PREGUNTAS.filter(q => q.tb);
+      return { n: v.length, bien: v.every(q => q.c === 'bandas' && Array.isArray(q.tb) && q.tb.length >= 1 && q.tb.length <= 3 && q.tb.every(t => typeof t === 'string' && t.length > 1 && t !== q.r)) };
+    });
+    comprueba(n.n >= 10 && n.bien, 'fichas con otras obras: ' + JSON.stringify(n));
+    await prepara(p, 2, 10, 'mixto'); await temas(p, ['bandas']);
+    await clic(p, 'btn-empezar'); await espera(p, () => TSJuego.estado().fase === 'entrada');
+    await allanar(p);
+    // primera, una con dos obras más; segunda, con una; tercera, sin ninguna
+    const q = await p.evaluate(() => {
+      const pa = TSJuego.estado().partida, B = TS_PREGUNTAS.filter(q => q.c === 'bandas');
+      const elegidas = [B.find(q => q.tb && q.tb.length === 2), B.find(q => q.tb && q.tb.length === 1), B.find(q => !q.tb)];
+      elegidas.forEach((q, k) => {
+        const otra = pa.rondas.findIndex(r => r.q === q.id);
+        if (otra >= 0) pa.rondas[otra].q = pa.rondas[k].q;
+        pa.rondas[k].q = q.id;
+      });
+      return elegidas.map(q => ({ r: q.r, tb: q.tb || null }));
+    });
+    comprueba(new Set(await p.evaluate(() => TSJuego.estado().partida.rondas.map(r => r.q))).size === 10, 'rondas repetidas');
+    await clic(p, 'btn-saltar');
+    const cartel = id => p.evaluate(id => { const e = document.getElementById(id); return e.hidden || !e.offsetParent ? null : e.textContent; }, id);
+    const esperado = ['También suena en ' + (q[0].tb || []).join(' y '), 'También suena en ' + (q[1].tb || [])[0], null];
+    for (let k = 0; k < 3; k++) {
+      await estadoEs(p, 'Suena la música', 20000);
+      await pulsa(p, k % 2); await clic(p, 'btn-ver');
+      comprueba((await texto(p, 'juez-respuesta-texto')) === q[k].r, k + ': respuesta para el juez: ' + await texto(p, 'juez-respuesta-texto'));
+      comprueba((await cartel('juez-tambien')) === esperado[k], k + ': otras obras para el juez: ' + await cartel('juez-tambien'));
+      await clic(p, k === 1 ? 'btn-fallo' : 'btn-acierto');
+      comprueba((await texto(p, 'res-respuesta')) === q[k].r, k + ': respuesta en el resultado');
+      comprueba((await cartel('res-tambien')) === esperado[k], k + ': otras obras en el resultado: ' + await cartel('res-tambien'));
+      await clic(p, 'btn-siguiente');
+    }
+    sinErrores(x);
+  },
+
   // Canciones y bandas sonoras juntas; si Apple no contesta, el presentador lo dice con la frase de cada tema.
   async mezcla(b) {
     const x = await abrir(b, { vel: 8, apple: { caida: true }, fallosEsperados: /itunes\.apple\.com/ }); const p = x.p;
@@ -246,7 +286,8 @@ const pruebas = {
     x.apple.forEach(a => { (lotes[a.ids.join()] = lotes[a.ids.join()] || []).push(a.guion); });
     comprueba(Object.keys(lotes).length >= 1 && Object.keys(lotes).length <= 2 && Object.values(lotes).every(v => v.join() === 'false,true'), 'intentos con Apple: ' + JSON.stringify(x.apple));
     await espera(p, () => TSJuego.estado().fase === 'abierta', null, 30000);
-    let d = await dicho(p); comprueba(d.some(t => t === 'f:sin_cancion f:cat_' + f.c) && d.some(t => t === 'p:' + f.q), 'lo dicho: ' + d.join(' / '));
+    // (si la pregunta de repuesto es de las de oír, el presentador la anuncia en vez de leerla)
+    let d = await dicho(p); comprueba(deOir ? d.some(t => t.startsWith('f:sin_cancion f:cat_' + f.c + ' f:escucha')) : d.some(t => t === 'f:sin_cancion f:cat_' + f.c) && d.some(t => t === 'p:' + f.q), 'lo dicho: ' + d.join(' / '));
     await pulsa(p, 1); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto');
     f = await foto(p); comprueba(f.titulo === '¡Correcto!' && f.apple === null, 'resultado: ' + JSON.stringify(f));
     await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().fase === 'abierta', null, 30000);
@@ -411,6 +452,24 @@ const pruebas = {
     const r1 = await H.p.evaluate(id => { const q = TS_PREGUNTAS.find(q => q.id === id); return q.ar + ' («' + q.r.slice(0, -(', de ' + q.ar).length) + '»)'; }, plan[1]);
     comprueba((await texto(H.p, 'res-respuesta')) === r1, 'resultado por artista: ' + await texto(H.p, 'res-respuesta'));
     await hasta(M[1].p, r => !document.getElementById('mando-respuesta').hidden && document.getElementById('mando-respuesta').textContent === 'Respuesta: ' + r, r1);
+    // la tercera, una banda sonora que suena en dos obras más: en los móviles, la respuesta las nombra
+    const q2 = await H.p.evaluate(() => {
+      const pa = TSJuego.estado().partida, q = TS_PREGUNTAS.find(q => q.c === 'bandas' && q.tb && q.tb.length === 2);
+      const otra = pa.rondas.findIndex(r => r.q === q.id); if (otra >= 0) pa.rondas[otra].q = pa.rondas[2].q;
+      pa.rondas[2] = { tipo: 'normal', q: q.id, art: false };
+      return { r: q.r, tb: q.tb };
+    });
+    await clic(H.p, 'btn-siguiente');
+    await hasta(M[0].p, () => !document.getElementById('mando-pregunta').hidden && document.getElementById('mando-tema').textContent === 'Bandas Sonoras');
+    await estadoEs(H.p, 'Suena la música', 20000);
+    await hasta(M[1].p, () => document.getElementById('mando-boton').dataset.estado === 'listo');
+    await tocar(M[1].p);
+    await hasta(H.p, () => TSJuego.estado().fase === 'respondiendo');
+    await clic(H.p, 'btn-ver'); await clic(H.p, 'btn-acierto');
+    await hasta(M[0].p, q => {
+      const e = document.getElementById('mando-respuesta'), m = e.querySelector('.mando-tambien');
+      return !e.hidden && m && m.textContent === 'También suena en ' + q.tb.join(' y ') && e.textContent === 'Respuesta: ' + q.r + m.textContent;
+    }, q2);
     for (const [n, y] of [['H', H], ['Ana', M[0]], ['Luis', M[1]]]) sinErrores(y, n);
   },
 

@@ -110,6 +110,10 @@ for cat in datos['c']:
                 assert q['respuesta'].endswith(' — ' + q['artista']), q['id']
                 ficha['ar'] = comillas(q['artista'])
                 assert ficha['r'].endswith(', de ' + ficha['ar']), q['id']
+            if q.get('tambien'):
+                # Bandas sonoras: otras películas o series donde suena lo mismo (también valen).
+                assert all(isinstance(x, str) and x for x in q['tambien']), q['id']
+                ficha['tb'] = [comillas(x) for x in q['tambien']]
         preguntas.append(ficha)
 assert len({q['id'] for q in preguntas}) == len(preguntas), 'ids repetidos'
 
@@ -131,6 +135,7 @@ with open(os.path.join(SALIDA, 'js', 'preguntas.js'), 'w', encoding='utf-8') as 
     f.write('// p: pregunta, r: respuesta, c: categoría, d: dificultad, m: melodía,\n')
     f.write('// ap: canción o banda sonora (número de la pista en el catálogo de Apple Music; ver js/canciones.js),\n')
     f.write('// ar: artista de la canción (a veces se pregunta quién la canta),\n')
+    f.write('// tb: otras películas o series donde suena la misma música (también valen como respuesta),\n')
     f.write('// s: byte donde acaba la pregunta y empieza la respuesta en audio/q/<id>.mp3\n')
     f.write('window.TS_CATEGORIAS = [\n' + ',\n'.join('  ' + js({'id': c['id'], 'nombre': c['nombre'], 'color': c['color']}) for c in datos['c']) + '\n];\n')
     f.write('window.TS_MELODIAS = {\n' + ',\n'.join('  %s: %s' % (js(k), js(dict(grabadas[k], id=k))) for k in datos['m'] if k in grabadas) + '\n};\n')
