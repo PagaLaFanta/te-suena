@@ -1,7 +1,7 @@
 // Tema «Canciones»: suena el fragmento que se pide a Apple Music. Aquí Apple es de mentira (ver
 // comun.js): se comprueba la ronda completa y lo que pasa cuando la canción no se puede poner.
 //   node canciones.js <solo|artista|caida|sin|sincors|bloqueo|audiocaido|sala>
-//   node canciones.js real     lo mismo que «solo», en corto, pero con Apple de verdad
+//   node canciones.js real [artista]   lo mismo que «solo», en corto, pero con Apple de verdad
 const { navegador, abrir, est, espera, pulsa, clic, prepara, comprueba } = require('./comun');
 const cual = process.argv[2] || 'solo';
 const dormir = ms => new Promise(r => setTimeout(r, ms));
@@ -362,15 +362,20 @@ const pruebas = {
     const x = await abrir(b, { vel: 1, appleReal: true }); const p = x.p;
     const pedidos = []; p.on('response', r => { if (/apple\.com/.test(r.url())) pedidos.push(r.status() + ' ' + r.url().split('?')[0].slice(0, 90)); });
     await prepara(p, 2, 10, 'mixto'); await temas(p, ['canciones']);
-    await clic(p, 'btn-empezar'); await espera(p, () => TSJuego.estado().fase === 'entrada'); await allanar(p); await clic(p, 'btn-saltar');
+    await clic(p, 'btn-empezar'); await espera(p, () => TSJuego.estado().fase === 'entrada'); await allanar(p);
+    // «node canciones.js real artista»: preguntando quién la canta
+    const ART = process.argv[3] === 'artista';
+    if (ART) await p.evaluate(() => { TSJuego.estado().partida.rondas[0].art = true; });
+    await clic(p, 'btn-saltar');
     await estadoEs(p, 'Suena la canción', 30000);
     let f = await foto(p); comprueba(f.ap && f.armado && f.c9.pista === f.ap && f.c9.empezada, 'no suena: ' + JSON.stringify(f));
+    comprueba(f.rotulo === 'Canciones · ' + (ART ? '¿Quién la canta?' : '¿Qué canción suena?'), 'rótulo: ' + f.rotulo);
     await dormir(4000);
     const oido = await p.evaluate(() => TSCanciones.estado());
     comprueba(oido.segundo > 2.5 && !oido.pausada, 'no avanza: ' + JSON.stringify(oido));
     await pulsa(p, 0); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto');
-    f = await foto(p); comprueba(f.respuesta === f.r && /^https:\/\/music\.apple\.com\//.test(f.apple || ''), 'enlace: ' + JSON.stringify(f));
-    console.log('canción', f.q, '·', f.r, '·', f.apple, '· segundo', oido.segundo.toFixed(1)); console.log(pedidos.join('\n'));
+    f = await foto(p); comprueba((ART ? f.respuesta !== f.r && f.respuesta.endsWith('»)') : f.respuesta === f.r) && /^https:\/\/music\.apple\.com\//.test(f.apple || ''), 'enlace: ' + JSON.stringify(f));
+    console.log('canción', f.q, '·', f.rotulo, '·', f.respuesta, '·', f.apple, '· segundo', oido.segundo.toFixed(1)); console.log(pedidos.join('\n'));
     sinErrores(x);
   },
 };
