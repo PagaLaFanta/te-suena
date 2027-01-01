@@ -110,5 +110,13 @@ window.TS_FRASES = {
   "sin_musica": [1270944,1291824],
   "cat_animales": [1291824,1302048],
   "cat_mundo": [1302048,1311552],
-  "cat_curiosidades": [1311552,1318032]
+  "cat_curiosidades": [1311552,1318032],
+  "cat_fotos": [1318032,1323216],
+  "foto_lugar": [1323216,1330416],
+  "foto_monumento": [1330416,1338768],
+  "foto_persona": [1338768,1348704],
+  "foto_cuadro": [1348704,1356624],
+  "foto_obra": [1356624,1366704],
+  "foto_cosa": [1366704,1372464],
+  "sin_foto": [1372464,1392912]
 };

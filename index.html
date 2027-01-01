@@ -198,6 +198,10 @@
     <div id="mando-pregunta" class="mando-pregunta" hidden>
       <p id="mando-tema" class="mando-tema"></p>
       <p id="mando-enunciado" class="mando-enunciado"></p>
+      <div id="mando-foto" class="foto mando-foto" hidden>
+        <canvas id="mando-lienzo" class="foto-lienzo" aria-hidden="true"></canvas>
+        <a id="mando-credito" class="foto-credito" target="_blank" rel="noopener" hidden></a>
+      </div>
       <p id="mando-respuesta" class="mando-respuesta" hidden></p>
     </div>
     <p id="mando-aviso" class="mando-aviso" role="status" aria-live="polite"></p>
@@ -225,6 +229,10 @@
       <div id="panel-contenido" class="panel-contenido" aria-live="polite">
         <p id="panel-rotulo" class="panel-rotulo"></p>
         <p id="panel-texto" class="panel-texto"></p>
+        <div id="panel-foto" class="foto" hidden>
+          <canvas id="foto-lienzo" class="foto-lienzo" aria-hidden="true"></canvas>
+          <a id="foto-credito" class="foto-credito" target="_blank" rel="noopener" hidden></a>
+        </div>
         <div id="panel-melodia" class="melodia" hidden>
           <div class="ecualizador" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <button type="button" id="btn-repetir" class="boton boton-linea">Oír otra vez</button>
@@ -351,11 +359,12 @@
       <li><strong>Duelo:</strong> solo pueden pulsar dos jugadores. <strong>Reto:</strong> un jugador tiene que responder sí o sí, y los demás eligen el tema entre tres. En las últimas preguntas no hay duelos ni retos: son para todos.</li>
       <li><strong>Desempate:</strong> si al acabar hay empate en cabeza, se hace una pregunta más solo para los empatados. Quien acierte, gana; quien falle, pierde. Si nadie pulsa, se hace otra (tres como mucho).</li>
       <li id="ayuda-canciones"><strong>Canciones y bandas sonoras:</strong> suena un trozo de una canción famosa y hay que decir cuál es o, algunas veces, quién la canta (lo dice el presentador y se ve en pantalla); en «Bandas Sonoras» suena la música de una película o de una serie y hay que decir de cuál (si es famosa por más de una, con la respuesta sale «También suena en…» y valen todas). Los trozos, de 30 segundos, los pone Apple Music: hace falta conexión en el móvil que lleva la partida y cada uno gasta alrededor de 1 MB de datos.</li>
+      <li id="ayuda-fotos"><strong>Fotos:</strong> sale una foto borrosa que se va aclarando poco a poco, y hay que decir qué lugar, qué monumento, qué cuadro, qué obra de arte, qué objeto o qué personaje es. Se puede pulsar desde el primer momento: quien se adelanta, se la juega. Con la respuesta se ve de quién es la foto.</li>
       <li><strong>Al final hay premios:</strong> al más rápido al pulsar, a la mejor racha y al más fallón.</li>
       <li><strong>Por equipos:</strong> quien lleva la partida puede elegir «Por equipos» al preparar la partida y repartir a los jugadores entre Sol y Luna. Cada uno pulsa con su color y sus puntos suman para su equipo; los duelos son entre rivales y el tema de un reto lo elige el equipo contrario.</li>
       <li><strong>Cada uno con su móvil:</strong> un móvil lleva la partida y lee las preguntas. Al crear la partida aparece el botón «Invitar por WhatsApp»; los demás abren ese enlace y eligen su color. En su móvil ven la pregunta, el marcador y su pulsador.</li>
     </ol>
-    <p class="nota nota-creditos">Las melodías están grabadas a partir de partituras libres del Mutopia Project. <a href="https://github.com/PagaLaFanta/te-suena/blob/main/herramientas/musica/FUENTES.md" target="_blank" rel="noopener">Créditos de la música</a></p>
+    <p class="nota nota-creditos">Las melodías están grabadas a partir de partituras libres del Mutopia Project. <a href="https://github.com/PagaLaFanta/te-suena/blob/main/herramientas/musica/FUENTES.md" target="_blank" rel="noopener">Créditos de la música</a> <span id="nota-fotos">Las fotos son de Wikimedia Commons, cada una con su autor y su licencia. <a href="https://github.com/PagaLaFanta/te-suena/blob/main/img/CREDITOS.md" target="_blank" rel="noopener">Créditos de las fotos</a></span></p>
     <button type="button" id="btn-ayuda-cerrar" class="boton boton-principal boton-grande">Entendido</button>
   </div>
 </div>
@@ -369,6 +378,7 @@
 <script src="js/frases.js"></script>
 <script src="js/sonido.js"></script>
 <script src="js/canciones.js"></script>
+<script src="js/fotos.js"></script>
 <script src="js/red.js"></script>
 <script src="js/juego.js"></script>
 </body>

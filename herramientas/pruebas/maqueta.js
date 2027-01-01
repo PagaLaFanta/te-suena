@@ -40,6 +40,17 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
           const t0 = document.getElementById('panel-texto').getBoundingClientRect(), m0 = document.getElementById('panel-contenido').getBoundingClientRect(); const txt = { width: t0.width, left: t0.left, right: t0.right, top: Math.max(t0.top, m0.top), bottom: Math.min(t0.bottom, m0.bottom) };
           document.querySelectorAll('#panel .bombillas i').forEach(l => { const c = l.getBoundingClientRect(); if (txt.width && c.left < txt.right && c.right > txt.left && c.top < txt.bottom && c.bottom > txt.top) out.push('bombilla sobre el texto'); });
           document.querySelectorAll('.marca-puntos, .hud-numero, .juez-quien, .res-titulo').forEach(e => { if (visible(e) && e.scrollWidth > e.clientWidth + 1) out.push('texto cortado: ' + e.className); });
+          // la foto: con sitio de sobra, dentro del panel, sin bombillas encima y con su crédito dentro
+          const pf = document.getElementById('panel-foto');
+          if (!pf.hidden) {
+            const c = pf.getBoundingClientRect();
+            if (c.height < 70 || c.width < 130) out.push('foto pequeña: ' + Math.round(c.width) + 'x' + Math.round(c.height));
+            if (c.left < m0.left - 0.5 || c.right > m0.right + 0.5 || c.top < m0.top - 0.5 || c.bottom > m0.bottom + 0.5) out.push('foto fuera del panel');
+            document.querySelectorAll('#panel .bombillas i').forEach(l => { const k = l.getBoundingClientRect(); if (k.left < c.right && k.right > c.left && k.top < c.bottom && k.bottom > c.top) out.push('bombilla sobre la foto'); });
+            const cr = document.getElementById('foto-credito');
+            if (!cr.hidden) { const k = cr.getBoundingClientRect(); if (k.left < c.left - 0.5 || k.right > c.right + 0.5 || k.top < c.top - 0.5 || k.bottom > c.bottom + 0.5 || k.height > 24 || k.height < 10) out.push('crédito de la foto mal puesto: ' + [k.left, k.top, k.right, k.bottom].map(Math.round)); }
+            const lz = document.getElementById('foto-lienzo'); if (pf.classList.contains('vista') && (lz.width < 100 || Math.abs(lz.getBoundingClientRect().width - c.width) > 1.5)) out.push('lienzo de la foto descuadrado');
+          }
         }
         if (pant.id === 'p-final') document.querySelectorAll('.premio:not([hidden])').forEach(li => { const c = li.getBoundingClientRect(); if (c.left < -0.5 || c.right > W + 0.5) out.push('premio fuera de pantalla'); li.querySelectorAll('span').forEach(e => { const k = e.getBoundingClientRect(); if (k.left < c.left - 0.5 || k.right > c.right + 0.5 || k.top < c.top - 0.5 || k.bottom > c.bottom + 0.5) out.push('texto del premio fuera de su caja: ' + e.className); }); });
         document.querySelectorAll('.voto-opcion').forEach(e => { if (!visible(e)) return; if (e.getBoundingClientRect().height < 38) out.push('tema a votar pequeño: ' + Math.round(e.getBoundingClientRect().height)); const n = e.querySelector('.voto-nombre'); if (n.scrollWidth > n.clientWidth + 1) out.push('tema cortado: ' + n.textContent); });
@@ -95,7 +106,7 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
     await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().armado); await pulsa(p, 4); await clic(p, 'btn-ver'); await revisa('juez-respuesta-larga'); await clic(p, 'btn-acierto'); await revisa('resultado-largo');
     await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().armado); await revisa('frase');
     // reto con votación del tema: los nombres de tema más largos
-    let hayCanciones = false;
+    let hayCanciones = false, hayFotos = false;
     await p.evaluate(() => {
       const pa = TSJuego.estado().partida; const cats = [...TS_CATEGORIAS].sort((a, b) => b.nombre.length - a.nombre.length).slice(0, 3).map(c => c.id);
       const op = cats.map(c => TS_PREGUNTAS.find(q => q.c === c && !q.m).id);
@@ -105,10 +116,17 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
       // (en las bandas sonoras cuentan también las otras obras donde suena lo mismo)
       const largo = q => q.r.length + (q.tb ? q.tb.join(', ').length + 18 : 0);
       const masLarga = l => l.reduce((a, q) => largo(q) > largo(a) ? q : a).id;
-      if (canciones.length) { pa.rondas[4] = { tipo: 'normal', q: masLarga(canciones), art: true }; pa.rondas[5] = { tipo: 'normal', q: masLarga(bandas) }; }
-      pa.rondas[canciones.length ? 6 : 4] = { tipo: 'reto', j: 0, q: op[0], op };
-      return canciones.length;
-    }).then(n => { hayCanciones = n > 0; });
+      let k = 4;
+      if (canciones.length) { pa.rondas[k++] = { tipo: 'normal', q: masLarga(canciones), art: true }; pa.rondas[k++] = { tipo: 'normal', q: masLarga(bandas) }; }
+      // después, dos fotos (si las hay): la de respuesta y crédito más largos y la más alargada
+      const fotos = TS_PREGUNTAS.filter(q => q.f), ocupa = q => q.r.length + q.fc[0].length + q.fc[1].length;
+      if (fotos.length) {
+        const a = fotos.reduce((a, q) => ocupa(q) > ocupa(a) ? q : a), b = fotos.filter(q => q !== a).reduce((x, q) => q.fc[0].length > x.fc[0].length ? q : x);
+        pa.rondas[k++] = { tipo: 'normal', q: a.id }; pa.rondas[k++] = { tipo: 'normal', q: b.id };
+      }
+      pa.rondas[k] = { tipo: 'reto', j: 0, q: op[0], op };
+      return [canciones.length, fotos.length];
+    }).then(n => { hayCanciones = n[0] > 0; hayFotos = n[1] > 0; });
     await pulsa(p, 2); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto'); await clic(p, 'btn-siguiente');
     if (hayCanciones) {
       await espera(p, () => TSJuego.estado().armado && document.getElementById('panel-estado').textContent === 'Suena la canción', null, 60000); await revisa('cancion');
@@ -119,6 +137,13 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
       await pulsa(p, 1); await clic(p, 'btn-ver'); await revisa('juez-banda'); await cabenTodas('juez-banda', 'juez-respuesta-texto', 'juez-tambien', 'zona-juez'); await clic(p, 'btn-acierto');
       comprueba(await p.isVisible('#res-apple'), etiqueta + ' no se ve el enlace de Apple Music en la banda sonora');
       await revisa('resultado-banda'); await cabenTodas('resultado-banda', 'res-respuesta', 'res-tambien', 'zona-resultado'); await clic(p, 'btn-siguiente');
+    }
+    if (hayFotos) for (const k of [1, 2]) {
+      await espera(p, () => TSJuego.estado().armado && document.getElementById('panel-foto').classList.contains('vista'), null, 60000); await revisa('foto' + k + '-borrosa');
+      await espera(p, () => TSJuego.estado().fase === 'abierta', null, 60000); await revisa('foto' + k);
+      await pulsa(p, k); await clic(p, 'btn-ver'); await revisa('juez-foto' + k); await clic(p, 'btn-acierto');
+      comprueba(await p.isVisible('#foto-credito'), etiqueta + ' no se ve de quién es la foto');
+      await revisa('resultado-foto' + k); await clic(p, 'btn-siguiente');
     }
     await espera(p, () => TSJuego.estado().fase === 'votando');
     await revisa('votacion');

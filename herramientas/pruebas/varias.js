@@ -224,13 +224,13 @@ const pruebas = {
   },
   async temas(b) {
     // Quien guardó ajustes antes de que hubiera temas nuevos los encuentra marcados; los que quite después, quitados.
-    const NUEVOS = ['curiosidades', 'animales', 'mundo', 'refranes', 'videojuegos', 'cocina', 'pop', 'decadas', 'espana', 'instrumentos'];
+    const NUEVOS = ['fotos', 'curiosidades', 'animales', 'mundo', 'refranes', 'videojuegos', 'cocina', 'pop', 'decadas', 'espana', 'instrumentos'];
     const viejo = JSON.stringify({ jugadores: [{ color: 0, nombre: 'Ana' }, { color: 2, nombre: '' }], modo: 'mixto', total: 10, categorias: ['economia', 'musica', 'ya_no_existe'] });
     const { p, errores } = await abrir(b, { vel: 40, antes: x => { if (!localStorage.getItem('puesto')) { localStorage.setItem('tesuena.ajustes.v1', x); localStorage.setItem('puesto', '1'); } }, antesArg: viejo });
     let e = await est(p);
-    // «Canciones» y «Bandas Sonoras» solo están en la versión web: 24 temas con ellos y 22 sin ellos.
+    // «Canciones» y «Bandas Sonoras» solo están en la versión web: 25 temas con ellos y 23 sin ellos.
     const canciones = await p.evaluate(() => TS_CATEGORIAS.some(c => c.id === 'canciones'));
-    const temas = canciones ? 24 : 22;
+    const temas = canciones ? 25 : 23;
     // (los temas marcados se guardan en el orden de la lista de temas)
     const enOrden = async ids => p.evaluate(x => TS_CATEGORIAS.map(c => c.id).filter(id => x.includes(id)).join(), ids);
     comprueba(canciones === await p.evaluate(() => TS_CATEGORIAS.some(c => c.id === 'bandas')), 'las bandas sonoras van aparte de las canciones');

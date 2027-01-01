@@ -11,6 +11,7 @@
   const PREGUNTAS = window.TS_PREGUNTAS || [];
   const CATEGORIAS = window.TS_CATEGORIAS || [];
   const MELODIAS = window.TS_MELODIAS || {};
+  const F = window.TSFotos || null;       // las fotos del tema «Fotos»
   const C = window.TSCanciones || null;   // fragmentos de canciones, que se piden a Apple Music
 
   const COLORES = [
@@ -52,6 +53,9 @@
   const MAX_DESEMPATES = 3;     // preguntas de desempate, como mucho; si sigue el empate, se queda en empate
   const PREGUNTA_ARTISTA = '¿Quién la canta?';
   const ARMADO_MS = 700;        // los pulsadores ignoran toques al aparecer la pregunta
+  const FOTO_MS = 12000;        // lo que tarda una foto en verse nítida
+  const FOTO_PASO_MS = 100;     // cada cuánto se aclara un poco
+  const FOTO_ESPERA_MS = 6000;  // lo que se espera a que cargue una foto antes de cambiar de pregunta
   const GUARDA_MS = 450;        // tras cambiar de panel se ignoran toques de rebote
   const MIN_JUGADORES = 2;
   const MAX_JUGADORES = COLORES.length;
@@ -140,6 +144,8 @@
   let llave = '';               // cambia en cada pregunta: descarta toques atrasados
   let reservas = [];            // canciones de repuesto de esta partida
   let cambiosDeCancion = 0;     // canciones cambiadas por otra en la ronda actual
+  let fotoNitidez = 0;          // lo nítida que se ve la foto de la ronda: de 0 (borrosa) a 1
+  let fotoALaVista = false;     // la foto de la ronda ya se ha enseñado
   let paresActuales = [];
   let ultimoResultado = null;
   let ultimoDifundido = '';
@@ -149,6 +155,7 @@
   let mando = { sala: null, color: null, nombre: '', toque: null, voto: null, n: 0, dentro: false };
   let tListoMando = 0;              // cuándo se pudo pulsar en este móvil
   let vista = null;                 // lo último que se sabe de la partida a la que se ha unido este móvil
+  const fotoMando = { clave: '', q: null, n: 0, visible: false, reloj: 0, fnVisto: null };   // la foto, en este móvil
   let salasVistas = [];
   let avisoUnirse = '';
   let relojPerdido = 0;
@@ -362,6 +369,8 @@
     ajustarTexto();
     partirNombres();
     Object.keys(marcos).forEach(function (k) { marcos[k].colocar(); });
+    if (enJuego() && fase !== 'entrada' && fase !== 'votando') pintarFoto();
+    dibujarFotoMando();
   }
 
   // Si el texto no cabe en el panel (pantalla baja, marcador de dos filas…), se encoge la letra
@@ -482,7 +491,7 @@
     const conMelodias = S.disponible();
     const conCanciones = conMelodias && !!C && C.disponible();
     return PREGUNTAS.filter(function (q) {
-      return cats.has(q.c) && (a.modo === 'mixto' || q.d === a.modo) && (!q.m || conMelodias) && (!q.ap || conCanciones);
+      return cats.has(q.c) && (a.modo === 'mixto' || q.d === a.modo) && (!q.m || conMelodias) && (!q.ap || conCanciones) && (!q.f || !!F);
     });
   }
 
@@ -829,6 +838,8 @@
   function preguntaActual() { return porId.get(ronda().q); }
   // ¿Es una pregunta para escuchar (una melodía o una canción) y no para leer?
   function sonora(q) { return !!(q.m || q.ap); }
+  // Las del tema «Fotos»: en vez de una pregunta leída, una foto que se va aclarando.
+  function visual(q) { return !!q.f; }
   // De una canción se pregunta unas veces el título y otras quién la canta («art» en la ronda).
   // (Solo en el tema «Canciones», que lleva el artista aparte; en las bandas sonoras, nunca.)
   function porArtista() { return !!partida && !!preguntaActual().ar && ronda().art === true; }
@@ -859,6 +870,14 @@
   }
   // La frase con la que el presentador anuncia el tema.
   function fraseDeTema(q, art) { return 'f:cat_' + q.c + (q.ar && art ? '_quien' : ''); }
+  // Lo que dice el presentador para anunciar una pregunta: el tema y, si hace falta, qué se pide.
+  // (En «Instrumentos» y en las canciones el anuncio del tema ya hace la pregunta.)
+  function anuncioDe(q, art) {
+    const claves = [fraseDeTema(q, art)];
+    if (q.m && q.c !== 'instrumentos') claves.push('f:escucha_melodia');
+    if (q.f) claves.push('f:foto_' + q.ft);
+    return claves;
+  }
   function esUltima() { return partida.i >= partida.rondas.length - 1; }
   function enJuego() { return pantalla === 'p-juego' && fase !== null; }
 
@@ -953,7 +972,7 @@
     (r.op || [r.q]).forEach(function (id) {
       const q = porId.get(id);
       claves.push('f:cat_' + q.c, 'r:' + q.id);
-      if (q.m) claves.push('m:' + q.m); else if (q.ar) claves.push('f:cat_' + q.c + '_quien'); else if (!q.ap) claves.push('p:' + q.id);
+      if (q.m) claves.push('m:' + q.m); else if (q.ar) claves.push('f:cat_' + q.c + '_quien'); else if (q.f) claves.push('f:foto_' + q.ft); else if (!q.ap) claves.push('p:' + q.id);
     });
     if (r.tipo === 'duelo') claves.push('f:duelo_' + parDeColores(r.a, r.b));
     if (r.tipo === 'reto') claves.push('f:reto_' + colorDe(r.j).id);
@@ -1077,6 +1096,8 @@
     S.precargar(clavesDeRonda(partida.i));
     S.precargar(clavesDeRonda(partida.i + 1));
     cambiosDeCancion = 0;
+    fotoNitidez = 0;
+    if (F) fotosDeRonda(partida.i).concat(fotosDeRonda(partida.i + 1)).forEach(function (x) { F.cargar(x).catch(function () { /* se verá al ir a enseñarla */ }); });
     if (C) {
       // Si la primera vez Apple no contestó, se vuelve a preguntar.
       pedirCanciones(partida.i);
@@ -1089,10 +1110,7 @@
     else if (planeadas(partida) > 1 && partida.i === planeadas(partida) - 1) previas.push('f:ultima');
     if (r.tipo === 'duelo') previas.push('f:duelo_' + parDeColores(r.a, r.b));
     if (r.tipo === 'reto' && trasVoto !== true) previas.push('f:reto_' + colorDe(r.j).id);
-    previas.push(fraseDeTema(q, r.art));
-    // En «Instrumentos» el anuncio del tema ya hace la pregunta.
-    if (q.m && q.c !== 'instrumentos') previas.push('f:escucha_melodia');
-    // (con las canciones pasa lo mismo: «Canciones. ¿Qué canción suena?» o «¿Quién canta esta canción?»)
+    anuncioDe(q, r.art).forEach(function (c) { previas.push(c); });
 
     // La pregunta empieza cuando ha pasado el tiempo de armado y el
     // presentador ha terminado de anunciar la ronda.
@@ -1210,6 +1228,7 @@
 
   function leerPregunta() {
     const q = preguntaActual();
+    if (q.f) { mostrarFoto(); return; }
     // Con una melodía se puede pulsar en cuanto empieza a sonar.
     if (q.ap) { sonarCancion(); return; }
     if (q.m) { armar(false); sonarMelodia(); return; }
@@ -1252,6 +1271,74 @@
     armar(false);
     difundir();
     sonarMelodia();
+  }
+
+  // ---------- fotos ----------
+
+  // Las preguntas con foto de una ronda (en un reto por votar, las de todos los temas que se ofrecen).
+  function fotosDeRonda(k) {
+    const r = partida.rondas[k];
+    return r ? (r.op || [r.q]).map(function (id) { return porId.get(id); }).filter(visual) : [];
+  }
+
+  function pintarFoto() {
+    if (!F || !partida || !fotoALaVista || !visual(preguntaActual())) return;
+    $('panel-foto').classList.toggle('vista', F.pintar($('foto-lienzo'), preguntaActual(), fotoNitidez));
+  }
+
+  // De quién es la foto: se enseña con la respuesta.
+  function ponerCredito(id, q, visible) {
+    const c = visible && F && q ? F.credito(q) : null, a = $(id);
+    a.hidden = !c;
+    a.textContent = c ? c.texto : '';
+    if (c) a.href = c.enlace; else a.removeAttribute('href');
+  }
+
+  // El presentador ya ha dicho qué se pide: toca enseñar la foto (si hace falta, se espera a que cargue).
+  function mostrarFoto() {
+    const q = preguntaActual();
+    marcos.panel.modo('baile');
+    if (F.lista(q)) { destaparFoto(); return; }
+    ponerEstado('Cargando la foto…', '');
+    let hecho = false;
+    const fin = function (bien) {
+      if (hecho) return;
+      hecho = true;
+      if (bien) destaparFoto(); else fotoFallida();
+    };
+    const mia = serie;
+    F.cargar(q).then(function () { if (mia === serie) fin(true); }, function () { if (mia === serie) fin(false); });
+    luego(FOTO_ESPERA_MS, function () { fin(false); });
+  }
+
+  // La foto aparece borrosa y se va aclarando. Se puede pulsar desde el primer momento: quien se
+  // adelanta se la juega.
+  function destaparFoto() {
+    fotoNitidez = 0;
+    fotoALaVista = true;
+    pintarFoto();
+    armar(true);
+    ponerEstado('La foto se va aclarando', '');
+    const avanzar = function () {
+      fotoNitidez = Math.min(1, fotoNitidez + FOTO_PASO_MS / FOTO_MS);
+      pintarFoto();
+      if (fotoNitidez >= 1) abrirCuenta(); else luego(FOTO_PASO_MS, avanzar);
+    };
+    luego(FOTO_PASO_MS, avanzar);
+  }
+
+  // La foto no carga: la ronda sigue con otra pregunta, como cuando no se puede poner una canción.
+  function fotoFallida() {
+    limpiarRonda();
+    fase = 'leyendo';
+    const otra = sustituta();
+    if (otra) { cambiarPregunta(otra); return; }
+    // No hay con qué cambiarla (solo se juega con fotos): la ronda sigue, y si la foto llega
+    // tarde se enseña igual.
+    ponerEstado('La foto no se puede ver', '');
+    const mia = serie;
+    F.cargar(preguntaActual()).then(function () { if (mia === serie) pintarFoto(); }, function () {});
+    luego(1500, abrirCuenta);
   }
 
   // ---------- canciones ----------
@@ -1326,7 +1413,7 @@
       const lista = reservas.filter(function (q) { return q.c === tema && !dentro.has(q.id) && C && C.lista(q.ap); });
       if (lista.length) return lista[0];
     }
-    const libres = banco(ajustes).filter(function (q) { return !q.ap && !dentro.has(q.id); });
+    const libres = banco(ajustes).filter(function (q) { return !q.ap && !q.f && !dentro.has(q.id); });
     const nuevas = libres.filter(function (q) { return !usadas.has(q.id); });
     return barajar(nuevas.length ? nuevas : libres)[0] || null;
   }
@@ -1348,23 +1435,22 @@
       sonarCancion();
       return;
     }
-    const musica = vieja.c === 'bandas';
-    ponerEstado((musica ? 'Esa música' : 'Esa canción') + ' no se puede poner: cambio de pregunta', '');
-    const previas = [musica ? 'f:sin_musica' : 'f:sin_cancion', 'f:cat_' + nueva.c];
-    if (nueva.m && nueva.c !== 'instrumentos') previas.push('f:escucha_melodia');
-    narrar(previas, 1800, leerPregunta);
+    const que = vieja.f ? 'foto' : (vieja.c === 'bandas' ? 'musica' : 'cancion');
+    const aviso = { foto: 'Esa foto no se puede ver', musica: 'Esa música no se puede poner', cancion: 'Esa canción no se puede poner' };
+    ponerEstado(aviso[que] + ': cambio de pregunta', '');
+    narrar(['f:sin_' + que].concat(anuncioDe(nueva, false)), 1800, leerPregunta);
   }
 
   // «Repetir pregunta»: solo si la lee el presentador, y cuando ha terminado de leerla.
   function pintarReleer() {
-    const cabe = !!partida && fase !== 'votando' && !sonora(preguntaActual()) && S.hayVoz();
+    const cabe = !!partida && fase !== 'votando' && !sonora(preguntaActual()) && !visual(preguntaActual()) && S.hayVoz();
     $('btn-releer').hidden = !cabe;
     $('btn-releer').disabled = fase !== 'abierta';
   }
 
   // El presentador lee otra vez la pregunta y la cuenta atrás vuelve a empezar.
   function repetirPregunta() {
-    if (fase !== 'abierta' || sonora(preguntaActual()) || T.enPausa() || !S.hayVoz()) return;
+    if (fase !== 'abierta' || sonora(preguntaActual()) || visual(preguntaActual()) || T.enPausa() || !S.hayVoz()) return;
     limpiarRonda();
     fase = 'leyendo';
     pintarReleer();
@@ -1379,6 +1465,7 @@
     fase = 'abierta';
     pintarReleer();
     $('panel-melodia').classList.remove('sonando');
+    if (visual(preguntaActual())) { fotoNitidez = 1; fotoALaVista = true; pintarFoto(); }
     armar(true);   // si aún no lo estaban: el presentador ha terminado y ya se puede pulsar
     difundir();
     const r = ronda();
@@ -1433,8 +1520,9 @@
     fase = 'respondiendo';
     quien = j;
     // Lo que ha tardado en pulsar, para el premio al más rápido. No cuentan los retos (no compite
-    // con nadie) ni las melodías y canciones (hay que escuchar un rato antes de saberla).
-    if (ronda().tipo !== 'reto' && !sonora(preguntaActual()) && tArmado) {
+    // con nadie), ni las melodías y canciones (hay que escuchar un rato antes de saberla), ni las
+    // fotos (empiezan borrosas).
+    if (ronda().tipo !== 'reto' && !sonora(preguntaActual()) && !visual(preguntaActual()) && tArmado) {
       let ms = (performance.now() - tArmado) * T.VEL;
       // Quien juega con su móvil manda lo que tardó allí: así no le perjudica el retraso de la red.
       if (Number.isFinite(msEnSuMovil) && msEnSuMovil >= 0 && msEnSuMovil < ms) ms = msEnSuMovil;
@@ -1729,12 +1817,19 @@
       else cartel.append(crear('span', 'cartel-contra', 'entre ' + r.js.length + ': quien acierte, gana'));
     }
 
-    const pide = porArtista() ? PREGUNTA_ARTISTA : ENUNCIADO[q.c];
+    const pide = porArtista() ? PREGUNTA_ARTISTA : (visual(q) ? q.p : ENUNCIADO[q.c]);
     $('panel-rotulo').textContent = cat.nombre + (pide ? ' · ' + pide : '');
     const texto = $('panel-texto');
-    texto.textContent = sonora(q) ? '' : q.p;
+    const sinTexto = sonora(q) || visual(q);
+    texto.textContent = sinTexto ? '' : q.p;
     texto.className = 'panel-texto' + (q.p.length > 90 ? ' larga' : q.p.length < 40 ? ' corta' : '');
-    texto.hidden = sonora(q);
+    texto.hidden = sinTexto;
+    // La foto no se enseña todavía: primero el presentador dice qué se pide.
+    fotoALaVista = false;
+    $('panel-foto').hidden = !visual(q);
+    $('panel-foto').classList.remove('vista');
+    ponerCredito('foto-credito', q, false);
+    if (F) F.borrar($('foto-lienzo'));
     $('panel-melodia').hidden = !sonora(q);
     $('panel-melodia').classList.remove('sonando');
     $('btn-repetir').hidden = false;
@@ -1871,6 +1966,9 @@
     const enlace = q.ap && C ? C.enlace(q.ap) : '';
     $('res-apple').hidden = !enlace;
     if (enlace) $('res-apple').href = enlace; else $('res-apple').removeAttribute('href');
+    // La foto, ya nítida y con su crédito.
+    if (visual(q)) { fotoNitidez = 1; fotoALaVista = true; pintarFoto(); }
+    ponerCredito('foto-credito', q, visual(q));
     $('btn-deshacer').hidden = !ultimo;
     $('btn-siguiente').textContent = !esUltima() ? 'Siguiente' : (tocaDesempate(partida) ? 'Desempate' : 'Ver el podio');
     $('panel-melodia').classList.remove('sonando');
@@ -2231,6 +2329,9 @@
       if (fase !== 'votando') {
         e.q = ronda().q;
         if (porArtista()) e.art = true;
+        // Con una foto, lo nítida que está: los móviles la aclaran por su cuenta desde ahí, y si
+        // alguien pulsa se les queda como aquí.
+        if (visual(preguntaActual()) && fotoALaVista && (fase === 'leyendo' || fase === 'respondiendo' || fase === 'juzgando')) e.fn = Math.round(fotoNitidez * 100) / 100;
       }
     }
     if (fase === 'votando' && voto) {
@@ -2525,6 +2626,7 @@
       res: null,
       q: typeof e.q === 'string' && porId.has(e.q) ? e.q : null,
       art: e.art === true,
+      fn: typeof e.fn === 'number' && e.fn >= 0 && e.fn <= 1 ? e.fn : null,
       voto: null,
       premios: null,
     };
@@ -2737,6 +2839,7 @@
     const fases = ['leyendo', 'abierta', 'respondiendo', 'juzgando', 'resultado'];
     const q = dentro && vista.etapa === 'jugando' && !vista.pausa && vista.q && fases.indexOf(vista.fase) >= 0 ? porId.get(vista.q) : null;
     $('mando-pregunta').hidden = !q;
+    pintarFotoMando(q);
     if (!q) return;
     const tipo = vista.tipo === 'duelo' ? 'Duelo · ' : (vista.tipo === 'reto' ? 'Reto · ' : (vista.tipo === 'desempate' ? 'Desempate · ' : ''));
     $('mando-tema').textContent = tipo + catPorId.get(q.c).nombre;
@@ -2747,6 +2850,54 @@
     $('mando-respuesta').hidden = !hecha;
     $('mando-respuesta').textContent = hecha ? 'Respuesta: ' + respuestaDe(q, vista.art) : '';
     if (hecha && tambienDe(q)) $('mando-respuesta').appendChild(crear('span', 'mando-tambien', tambienDe(q)));
+  }
+
+  function dibujarFotoMando() {
+    const m = fotoMando;
+    if (!m.q || !F) return;
+    const hay = m.visible && F.pintar($('mando-lienzo'), m.q, m.n);
+    if (!hay) F.borrar($('mando-lienzo'));
+    $('mando-foto').classList.toggle('vista', hay);
+  }
+
+  function pararFotoMando() {
+    clearInterval(fotoMando.reloj);
+    fotoMando.reloj = 0;
+  }
+
+  // La foto en el móvil de un jugador. Se aclara aquí al mismo ritmo que en la pantalla principal,
+  // desde que se puede pulsar; si alguien pulsa, se queda como estaba allí en ese momento.
+  function pintarFotoMando(q) {
+    const m = fotoMando;
+    const conFoto = !!q && visual(q) && !!F;
+    $('mando-foto').hidden = !conFoto;
+    if (!conFoto) {
+      // (con la partida en pausa la pregunta se esconde: lo aclarado hasta ahora se conserva)
+      pararFotoMando();
+      m.q = null;
+      ponerCredito('mando-credito', null, false);
+      return;
+    }
+    const f = vista.fase, clave = vista.llave + '/' + q.id;
+    if (m.clave !== clave) { m.clave = clave; m.n = 0; m.fnVisto = null; }
+    m.q = q;
+    m.visible = f !== 'leyendo' || vista.armado;
+    if (f === 'abierta' || f === 'resultado') m.n = 1;
+    else if (f === 'leyendo' && !vista.armado) m.n = 0;
+    else if (vista.fn !== null && (f !== 'leyendo' || m.fnVisto !== vista.fn)) m.n = vista.fn;   // (mientras se aclara, solo si llega un dato nuevo)
+    m.fnVisto = vista.fn;
+    const corre = f === 'leyendo' && vista.armado && m.n < 1;
+    if (!corre) pararFotoMando();
+    else if (!m.reloj) {
+      m.reloj = setInterval(function () {
+        m.n = Math.min(1, m.n + FOTO_PASO_MS / FOTO_MS);
+        dibujarFotoMando();
+        if (m.n >= 1) pararFotoMando();
+      }, FOTO_PASO_MS / T.VEL);
+    }
+    ponerCredito('mando-credito', q, f === 'resultado');
+    if (!F.lista(q)) F.cargar(q).then(function () { if (fotoMando.q === q) dibujarFotoMando(); }, function () { /* sin foto: queda el hueco */ });
+    dibujarFotoMando();
   }
 
   // Los temas del reto: quien no es el retado elige uno en su móvil.
@@ -3160,6 +3311,7 @@
       if (e.target === e.currentTarget && cierreDialogo) cierreDialogo(false);
     });
     $('ayuda-canciones').hidden = !C || !PREGUNTAS.some(function (q) { return q.ap; });
+    $('ayuda-fotos').hidden = $('nota-fotos').hidden = !F || !PREGUNTAS.some(function (q) { return q.f; });
     $('capa-ayuda').addEventListener('click', function (e) {
       if (e.target === e.currentTarget) cerrarCapa('capa-ayuda');
     });

@@ -711,6 +711,7 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   font-weight: 700;
   font-size: 0.86em;
 }
+.mando-foto { flex: none; height: clamp(96px, 24vh, 260px); margin-top: 6px; }
 .mando-pregunta:not([hidden]) ~ .mando-aviso { min-height: 2.4em; font-size: 17px; }
 .mando-voto {
   flex: 1 1 0;
@@ -997,6 +998,59 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   font-variant-numeric: tabular-nums;
 }
 .panel-estado.urgente { color: var(--fallo); }
+
+/* La foto del tema «Fotos»: ocupa el sitio de la pregunta. Se pinta en un lienzo, entera y
+   centrada; mientras no está, se ve el hueco con un interrogante. */
+.foto {
+  position: relative;
+  flex: 1 1 0;
+  align-self: stretch;
+  min-height: 0;
+  border-radius: 12px;
+}
+.foto[hidden] { display: none; }
+/* (la foto llega hasta el borde: un respiro para que el texto de debajo no lo roce) */
+.foto:not([hidden]) ~ .panel-estado { margin-bottom: 3px; }
+.foto::before {
+  content: '?';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.28);
+  font-family: var(--f-rotulo);
+  font-size: clamp(30px, 11vw, 60px);
+  line-height: 1;
+}
+.foto.vista::before { content: none; }
+.foto-lienzo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* De quién es la foto: se enseña con la respuesta. */
+.foto-credito {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  max-width: calc(100% - 8px);
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: rgba(10, 8, 28, 0.74);
+  color: #fff;
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 1.35;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.foto-credito[hidden] { display: none; }
 
 .melodia {
   display: flex;
@@ -1539,6 +1593,7 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
 
 /* Pantallas muy bajas en vertical: el marcador se queda en color y puntos. */
 @media (max-height: 600px) {
+  .mando-foto { height: clamp(80px, 17vh, 110px); }
   .res-equipo { display: none; }
   /* con seis o más jugadores, el marcador de dos filas se queda en color y puntos */
   .marcador.muchos:not(.por-equipos) .marca { align-items: center; padding: 2px 4px 3px; }
@@ -1610,6 +1665,7 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   #p-mando .mando-enunciado { font-size: 15px; line-height: 1.2; }
   #p-mando .mando-enunciado.larga { font-size: 14px; }
   #p-mando .mando-respuesta { margin-top: 5px; padding: 4px 8px; font-size: 14px; }
+  #p-mando .mando-foto { height: clamp(84px, 31vh, 170px); margin-top: 4px; }
   #p-mando .mando-voto .voto-opcion { font-size: 18px; }
   #p-portada.activa { flex-direction: row; align-items: center; gap: 24px; }
   #p-portada .portada-barra { display: none; }

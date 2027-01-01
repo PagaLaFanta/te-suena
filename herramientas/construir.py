@@ -71,7 +71,7 @@ def comillas(s):
 
 
 datos = json.loads(subprocess.run(
-    ['node', '-e', "const m=require(process.argv[1]);process.stdout.write(JSON.stringify({q:m.QUESTIONS,m:m.MELODIES,c:m.CATEGORIAS}))",
+    ['node', '-e', "const m=require(process.argv[1]);process.stdout.write(JSON.stringify({q:m.QUESTIONS,m:m.MELODIES,c:m.CATEGORIAS,tf:Object.keys(m.PREGUNTA_FOTO),fotos:Object.keys(m.FOTOS)}))",
      os.path.abspath(FUENTE)], capture_output=True, text=True, check=True).stdout)
 claves = [o['k'] for o in json.load(open(TEXTOS, encoding='utf-8'))]
 # Las melodías se graban aparte (herramientas/musica/musica.py); aquí solo se comprueba que están.
@@ -93,7 +93,8 @@ for cat in datos['c']:
         r = mp3.get('r/' + q['id']) or b''
         musical = q.get('clueTipo') == 'audio'
         cancion = q.get('clueTipo') == 'cancion'
-        if not r or (not p and not musical and not cancion):
+        foto = q.get('clueTipo') == 'foto'
+        if not r or (not p and not musical and not cancion and not foto):
             sin_audio.append(q['id'])
         with open(os.path.join(SALIDA, 'audio', 'q', q['id'] + '.mp3'), 'wb') as f:
             f.write(p + r)
@@ -114,6 +115,13 @@ for cat in datos['c']:
                 # Bandas sonoras: otras películas o series donde suena lo mismo (también valen).
                 assert all(isinstance(x, str) and x for x in q['tambien']), q['id']
                 ficha['tb'] = [comillas(x) for x in q['tambien']]
+        if foto:
+            # Fotos: el archivo de img/f (sin extensión), qué se pregunta y de quién es la foto.
+            assert os.path.exists(os.path.join(SALIDA, 'img', 'f', q['foto'] + '.webp')), q['id']
+            assert q['fotoTipo'] in datos['tf'] and len(q['credito']) == 3 and all(q['credito']), q['id']
+            ficha['f'] = q['foto']
+            ficha['ft'] = q['fotoTipo']
+            ficha['fc'] = q['credito']
         preguntas.append(ficha)
 assert len({q['id'] for q in preguntas}) == len(preguntas), 'ids repetidos'
 
@@ -136,6 +144,7 @@ with open(os.path.join(SALIDA, 'js', 'preguntas.js'), 'w', encoding='utf-8') as 
     f.write('// ap: canción o banda sonora (número de la pista en el catálogo de Apple Music; ver js/canciones.js),\n')
     f.write('// ar: artista de la canción (a veces se pregunta quién la canta),\n')
     f.write('// tb: otras películas o series donde suena la misma música (también valen como respuesta),\n')
+    f.write('// f: foto (img/f/<f>.webp; ver js/fotos.js), ft: qué se pregunta de ella, fc: [autor, licencia, página de la foto],\n')
     f.write('// s: byte donde acaba la pregunta y empieza la respuesta en audio/q/<id>.mp3\n')
     f.write('window.TS_CATEGORIAS = [\n' + ',\n'.join('  ' + js({'id': c['id'], 'nombre': c['nombre'], 'color': c['color']}) for c in datos['c']) + '\n];\n')
     f.write('window.TS_MELODIAS = {\n' + ',\n'.join('  %s: %s' % (js(k), js(dict(grabadas[k], id=k))) for k in datos['m'] if k in grabadas) + '\n};\n')
@@ -146,5 +155,10 @@ with open(os.path.join(SALIDA, 'js', 'frases.js'), 'w', encoding='utf-8') as f:
 
 total = sum(len(v) for v in mp3.values() if v)
 print('preguntas', len(preguntas), 'frases', len(frases), 'audio %.1f MB' % (total / 1e6), 'faltan', len(faltan), 'preguntas sin audio', len(sin_audio), 'melodías sin grabar', len(sin_grabar))
-if ESTRICTO and (faltan or sin_audio or sin_grabar):
-    sys.exit('Faltan clips: %s' % ((faltan + sin_grabar)[:10],))
+# Fotos de la lista que no han entrado: les falta la ficha (fotos.py no las ha bajado o no sirven).
+con_foto = {q['id'] for q in preguntas if q.get('f')}
+sin_foto = [k for k in datos['fotos'] if 'fotos_' + k not in con_foto]
+if sin_foto:
+    print('fotos de la lista sin bajar:', len(sin_foto), sin_foto[:10])
+if ESTRICTO and (faltan or sin_audio or sin_grabar or sin_foto):
+    sys.exit('Faltan clips o fotos: %s' % ((faltan + sin_grabar + sin_foto)[:10],))

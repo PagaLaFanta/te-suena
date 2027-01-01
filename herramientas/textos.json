@@ -14184,6 +14184,990 @@
 "t": "La respuesta era: Viki el vikingo."
 },
 {
+"k": "r/fotos_coliseo",
+"t": "La respuesta era: El Coliseo de Roma."
+},
+{
+"k": "r/fotos_estatua_libertad",
+"t": "La respuesta era: La Estatua de la Libertad, en Nueva York."
+},
+{
+"k": "r/fotos_piramides",
+"t": "La respuesta era: Las pirámides de Guiza, en Egipto."
+},
+{
+"k": "r/fotos_esfinge",
+"t": "La respuesta era: La Gran Esfinge de Guiza, en Egipto."
+},
+{
+"k": "r/fotos_taj_mahal",
+"t": "La respuesta era: El Taj Mahal, en la India."
+},
+{
+"k": "r/fotos_gran_muralla",
+"t": "La respuesta era: La Gran Muralla China."
+},
+{
+"k": "r/fotos_cristo_redentor",
+"t": "La respuesta era: El Cristo Redentor, en Río de Janeiro."
+},
+{
+"k": "r/fotos_big_ben",
+"t": "La respuesta era: El Big Ben, en Londres."
+},
+{
+"k": "r/fotos_machu_picchu",
+"t": "La respuesta era: Machu Picchu, en Perú."
+},
+{
+"k": "r/fotos_torre_eiffel",
+"t": "La respuesta era: La Torre Eiffel, en París."
+},
+{
+"k": "r/fotos_torre_pisa",
+"t": "La respuesta era: La Torre de Pisa."
+},
+{
+"k": "r/fotos_partenon",
+"t": "La respuesta era: El Partenón, en Atenas."
+},
+{
+"k": "r/fotos_petra",
+"t": "La respuesta era: Petra, en Jordania."
+},
+{
+"k": "r/fotos_chichen_itza",
+"t": "La respuesta era: Chichén Itzá, en México."
+},
+{
+"k": "r/fotos_stonehenge",
+"t": "La respuesta era: Stonehenge, en Inglaterra."
+},
+{
+"k": "r/fotos_monte_rushmore",
+"t": "La respuesta era: El monte Rushmore, en Estados Unidos."
+},
+{
+"k": "r/fotos_opera_sidney",
+"t": "La respuesta era: La Ópera de Sídney."
+},
+{
+"k": "r/fotos_golden_gate",
+"t": "La respuesta era: El puente Golden Gate, en San Francisco."
+},
+{
+"k": "r/fotos_puerta_brandeburgo",
+"t": "La respuesta era: La Puerta de Brandeburgo, en Berlín."
+},
+{
+"k": "r/fotos_san_basilio",
+"t": "La respuesta era: La catedral de San Basilio, en Moscú."
+},
+{
+"k": "r/fotos_santa_sofia",
+"t": "La respuesta era: Santa Sofía, en Estambul."
+},
+{
+"k": "r/fotos_angkor_wat",
+"t": "La respuesta era: Angkor Wat, en Camboya."
+},
+{
+"k": "r/fotos_moais",
+"t": "La respuesta era: Los moáis de la isla de Pascua."
+},
+{
+"k": "r/fotos_notre_dame",
+"t": "La respuesta era: La catedral de Notre Dam, en París."
+},
+{
+"k": "r/fotos_arco_triunfo",
+"t": "La respuesta era: El Arco de Triunfo, en París."
+},
+{
+"k": "r/fotos_neuschwanstein",
+"t": "La respuesta era: El castillo de Neuschwanstein, en Alemania."
+},
+{
+"k": "r/fotos_tower_bridge",
+"t": "La respuesta era: El Puente de la Torre, en Londres."
+},
+{
+"k": "r/fotos_empire_state",
+"t": "La respuesta era: El Empire State, en Nueva York."
+},
+{
+"k": "r/fotos_casa_blanca",
+"t": "La respuesta era: La Casa Blanca, en Washington."
+},
+{
+"k": "r/fotos_capitolio",
+"t": "La respuesta era: El Capitolio de los Estados Unidos."
+},
+{
+"k": "r/fotos_ciudad_prohibida",
+"t": "La respuesta era: La Ciudad Prohibida, en Pekín."
+},
+{
+"k": "r/fotos_abu_simbel",
+"t": "La respuesta era: Abu Simbel, en Egipto."
+},
+{
+"k": "r/fotos_kremlin",
+"t": "La respuesta era: El Kremlin de Moscú."
+},
+{
+"k": "r/fotos_sagrada_familia",
+"t": "La respuesta era: La Sagrada Familia, en Barcelona."
+},
+{
+"k": "r/fotos_alhambra",
+"t": "La respuesta era: La Alhambra de Granada."
+},
+{
+"k": "r/fotos_mezquita_cordoba",
+"t": "La respuesta era: La Mezquita de Córdoba."
+},
+{
+"k": "r/fotos_acueducto_segovia",
+"t": "La respuesta era: El Acueducto de Segovia."
+},
+{
+"k": "r/fotos_catedral_santiago",
+"t": "La respuesta era: La catedral de Santiago de Compostela."
+},
+{
+"k": "r/fotos_giralda",
+"t": "La respuesta era: La Giralda de Sevilla."
+},
+{
+"k": "r/fotos_torre_oro",
+"t": "La respuesta era: La Torre del Oro, en Sevilla."
+},
+{
+"k": "r/fotos_puerta_alcala",
+"t": "La respuesta era: La Puerta de Alcalá, en Madrid."
+},
+{
+"k": "r/fotos_guggenheim",
+"t": "La respuesta era: El Museo Guggenheim de Bilbao."
+},
+{
+"k": "r/fotos_alcazar_segovia",
+"t": "La respuesta era: El Alcázar de Segovia."
+},
+{
+"k": "r/fotos_escorial",
+"t": "La respuesta era: El Monasterio de El Escorial."
+},
+{
+"k": "r/fotos_palacio_real",
+"t": "La respuesta era: El Palacio Real de Madrid."
+},
+{
+"k": "r/fotos_cibeles",
+"t": "La respuesta era: La fuente de Cibeles, en Madrid."
+},
+{
+"k": "r/fotos_torre_hercules",
+"t": "La respuesta era: La Torre de Hércules, en La Coruña."
+},
+{
+"k": "r/fotos_muralla_avila",
+"t": "La respuesta era: Las murallas de Ávila."
+},
+{
+"k": "r/fotos_teatro_merida",
+"t": "La respuesta era: El Teatro Romano de Mérida."
+},
+{
+"k": "r/fotos_casa_batllo",
+"t": "La respuesta era: La Casa Batlló, en Barcelona."
+},
+{
+"k": "r/fotos_pilar",
+"t": "La respuesta era: La basílica del Pilar, en Zaragoza."
+},
+{
+"k": "r/fotos_catedral_burgos",
+"t": "La respuesta era: La catedral de Burgos."
+},
+{
+"k": "r/fotos_puente_ronda",
+"t": "La respuesta era: El Puente Nuevo de Ronda."
+},
+{
+"k": "r/fotos_casas_colgadas",
+"t": "La respuesta era: Las Casas Colgadas de Cuenca."
+},
+{
+"k": "r/fotos_fontana_trevi",
+"t": "La respuesta era: La Fontana de Trevi, en Roma."
+},
+{
+"k": "r/fotos_manneken_pis",
+"t": "La respuesta era: El Manneken Pis, en Bruselas."
+},
+{
+"k": "r/fotos_london_eye",
+"t": "La respuesta era: El London Eye, la noria de Londres."
+},
+{
+"k": "r/fotos_torre_belem",
+"t": "La respuesta era: La Torre de Belém, en Lisboa."
+},
+{
+"k": "r/fotos_torres_petronas",
+"t": "La respuesta era: Las Torres Petronas, en Kuala Lumpur."
+},
+{
+"k": "r/fotos_puente_brooklyn",
+"t": "La respuesta era: El puente de Brooklyn, en Nueva York."
+},
+{
+"k": "r/fotos_versalles",
+"t": "La respuesta era: El Palacio de Versalles."
+},
+{
+"k": "r/fotos_panteon_roma",
+"t": "La respuesta era: El Panteón de Roma."
+},
+{
+"k": "r/fotos_duomo_florencia",
+"t": "La respuesta era: La catedral de Florencia."
+},
+{
+"k": "r/fotos_duomo_milan",
+"t": "La respuesta era: La catedral de Milán."
+},
+{
+"k": "r/fotos_basilica_san_pedro",
+"t": "La respuesta era: La basílica de San Pedro, en el Vaticano."
+},
+{
+"k": "r/fotos_parlamento_budapest",
+"t": "La respuesta era: El Parlamento de Budapest."
+},
+{
+"k": "r/fotos_mont_saint_michel",
+"t": "La respuesta era: El Monte Saint-Michel, en Francia."
+},
+{
+"k": "r/fotos_plaza_espana_sevilla",
+"t": "La respuesta era: La Plaza de España de Sevilla."
+},
+{
+"k": "r/fotos_parque_guell",
+"t": "La respuesta era: El Parque Güell, en Barcelona."
+},
+{
+"k": "r/fotos_teide",
+"t": "La respuesta era: El Teide, en Tenerife."
+},
+{
+"k": "r/fotos_playa_catedrales",
+"t": "La respuesta era: La playa de las Catedrales, en Lugo."
+},
+{
+"k": "r/fotos_gaztelugatxe",
+"t": "La respuesta era: San Juan de Gaztelugatxe, en Vizcaya."
+},
+{
+"k": "r/fotos_gran_canon",
+"t": "La respuesta era: El Gran Cañón del Colorado."
+},
+{
+"k": "r/fotos_niagara",
+"t": "La respuesta era: Las cataratas del Niágara."
+},
+{
+"k": "r/fotos_iguazu",
+"t": "La respuesta era: Las cataratas del Iguazú."
+},
+{
+"k": "r/fotos_monte_fuji",
+"t": "La respuesta era: El monte Fuji, en Japón."
+},
+{
+"k": "r/fotos_everest",
+"t": "La respuesta era: El Everest."
+},
+{
+"k": "r/fotos_venecia",
+"t": "La respuesta era: Venecia."
+},
+{
+"k": "r/fotos_santorini",
+"t": "La respuesta era: Santorini, en Grecia."
+},
+{
+"k": "r/fotos_uluru",
+"t": "La respuesta era: Uluru, la gran roca roja de Australia."
+},
+{
+"k": "r/fotos_cervino",
+"t": "La respuesta era: El monte Cervino, en los Alpes."
+},
+{
+"k": "r/fotos_plaza_san_pedro",
+"t": "La respuesta era: La plaza de San Pedro, en el Vaticano."
+},
+{
+"k": "r/fotos_alcatraz",
+"t": "La respuesta era: La isla de Alcatraz, en San Francisco."
+},
+{
+"k": "r/fotos_einstein",
+"t": "La respuesta era: Albert Einstein."
+},
+{
+"k": "r/fotos_napoleon",
+"t": "La respuesta era: Napoleón Bonaparte."
+},
+{
+"k": "r/fotos_gandhi",
+"t": "La respuesta era: Mahatma Gandhi."
+},
+{
+"k": "r/fotos_colon",
+"t": "La respuesta era: Cristóbal Colón."
+},
+{
+"k": "r/fotos_cervantes",
+"t": "La respuesta era: Miguel de Cervantes."
+},
+{
+"k": "r/fotos_leonardo",
+"t": "La respuesta era: Leonardo da Vinci."
+},
+{
+"k": "r/fotos_mozart",
+"t": "La respuesta era: Wolfgang Amadeus Mozart."
+},
+{
+"k": "r/fotos_beethoven",
+"t": "La respuesta era: Ludwig van Beethoven."
+},
+{
+"k": "r/fotos_shakespeare",
+"t": "La respuesta era: William Shakespeare."
+},
+{
+"k": "r/fotos_marie_curie",
+"t": "La respuesta era: Marie Curie."
+},
+{
+"k": "r/fotos_darwin",
+"t": "La respuesta era: Charles Darwin."
+},
+{
+"k": "r/fotos_newton",
+"t": "La respuesta era: Isaac Newton."
+},
+{
+"k": "r/fotos_galileo",
+"t": "La respuesta era: Galileo Galilei."
+},
+{
+"k": "r/fotos_lincoln",
+"t": "La respuesta era: Abraham Lincoln."
+},
+{
+"k": "r/fotos_churchill",
+"t": "La respuesta era: Winston Churchill."
+},
+{
+"k": "r/fotos_mandela",
+"t": "La respuesta era: Nelson Mandela."
+},
+{
+"k": "r/fotos_luther_king",
+"t": "La respuesta era: Martin Luther King."
+},
+{
+"k": "r/fotos_frida",
+"t": "La respuesta era: Frida Kalo."
+},
+{
+"k": "r/fotos_van_gogh",
+"t": "La respuesta era: Vincent van Gog."
+},
+{
+"k": "r/fotos_picasso",
+"t": "La respuesta era: Pablo Picasso."
+},
+{
+"k": "r/fotos_dali",
+"t": "La respuesta era: Salvador Dalí."
+},
+{
+"k": "r/fotos_chaplin",
+"t": "La respuesta era: Charles Chaplin, Charlot."
+},
+{
+"k": "r/fotos_marilyn",
+"t": "La respuesta era: Marilyn Monroe."
+},
+{
+"k": "r/fotos_elvis",
+"t": "La respuesta era: Elvis Presley."
+},
+{
+"k": "r/fotos_isabel_catolica",
+"t": "La respuesta era: Isabel la Católica."
+},
+{
+"k": "r/fotos_felipe_ii",
+"t": "La respuesta era: Felipe segundo."
+},
+{
+"k": "r/fotos_carlos_v",
+"t": "La respuesta era: Carlos primero de España y quinto de Alemania."
+},
+{
+"k": "r/fotos_goya",
+"t": "La respuesta era: Francisco de Goya."
+},
+{
+"k": "r/fotos_velazquez",
+"t": "La respuesta era: Diego Velázquez."
+},
+{
+"k": "r/fotos_reina_victoria",
+"t": "La respuesta era: La reina Victoria de Inglaterra."
+},
+{
+"k": "r/fotos_isabel_ii",
+"t": "La respuesta era: La reina Isabel segunda de Inglaterra."
+},
+{
+"k": "r/fotos_juan_pablo_ii",
+"t": "La respuesta era: El papa Juan Pablo segundo."
+},
+{
+"k": "r/fotos_teresa_calcuta",
+"t": "La respuesta era: La Madre Teresa de Calcuta."
+},
+{
+"k": "r/fotos_armstrong",
+"t": "La respuesta era: Neil Armstrong."
+},
+{
+"k": "r/fotos_gagarin",
+"t": "La respuesta era: Yuri Gagarin."
+},
+{
+"k": "r/fotos_kennedy",
+"t": "La respuesta era: John F. Kennedy."
+},
+{
+"k": "r/fotos_lady_di",
+"t": "La respuesta era: Diana de Gales, Lady Di."
+},
+{
+"k": "r/fotos_hawking",
+"t": "La respuesta era: Stephen Hawking."
+},
+{
+"k": "r/fotos_freddie",
+"t": "La respuesta era: Freddie Mercury."
+},
+{
+"k": "r/fotos_maradona",
+"t": "La respuesta era: Diego Armando Maradona."
+},
+{
+"k": "r/fotos_pele",
+"t": "La respuesta era: Pelé."
+},
+{
+"k": "r/fotos_ali",
+"t": "La respuesta era: Muhammad Ali."
+},
+{
+"k": "r/fotos_lennon",
+"t": "La respuesta era: John Lennon."
+},
+{
+"k": "r/fotos_michael_jackson",
+"t": "La respuesta era: Michael Jackson."
+},
+{
+"k": "r/fotos_bob_marley",
+"t": "La respuesta era: Bob Marley."
+},
+{
+"k": "r/fotos_audrey",
+"t": "La respuesta era: Audrey Hepburn."
+},
+{
+"k": "r/fotos_walt_disney",
+"t": "La respuesta era: Walt Disney."
+},
+{
+"k": "r/fotos_tesla",
+"t": "La respuesta era: Nikola Tesla."
+},
+{
+"k": "r/fotos_edison",
+"t": "La respuesta era: Thomas Edison."
+},
+{
+"k": "r/fotos_freud",
+"t": "La respuesta era: Sigmund Freud."
+},
+{
+"k": "r/fotos_marx",
+"t": "La respuesta era: Karl Marx."
+},
+{
+"k": "r/fotos_lorca",
+"t": "La respuesta era: Federico García Lorca."
+},
+{
+"k": "r/fotos_bolivar",
+"t": "La respuesta era: Simón Bolívar."
+},
+{
+"k": "r/fotos_washington",
+"t": "La respuesta era: George Washington."
+},
+{
+"k": "r/fotos_luis_xiv",
+"t": "La respuesta era: Luis catorce de Francia, el Rey Sol."
+},
+{
+"k": "r/fotos_enrique_viii",
+"t": "La respuesta era: Enrique octavo de Inglaterra."
+},
+{
+"k": "r/fotos_maria_antonieta",
+"t": "La respuesta era: María Antonieta."
+},
+{
+"k": "r/fotos_bach",
+"t": "La respuesta era: Johann Sebastian Bach."
+},
+{
+"k": "r/fotos_ana_frank",
+"t": "La respuesta era: Ana Frank."
+},
+{
+"k": "r/fotos_ramon_cajal",
+"t": "La respuesta era: Santiago Ramón y Cajal."
+},
+{
+"k": "r/fotos_gaudi",
+"t": "La respuesta era: Antoni Gaudí."
+},
+{
+"k": "r/fotos_amelia_earhart",
+"t": "La respuesta era: Amelia Earhart."
+},
+{
+"k": "r/fotos_quevedo",
+"t": "La respuesta era: Francisco de Quevedo."
+},
+{
+"k": "r/fotos_steve_jobs",
+"t": "La respuesta era: Steve Jobs."
+},
+{
+"k": "r/fotos_hitchcock",
+"t": "La respuesta era: Alfred Hitchcock."
+},
+{
+"k": "r/fotos_bruce_lee",
+"t": "La respuesta era: Bruce Lee."
+},
+{
+"k": "r/fotos_gioconda",
+"t": "La respuesta era: La Gioconda, de Leonardo da Vinci."
+},
+{
+"k": "r/fotos_grito",
+"t": "La respuesta era: El grito, de Edvard Munch."
+},
+{
+"k": "r/fotos_noche_estrellada",
+"t": "La respuesta era: La noche estrellada, de Van Gog."
+},
+{
+"k": "r/fotos_meninas",
+"t": "La respuesta era: Las meninas, de Velázquez."
+},
+{
+"k": "r/fotos_joven_perla",
+"t": "La respuesta era: La joven de la perla, de Vermeer."
+},
+{
+"k": "r/fotos_nacimiento_venus",
+"t": "La respuesta era: El nacimiento de Venus, de Botticelli."
+},
+{
+"k": "r/fotos_beso_klimt",
+"t": "La respuesta era: El beso, de Gustav Klimt."
+},
+{
+"k": "r/fotos_libertad_pueblo",
+"t": "La respuesta era: La libertad guiando al pueblo, de Delacroix."
+},
+{
+"k": "r/fotos_jardin_delicias",
+"t": "La respuesta era: El jardín de las delicias, del Bosco."
+},
+{
+"k": "r/fotos_fusilamientos",
+"t": "La respuesta era: Los fusilamientos del tres de mayo, de Goya."
+},
+{
+"k": "r/fotos_girasoles",
+"t": "La respuesta era: Los girasoles, de Van Gog."
+},
+{
+"k": "r/fotos_american_gothic",
+"t": "La respuesta era: American Gothic, de Grant Wood."
+},
+{
+"k": "r/fotos_lechera",
+"t": "La respuesta era: La lechera, de Vermeer."
+},
+{
+"k": "r/fotos_ronda_noche",
+"t": "La respuesta era: La ronda de noche, de Rembrandt."
+},
+{
+"k": "r/fotos_caballero_mano",
+"t": "La respuesta era: El caballero de la mano en el pecho, del Greco."
+},
+{
+"k": "r/fotos_escuela_atenas",
+"t": "La respuesta era: La escuela de Atenas, de Rafael."
+},
+{
+"k": "r/fotos_primavera_botticelli",
+"t": "La respuesta era: La primavera, de Botticelli."
+},
+{
+"k": "r/fotos_dama_armino",
+"t": "La respuesta era: La dama del armiño, de Leonardo da Vinci."
+},
+{
+"k": "r/fotos_arnolfini",
+"t": "La respuesta era: El matrimonio Arnolfini, de Jan van Eyck."
+},
+{
+"k": "r/fotos_impresion",
+"t": "La respuesta era: Impresión, sol naciente, de Monet."
+},
+{
+"k": "r/fotos_nenufares",
+"t": "La respuesta era: Los nenúfares, de Monet."
+},
+{
+"k": "r/fotos_dormitorio_arles",
+"t": "La respuesta era: El dormitorio en Arlés, de Van Gog."
+},
+{
+"k": "r/fotos_terraza_cafe",
+"t": "La respuesta era: Terraza de café por la noche, de Van Gog."
+},
+{
+"k": "r/fotos_grande_jatte",
+"t": "La respuesta era: Tarde de domingo en la isla de la Grande Jatte, de Seurat."
+},
+{
+"k": "r/fotos_caminante",
+"t": "La respuesta era: El caminante sobre el mar de nubes, de Friedrich."
+},
+{
+"k": "r/fotos_torre_babel",
+"t": "La respuesta era: La torre de Babel, de Bruegel."
+},
+{
+"k": "r/fotos_rendicion_breda",
+"t": "La respuesta era: La rendición de Breda, de Velázquez."
+},
+{
+"k": "r/fotos_maja_vestida",
+"t": "La respuesta era: La maja vestida, de Goya."
+},
+{
+"k": "r/fotos_familia_carlos_iv",
+"t": "La respuesta era: La familia de Carlos cuarto, de Goya."
+},
+{
+"k": "r/fotos_entierro_orgaz",
+"t": "La respuesta era: El entierro del conde de Orgaz, del Greco."
+},
+{
+"k": "r/fotos_madre_whistler",
+"t": "La respuesta era: La madre de Whistler."
+},
+{
+"k": "r/fotos_moulin_galette",
+"t": "La respuesta era: Baile en el Moulin de la Galette, de Renoir."
+},
+{
+"k": "r/fotos_jugadores_cartas",
+"t": "La respuesta era: Los jugadores de cartas, de Cézanne."
+},
+{
+"k": "r/fotos_cristo_velazquez",
+"t": "La respuesta era: El Cristo crucificado, de Velázquez."
+},
+{
+"k": "r/fotos_liebre_durero",
+"t": "La respuesta era: La liebre, de Durero."
+},
+{
+"k": "r/fotos_adele",
+"t": "La respuesta era: El retrato de Adele Bloch-Bauer, de Klimt."
+},
+{
+"k": "r/fotos_bar_folies",
+"t": "La respuesta era: Un bar del Folies-Bergère, de Manet."
+},
+{
+"k": "r/fotos_columpio",
+"t": "La respuesta era: El columpio, de Fragonard."
+},
+{
+"k": "r/fotos_cazadores_nieve",
+"t": "La respuesta era: Los cazadores en la nieve, de Bruegel."
+},
+{
+"k": "r/fotos_vista_toledo",
+"t": "La respuesta era: Vista de Toledo, del Greco."
+},
+{
+"k": "r/fotos_washington_delaware",
+"t": "La respuesta era: Washington cruzando el Delaware."
+},
+{
+"k": "r/fotos_lirios",
+"t": "La respuesta era: Los lirios, de Van Gog."
+},
+{
+"k": "r/fotos_almendro",
+"t": "La respuesta era: Almendro en flor, de Van Gog."
+},
+{
+"k": "r/fotos_vocacion_mateo",
+"t": "La respuesta era: La vocación de San Mateo, de Caravaggio."
+},
+{
+"k": "r/fotos_hilanderas",
+"t": "La respuesta era: Las hilanderas, de Velázquez."
+},
+{
+"k": "r/fotos_perro_goya",
+"t": "La respuesta era: El perro semihundido, de Goya."
+},
+{
+"k": "r/fotos_caballero_sonriente",
+"t": "La respuesta era: El caballero sonriente, de Frans Hals."
+},
+{
+"k": "r/fotos_angelus",
+"t": "La respuesta era: El Ángelus, de Millet."
+},
+{
+"k": "r/fotos_espigadoras",
+"t": "La respuesta era: Las espigadoras, de Millet."
+},
+{
+"k": "r/fotos_clase_danza",
+"t": "La respuesta era: La clase de danza, de Degas."
+},
+{
+"k": "r/fotos_comedores_patatas",
+"t": "La respuesta era: Los comedores de patatas, de Van Gog."
+},
+{
+"k": "r/fotos_creacion_adan",
+"t": "La respuesta era: La creación de Adán, de Miguel Ángel."
+},
+{
+"k": "r/fotos_ultima_cena",
+"t": "La respuesta era: La última cena, de Leonardo da Vinci."
+},
+{
+"k": "r/fotos_david",
+"t": "La respuesta era: El David de Miguel Ángel."
+},
+{
+"k": "r/fotos_venus_milo",
+"t": "La respuesta era: La Venus de Milo."
+},
+{
+"k": "r/fotos_pensador",
+"t": "La respuesta era: El pensador, de Rodin."
+},
+{
+"k": "r/fotos_gran_ola",
+"t": "La respuesta era: La gran ola de Kanagawa, de Hokusai."
+},
+{
+"k": "r/fotos_hombre_vitruvio",
+"t": "La respuesta era: El hombre de Vitruvio, de Leonardo da Vinci."
+},
+{
+"k": "r/fotos_dama_elche",
+"t": "La respuesta era: La Dama de Elche."
+},
+{
+"k": "r/fotos_tutankamon",
+"t": "La respuesta era: La máscara de Tutankamón."
+},
+{
+"k": "r/fotos_nefertiti",
+"t": "La respuesta era: El busto de Nefertiti."
+},
+{
+"k": "r/fotos_victoria_samotracia",
+"t": "La respuesta era: La Victoria de Samotracia."
+},
+{
+"k": "r/fotos_piedad",
+"t": "La respuesta era: La Piedad, de Miguel Ángel."
+},
+{
+"k": "r/fotos_piedra_rosetta",
+"t": "La respuesta era: La piedra de Rosetta."
+},
+{
+"k": "r/fotos_tierra",
+"t": "La respuesta era: La Tierra, vista desde el espacio."
+},
+{
+"k": "r/fotos_saturno",
+"t": "La respuesta era: Saturno."
+},
+{
+"k": "r/fotos_jupiter",
+"t": "La respuesta era: Júpiter."
+},
+{
+"k": "r/fotos_marte",
+"t": "La respuesta era: Marte."
+},
+{
+"k": "r/fotos_eei",
+"t": "La respuesta era: La Estación Espacial Internacional."
+},
+{
+"k": "r/fotos_hubble",
+"t": "La respuesta era: El telescopio espacial Hubble."
+},
+{
+"k": "r/fotos_transbordador",
+"t": "La respuesta era: Un transbordador espacial."
+},
+{
+"k": "r/fotos_titanic",
+"t": "La respuesta era: El Titanic."
+},
+{
+"k": "r/fotos_concorde",
+"t": "La respuesta era: El avión Concorde."
+},
+{
+"k": "r/fotos_enigma",
+"t": "La respuesta era: La máquina Enigma."
+},
+{
+"k": "r/fotos_abaco",
+"t": "La respuesta era: Un ábaco."
+},
+{
+"k": "r/fotos_gramofono",
+"t": "La respuesta era: Un gramófono."
+},
+{
+"k": "r/fotos_astrolabio",
+"t": "La respuesta era: Un astrolabio."
+},
+{
+"k": "r/fotos_reloj_arena",
+"t": "La respuesta era: Un reloj de arena."
+},
+{
+"k": "r/fotos_maquina_escribir",
+"t": "La respuesta era: Una máquina de escribir."
+},
+{
+"k": "r/fotos_cubo_rubik",
+"t": "La respuesta era: El cubo de Rubik."
+},
+{
+"k": "r/fotos_sextante",
+"t": "La respuesta era: Un sextante."
+},
+{
+"k": "r/fotos_brujula",
+"t": "La respuesta era: Una brújula."
+},
+{
+"k": "r/fotos_microscopio",
+"t": "La respuesta era: Un microscopio."
+},
+{
+"k": "r/fotos_locomotora",
+"t": "La respuesta era: Una locomotora de vapor."
+},
+{
+"k": "r/fotos_ford_t",
+"t": "La respuesta era: El Ford modelo Te."
+},
+{
+"k": "r/fotos_seiscientos",
+"t": "La respuesta era: Un Seat seiscientos."
+},
+{
+"k": "r/fotos_velocipedo",
+"t": "La respuesta era: Un velocípedo, la bicicleta de rueda alta."
+},
+{
+"k": "r/fotos_globo",
+"t": "La respuesta era: Un globo aerostático."
+},
+{
+"k": "r/fotos_game_boy",
+"t": "La respuesta era: Una Game Boy."
+},
+{
+"k": "r/fotos_disquete",
+"t": "La respuesta era: Un disquete."
+},
+{
+"k": "r/fotos_casete",
+"t": "La respuesta era: Una cinta de casete."
+},
+{
+"k": "r/fotos_vinilo",
+"t": "La respuesta era: Un disco de vinilo."
+},
+{
+"k": "r/fotos_ciudad_artes",
+"t": "La respuesta era: La Ciudad de las Artes y las Ciencias, en Valencia."
+},
+{
+"k": "r/fotos_napoleon_alpes",
+"t": "La respuesta era: Napoleón cruzando los Alpes, de David."
+},
+{
+"k": "r/fotos_paseo_sorolla",
+"t": "La respuesta era: Paseo a orillas del mar, de Sorolla."
+},
+{
+"k": "r/fotos_quitasol",
+"t": "La respuesta era: El quitasol, de Goya."
+},
+{
+"k": "r/fotos_puente_japones",
+"t": "La respuesta era: El puente japonés, de Monet."
+},
+{
 "k": "f/bienvenida",
 "t": "¡Bienvenidos a Te Suena! Dedos en los pulsadores... ¡empezamos!"
 },
@@ -14626,5 +15610,37 @@
 {
 "k": "f/cat_curiosidades",
 "t": "Curiosidades."
+},
+{
+"k": "f/cat_fotos",
+"t": "Fotos."
+},
+{
+"k": "f/foto_lugar",
+"t": "¿Qué lugar es este?"
+},
+{
+"k": "f/foto_monumento",
+"t": "¿Qué monumento es este?"
+},
+{
+"k": "f/foto_persona",
+"t": "¿Quién es este personaje?"
+},
+{
+"k": "f/foto_cuadro",
+"t": "¿Qué cuadro es este?"
+},
+{
+"k": "f/foto_obra",
+"t": "¿Qué obra de arte es esta?"
+},
+{
+"k": "f/foto_cosa",
+"t": "¿Qué es esto?"
+},
+{
+"k": "f/sin_foto",
+"t": "Esa foto no la puedo enseñar. ¡Cambio de pregunta!"
 }
 ]

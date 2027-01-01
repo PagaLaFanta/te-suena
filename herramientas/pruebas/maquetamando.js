@@ -29,6 +29,16 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
           const ic = q.querySelector('.equipo-icono').getBoundingClientRect(); if (ic.width < 12 || ic.right > k.left + 0.5) out.push('icono de equipo pisado');
           q.querySelectorAll('.marca').forEach(m => { const r = m.getBoundingClientRect(); if (r.left < c.left - 0.5 || r.right > c.right + 0.5 || r.top < c.top - 0.5 || r.bottom > c.bottom + 0.5) out.push('ficha fuera de su equipo'); if (r.width < 9 || r.height < 8) out.push('ficha diminuta: ' + Math.round(r.width) + 'x' + Math.round(r.height)); }); });
         const mp = g('mando-puntos'); if (vis(mp) && mp.scrollWidth > mp.clientWidth + 1) out.push('puntos de la cabecera cortados: ' + mp.textContent);
+        // la foto: dentro de la caja de la pregunta, de buen tamaño y con su crédito dentro
+        const mf = g('mando-foto');
+        if (vis(mf)) {
+          const c = mf.getBoundingClientRect(), m = pr.getBoundingClientRect();
+          if (c.height < 80 || c.width < 130) out.push('foto pequeña: ' + Math.round(c.width) + 'x' + Math.round(c.height));
+          if (c.left < m.left - 0.5 || c.right > m.right + 0.5 || c.top < m.top - 0.5 || c.bottom > m.bottom + 0.5) out.push('foto fuera de su caja');
+          const cr = g('mando-credito'); if (vis(cr)) { const k = cr.getBoundingClientRect(); if (k.left < c.left - 0.5 || k.right > c.right + 0.5 || k.top < c.top - 0.5 || k.bottom > c.bottom + 0.5 || k.height > 24) out.push('crédito de la foto mal puesto'); }
+          const en = g('mando-enunciado').getBoundingClientRect(); if (en.bottom > c.top + 0.5) out.push('la foto pisa el enunciado');
+          const re = g('mando-respuesta'); if (vis(re) && re.getBoundingClientRect().top < c.bottom - 0.5) out.push('la foto pisa la respuesta');
+        }
         // nada pisa a nada
         const cajas = [...pm.children].filter(vis).map(e => [e.id || e.className, e.getBoundingClientRect()]);
         for (let i = 0; i < cajas.length; i++) for (let j = i + 1; j < cajas.length; j++) { const a = cajas[i][1], c = cajas[j][1]; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) out.push('se pisan: ' + cajas[i][0] + ' y ' + cajas[j][0]); }
@@ -54,6 +64,11 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
       const cats = [...TS_CATEGORIAS].sort((a, b) => b.nombre.length - a.nombre.length).slice(0, 3).map(c => c.id); const op = cats.map(c => TS_PREGUNTAS.find(q => q.c === c && !q.m).id);
       pa.rondas[0] = { tipo: 'normal', q: larga.id }; pa.rondas[1] = { tipo: 'duelo', a: 0, b: 2, q: resp.id }; pa.rondas[2] = { tipo: 'reto', j: window.__retado, q: op[0], op }; pa.rondas[3] = { tipo: 'normal', q: 'musica_ode_alegria' };
       pa.jugadores[0].puntos = -1200; pa.jugadores[1].puntos = 2350; pa.jugadores[2].puntos = 2350; pa.jugadores[4].puntos = 10050;
+    });
+    // tras la melodía, una foto (si las hay): la de respuesta y crédito más largos
+    const hayFotos = await H.p.evaluate(() => {
+      const fotos = TS_PREGUNTAS.filter(q => q.f), ocupa = q => q.r.length + q.fc[0].length + q.fc[1].length; if (!fotos.length) return false;
+      TSJuego.estado().partida.rondas[4] = { tipo: 'normal', q: fotos.reduce((a, q) => ocupa(q) > ocupa(a) ? q : a).id }; return true;
     });
     await revisa('entrada');
     await clic(H.p, 'btn-saltar');
@@ -84,6 +99,14 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
     await hasta(M.p, () => document.getElementById('mando-boton').dataset.estado === 'fuera'); await revisa('reto-fuera');
     await pulsa(H.p, EQ ? 3 : 0); await clic(H.p, 'btn-ver'); await clic(H.p, 'btn-acierto'); await clic(H.p, 'btn-siguiente');
     await hasta(M.p, () => document.getElementById('mando-boton').dataset.estado === 'listo', null, 60000); await revisa('melodia');
+    if (hayFotos) {
+      await pulsa(H.p, 1); await clic(H.p, 'btn-ver'); await clic(H.p, 'btn-acierto'); await clic(H.p, 'btn-siguiente');
+      await hasta(M.p, () => document.getElementById('mando-boton').dataset.estado === 'listo' && document.getElementById('mando-foto').classList.contains('vista'), null, 60000); await revisa('foto');
+      await pulsa(H.p, 1); await hasta(M.p, () => document.getElementById('mando-boton').dataset.estado === 'otro'); await revisa('foto-otro-pulsa');
+      await clic(H.p, 'btn-ver'); await clic(H.p, 'btn-acierto');
+      await hasta(M.p, () => !document.getElementById('mando-credito').hidden && !document.getElementById('mando-respuesta').hidden); await revisa('foto-resultado');
+      await clic(H.p, 'btn-siguiente'); await hasta(M.p, () => !document.getElementById('mando-pregunta').hidden && document.getElementById('mando-foto').hidden, null, 60000);
+    }
     await clic(H.p, 'btn-pausa'); await hasta(M.p, () => document.getElementById('mando-aviso').textContent === 'Partida en pausa'); await revisa('pausa');
     await H.p.evaluate(() => { const js = TSJuego.estado().partida.jugadores; js.forEach((j, k) => { j.mejor = k === 2 ? 5 : 1; j.fallos = k === 2 ? 12 : 3; j.pulsos = 3; j.msPulso = k === 2 ? 2400 : 9000; }); });
     await clic(H.p, 'btn-terminar'); await clic(H.p, 'dialogo-si');
