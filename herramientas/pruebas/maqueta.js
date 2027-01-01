@@ -81,12 +81,23 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
     await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().armado); await pulsa(p, 4); await clic(p, 'btn-ver'); await revisa('juez-respuesta-larga'); await clic(p, 'btn-acierto'); await revisa('resultado-largo');
     await clic(p, 'btn-siguiente'); await espera(p, () => TSJuego.estado().armado); await revisa('frase');
     // reto con votación del tema: los nombres de tema más largos
+    let hayCanciones = false;
     await p.evaluate(() => {
       const pa = TSJuego.estado().partida; const cats = [...TS_CATEGORIAS].sort((a, b) => b.nombre.length - a.nombre.length).slice(0, 3).map(c => c.id);
       const op = cats.map(c => TS_PREGUNTAS.find(q => q.c === c && !q.m).id);
-      pa.rondas[4] = { tipo: 'reto', j: 0, q: op[0], op };
-    });
+      // antes, una canción (si esta versión las lleva): la de respuesta más larga
+      const canciones = TS_PREGUNTAS.filter(q => q.ap);
+      if (canciones.length) pa.rondas[4] = { tipo: 'normal', q: canciones.reduce((a, q) => q.r.length > a.r.length ? q : a).id };
+      pa.rondas[canciones.length ? 5 : 4] = { tipo: 'reto', j: 0, q: op[0], op };
+      return canciones.length;
+    }).then(n => { hayCanciones = n > 0; });
     await pulsa(p, 2); await clic(p, 'btn-ver'); await clic(p, 'btn-acierto'); await clic(p, 'btn-siguiente');
+    if (hayCanciones) {
+      await espera(p, () => TSJuego.estado().armado && document.getElementById('panel-estado').textContent === 'Suena la canción', null, 60000); await revisa('cancion');
+      await pulsa(p, 0); await clic(p, 'btn-ver'); await revisa('juez-cancion'); await clic(p, 'btn-acierto');
+      comprueba(await p.isVisible('#res-apple'), etiqueta + ' no se ve el enlace de Apple Music');
+      await revisa('resultado-cancion'); await clic(p, 'btn-siguiente');
+    }
     await espera(p, () => TSJuego.estado().fase === 'votando');
     await revisa('votacion');
     const votantes = await p.evaluate(() => { const pa = TSJuego.estado().partida, r = pa.rondas[pa.i]; return pa.jugadores.filter((j, k) => k !== r.j && (!pa.equipos || j.eq !== pa.jugadores[r.j].eq)).length; });

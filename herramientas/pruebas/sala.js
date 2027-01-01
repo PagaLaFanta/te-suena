@@ -99,6 +99,7 @@ let depura = async () => '';
   await clic(H.p, 'btn-ver'); await clic(H.p, 'btn-acierto');
   await hasta(P1.p, () => document.getElementById('mando-boton').dataset.estado === 'acierto');
   m = await mando(P1.p); comprueba(m.texto === '+100' && m.aviso === '¡Correcto!' && m.puntos === '100 puntos', 'acierto en el mando: ' + JSON.stringify(m));
+  await hasta(P3.p, () => document.getElementById('mando-aviso').textContent === 'Acierta Ana').catch(() => {});   // a cada mando le llega a su tiempo
   m = await mando(P3.p); comprueba(m.aviso === 'Acierta Ana' && m.estado === 'otro', 'resultado en otro mando: ' + JSON.stringify(m));
   // ronda 2: dos pulsan a la vez; gana uno y el toque viejo de Ana no cuenta
   await clic(H.p, 'btn-siguiente');

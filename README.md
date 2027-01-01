@@ -13,6 +13,8 @@ Reglas: acertar suma 100 puntos y fallar resta 100; con tres aciertos seguidos c
 
 Modo por equipos: al preparar la partida, quien la lleva puede cambiar «Individual» por «Por equipos» y repartir a los jugadores entre los equipos Sol y Luna (con las flechas de cada jugador o con «Mezclar equipos al azar»). Cada jugador conserva su color y su pulsador, y sus puntos suman para su equipo; los duelos son siempre entre rivales, el tema de un reto lo vota el equipo contrario y gana el equipo que más suma. Los premios del final siguen siendo individuales.
 
+Tema «Canciones»: en lugar de una pregunta suena un trozo de una canción famosa y hay que decir cuál es. Se puede pulsar en cuanto empieza a sonar. Los trozos son los fragmentos de 30 segundos que ofrece Apple Music: suenan solo en el móvil que lleva la partida, que necesita conexión (cada canción gasta alrededor de 1 MB de datos). Si una canción no se puede cargar, la ronda sigue con otra pregunta.
+
 En su móvil, cada jugador ve la pregunta escrita, el marcador de todos y su pulsador. Si alguien no ha oído bien la pregunta, «Repetir pregunta» hace que el presentador la lea otra vez y la cuenta atrás vuelve a empezar.
 
 ## Cómo funciona
@@ -22,6 +24,7 @@ Es una página estática, sin servidor propio.
 - `index.html`, `css/`, `js/`: el juego.
 - `audio/`: la voz del presentador, pregrabada (una pregunta y su respuesta por archivo).
 - `audio/m/` y `audio/x/`: las melodías de «¿Qué obra es esta?», los instrumentos de «¿Qué instrumento suena?» y las sintonías, grabadas con instrumentos muestreados a partir de partituras libres. Fuentes, licencias y cómo se rehacen: [`herramientas/musica/FUENTES.md`](herramientas/musica/FUENTES.md).
+- `js/canciones.js`: el tema «Canciones». El juego no guarda música: de cada canción solo conoce el número de su pista en el catálogo de Apple Music (`herramientas/canciones.json`). Cuando toca, pregunta a Apple (`itunes.apple.com/lookup`) dónde está su fragmento de 30 segundos y lo reproduce desde los servidores de Apple, sin descargarlo; con la respuesta se enlaza la canción en Apple Music. La lista de canciones está en `herramientas/questions.js`; `herramientas/canciones.js --por-artista` busca la pista de cada una entre las canciones de su artista (los números de artista están en `herramientas/artistas.json`) y `herramientas/canciones.js --repasar` comprueba que las pistas siguen teniendo fragmento. Las canciones que Apple marca como de letra explícita solo salen en las partidas para adultos.
 - `js/red.js`: la conexión entre móviles. Usa a la vez tres servidores MQTT públicos y gratuitos (HiveMQ, EMQX y shiftr.io); si uno falla, la partida sigue por los demás. `herramientas/comprobar-en-vivo.js` los comprueba, y también se ejecuta en GitHub Actions. Por ellos solo viajan el código de la sala, los nombres, los puntos y los toques, y no son privados.
 - `vendor/`: bibliotecas de terceros (MQTT.js y un generador de códigos QR), con sus licencias.
 - `herramientas/`: el guion que genera los datos y el audio, y las pruebas automáticas.

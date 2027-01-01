@@ -14,7 +14,11 @@ if (!origen || !destino || !(porPaquete >= 1)) { console.error('Uso: node empaqu
 
 global.window = {};
 require(path.join(origen, 'js', 'preguntas.js'));
-const { TS_CATEGORIAS, TS_MELODIAS, TS_PREGUNTAS } = global.window;
+const { TS_MELODIAS } = global.window;
+// Las canciones se quedan fuera: suenan desde los servidores de Apple Music, y una página
+// que vive dentro de Claude no puede pedirles nada.
+const TS_PREGUNTAS = global.window.TS_PREGUNTAS.filter(q => !q.ap);
+const TS_CATEGORIAS = global.window.TS_CATEGORIAS.filter(c => TS_PREGUNTAS.some(q => q.c === c.id));
 
 fs.rmSync(destino, { recursive: true, force: true });
 const copiar = rel => {
@@ -23,9 +27,15 @@ const copiar = rel => {
   fs.copyFileSync(path.join(origen, rel), a);
 };
 const listar = rel => fs.readdirSync(path.join(origen, rel)).map(f => rel + '/' + f);
-['index.html', 'audio/frases.mp3'].forEach(copiar);
+copiar('audio/frases.mp3');
+// (y la página, sin el guion de las canciones)
+const pagina = fs.readFileSync(path.join(origen, 'index.html'), 'utf8');
+const sinCanciones = pagina.replace('<script src="js/canciones.js"></script>\n', '');
+if (sinCanciones === pagina) { console.error('No encuentro el guion de las canciones en index.html'); process.exit(1); }
+fs.mkdirSync(destino, { recursive: true });
+fs.writeFileSync(path.join(destino, 'index.html'), sinCanciones);
 ['css', 'audio/m', 'audio/x'].forEach(d => listar(d).forEach(copiar));
-listar('js').filter(f => f !== 'js/preguntas.js').forEach(copiar);
+listar('js').filter(f => f !== 'js/preguntas.js' && f !== 'js/canciones.js').forEach(copiar);
 
 fs.mkdirSync(path.join(destino, 'audio', 'k'), { recursive: true });
 let paquetes = 0;

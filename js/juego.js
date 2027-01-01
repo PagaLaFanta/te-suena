@@ -11,6 +11,7 @@
   const PREGUNTAS = window.TS_PREGUNTAS || [];
   const CATEGORIAS = window.TS_CATEGORIAS || [];
   const MELODIAS = window.TS_MELODIAS || {};
+  const C = window.TSCanciones || null;   // fragmentos de canciones, que se piden a Apple Music
 
   const COLORES = [
     { id: 'amarillo', nombre: 'Amarillo', css: '#f5d90a', tinta: '#2b2200' },
@@ -45,6 +46,8 @@
   const SEG_RESPONDER = 10;
   const SEG_VOTAR = 15;         // lo que tienen los demás para elegir el tema de un reto
   const OPCIONES_RETO = 3;      // temas entre los que eligen
+  const RESERVAS = 6;           // canciones de repuesto que se piden por si alguna de la partida falla
+  const MAX_CAMBIOS_CANCION = 2;   // tras cambiar de canción estas veces en una ronda, va una pregunta de otro tema
   const ARMADO_MS = 700;        // los pulsadores ignoran toques al aparecer la pregunta
   const GUARDA_MS = 450;        // tras cambiar de panel se ignoran toques de rebote
   const MIN_JUGADORES = 2;
@@ -64,6 +67,7 @@
   };
   const ENUNCIADO = {
     musica: 'Escucha y adivina la obra',
+    canciones: '¿Qué canción suena?',
     frases: '¿A qué te suena?',
     peliculas: '¿Qué película es?',
     tv: '¿Qué serie es?',
@@ -130,6 +134,8 @@
   let rol = null;               // null: la partida se lleva aquí | 'jugador': este móvil es un pulsador
   let salaId = '';              // identifica la partida que lleva este móvil
   let llave = '';               // cambia en cada pregunta: descarta toques atrasados
+  let reservas = [];            // canciones de repuesto de esta partida
+  let cambiosDeCancion = 0;     // canciones cambiadas por otra en la ronda actual
   let paresActuales = [];
   let ultimoResultado = null;
   let ultimoDifundido = '';
@@ -464,8 +470,9 @@
   function banco(a) {
     const cats = new Set(a.categorias);
     const conMelodias = S.disponible();
+    const conCanciones = conMelodias && !!C && C.disponible();
     return PREGUNTAS.filter(function (q) {
-      return cats.has(q.c) && (a.modo === 'mixto' || q.d === a.modo) && (!q.m || conMelodias);
+      return cats.has(q.c) && (a.modo === 'mixto' || q.d === a.modo) && (!q.m || conMelodias) && (!q.ap || conCanciones);
     });
   }
 
@@ -809,6 +816,8 @@
   function colorDe(j) { return COLORES[partida.jugadores[j].color]; }
   function ronda() { return partida.rondas[partida.i]; }
   function preguntaActual() { return porId.get(ronda().q); }
+  // ¿Es una pregunta para escuchar (una melodía o una canción) y no para leer?
+  function sonora(q) { return !!(q.m || q.ap); }
   function esUltima() { return partida.i >= partida.rondas.length - 1; }
   function enJuego() { return pantalla === 'p-juego' && fase !== null; }
 
@@ -827,6 +836,7 @@
     relojes = [];
     S.callar();
     S.pararMelodia();
+    if (C) C.parar();
   }
 
   function luego(ms, fn) {
@@ -850,7 +860,8 @@
     // En un reto por votar puede salir cualquiera de los temas que se ofrecen.
     (r.op || [r.q]).forEach(function (id) {
       const q = porId.get(id);
-      claves.push('f:cat_' + q.c, 'r:' + q.id, q.m ? 'm:' + q.m : 'p:' + q.id);
+      claves.push('f:cat_' + q.c, 'r:' + q.id);
+      if (q.m) claves.push('m:' + q.m); else if (!q.ap) claves.push('p:' + q.id);
     });
     if (r.tipo === 'duelo') claves.push('f:duelo_' + parDeColores(r.a, r.b));
     if (r.tipo === 'reto') claves.push('f:reto_' + colorDe(r.j).id);
@@ -866,6 +877,7 @@
     if (ajustes.jugadores.length < MIN_JUGADORES || banco(ajustes).length < MIN_PREGUNTAS) return;
     if (ajustes.equipos && !equiposCompletos(ajustes.jugadores)) return;
     S.desbloquear();
+    if (C) C.desbloquear();
     S.rearmarAviso();
     pedirPantallaEncendida();
     limpiarRonda();
@@ -889,6 +901,7 @@
   function continuarPartida() {
     if (!guardada) return;
     S.desbloquear();
+    if (C) C.desbloquear();
     S.rearmarAviso();
     pedirPantallaEncendida();
     limpiarRonda();
@@ -911,6 +924,15 @@
     partida.jugadores.forEach(function (j) {
       fijas.push('pulsa_' + COLORES[j.color].id, 'gana_' + COLORES[j.color].id, 'color_' + COLORES[j.color].id);
     });
+    reservas = [];
+    if (C && cancionesDesde(0).length) {
+      fijas.push('sin_cancion');
+      // Unas canciones de reserva, por si alguna de la partida ya no se puede poner.
+      const dentro = new Set();
+      partida.rondas.forEach(function (r) { (r.op || [r.q]).forEach(function (id) { dentro.add(id); }); });
+      reservas = barajar(banco(ajustes).filter(function (q) { return q.ap && !dentro.has(q.id); })).slice(0, RESERVAS);
+      pedirCanciones(0);
+    }
     S.precargar(fijas.map(function (f) { return 'f:' + f; }));
     pintarPartida();
     mostrar('p-juego');
@@ -948,6 +970,12 @@
     ultimoResultado = null;
     S.precargar(clavesDeRonda(partida.i));
     S.precargar(clavesDeRonda(partida.i + 1));
+    cambiosDeCancion = 0;
+    if (C) {
+      // Si la primera vez Apple no contestó, se vuelve a preguntar.
+      pedirCanciones(partida.i);
+      C.preparar(q.ap ? [q.ap] : cancionesDeRonda(partida.i + 1));
+    }
     pintarRonda();
 
     const previas = [];
@@ -957,6 +985,7 @@
     previas.push('f:cat_' + q.c);
     // En «Instrumentos» el anuncio del tema ya hace la pregunta.
     if (q.m && q.c !== 'instrumentos') previas.push('f:escucha_melodia');
+    // (con las canciones pasa lo mismo: «Canciones. ¿Qué canción suena?»)
 
     // La pregunta empieza cuando ha pasado el tiempo de armado y el
     // presentador ha terminado de anunciar la ronda.
@@ -1075,6 +1104,7 @@
   function leerPregunta() {
     const q = preguntaActual();
     // Con una melodía se puede pulsar en cuanto empieza a sonar.
+    if (q.ap) { sonarCancion(); return; }
     if (q.m) { armar(false); sonarMelodia(); return; }
     const esperar = esperaAlPresentador();
     if (!esperar) armar(true);
@@ -1101,24 +1131,130 @@
   }
 
   function repetirMelodia() {
-    if ((fase !== 'leyendo' && fase !== 'abierta') || !preguntaActual().m || T.enPausa()) return;
+    const q = preguntaActual();
+    if ((fase !== 'leyendo' && fase !== 'abierta') || !sonora(q) || T.enPausa()) return;
     limpiarRonda();
     fase = 'leyendo';
+    if (q.ap) {
+      // (este toque sirve además para que el navegador deje sonar la canción)
+      if (C) C.desbloquear();
+      difundir();
+      sonarCancion(true);
+      return;
+    }
     armar(false);
     difundir();
     sonarMelodia();
   }
 
+  // ---------- canciones ----------
+
+  // Las pistas de Apple de una ronda (en un reto por votar, las de todos los temas que se ofrecen).
+  function cancionesDeRonda(k) {
+    const r = partida.rondas[k];
+    const ids = [];
+    if (r) (r.op || [r.q]).forEach(function (id) { if (porId.get(id).ap) ids.push(porId.get(id).ap); });
+    return ids;
+  }
+
+  function cancionesDesde(k) {
+    let ids = [];
+    for (let i = k; i < partida.rondas.length; i++) ids = ids.concat(cancionesDeRonda(i));
+    return ids;
+  }
+
+  // Pregunta a Apple, de una vez, dónde están las canciones que quedan y las de reserva.
+  function pedirCanciones(k) {
+    const ids = cancionesDesde(k);
+    if (ids.length) C.resolver(ids.concat(reservas.map(function (q) { return q.ap; })));
+  }
+
+  // «insistir»: lo pide alguien con «Oír otra vez», así que se intenta aunque Apple acabe de fallar.
+  function sonarCancion(insistir) {
+    const q = preguntaActual();
+    const mia = serie;
+    const panel = $('panel-melodia');
+    panel.classList.remove('sonando');
+    marcos.panel.modo('baile');
+    if (!C) { cancionFallida('sin'); return; }
+    S.desbloquear();
+    ponerEstado('Cargando la canción…', '');
+    const ms = C.tocar(q.ap, {
+      insistir: insistir === true,
+      alEmpezar: function () {
+        if (mia !== serie) return;
+        // Se puede pulsar cuando suena de verdad, no mientras se carga.
+        armar(false);
+        panel.classList.add('sonando');
+        ponerEstado('Suena la canción', '');
+      },
+      alTerminar: function () { if (mia === serie) abrirCuenta(); },
+      alFallar: function (motivo) { if (mia === serie) cancionFallida(motivo); },
+    });
+    // Por si el navegador no avisa del final de la canción.
+    luego(ms + 2000, function () { C.parar(); abrirCuenta(); });
+  }
+
+  // La canción no suena. Si es que no se puede cargar (Apple ya no la tiene o no hay conexión
+  // con Apple), la ronda sigue con otra pregunta. Si es el navegador, que exige un toque, vale
+  // con «Oír otra vez».
+  function cancionFallida(motivo) {
+    limpiarRonda();
+    fase = 'leyendo';
+    $('panel-melodia').classList.remove('sonando');
+    const otra = motivo === 'bloqueo' ? null : sustituta();
+    if (otra) { cambiarPregunta(otra); return; }
+    ponerEstado(motivo === 'bloqueo' ? 'Toca «Oír otra vez» para escuchar la canción' : 'No se puede cargar la canción. Toca «Oír otra vez».', '');
+    luego(1500, abrirCuenta);
+  }
+
+  // Con qué cambiar una canción que no se puede poner: mejor otra canción que se sepa que
+  // tiene fragmento; si no la hay (Apple no contesta), una pregunta de otro tema.
+  function sustituta() {
+    const dentro = new Set();
+    partida.rondas.forEach(function (r) { (r.op || [r.q]).forEach(function (id) { dentro.add(id); }); });
+    if (cambiosDeCancion < MAX_CAMBIOS_CANCION) {
+      const lista = reservas.filter(function (q) { return !dentro.has(q.id) && C && C.lista(q.ap); });
+      if (lista.length) return lista[0];
+    }
+    const libres = banco(ajustes).filter(function (q) { return !q.ap && !dentro.has(q.id); });
+    const nuevas = libres.filter(function (q) { return !usadas.has(q.id); });
+    return barajar(nuevas.length ? nuevas : libres)[0] || null;
+  }
+
+  function cambiarPregunta(nueva) {
+    const r = ronda(), vieja = preguntaActual();
+    usadas.delete(vieja.id);
+    S.soltar(vieja.id, vieja.m);
+    r.q = nueva.id;
+    usadas.add(nueva.id);
+    guardarUsadas();
+    guardarPartida();
+    S.precargar(clavesDeRonda(partida.i));
+    pintarRonda();
+    difundir();
+    if (nueva.ap) {
+      // Otra canción: nadie sabía cuál iba a sonar, así que no hace falta anunciar el cambio.
+      cambiosDeCancion++;
+      sonarCancion();
+      return;
+    }
+    ponerEstado('Esa canción no se puede poner: cambio de pregunta', '');
+    const previas = ['f:sin_cancion', 'f:cat_' + nueva.c];
+    if (nueva.m && nueva.c !== 'instrumentos') previas.push('f:escucha_melodia');
+    narrar(previas, 1800, leerPregunta);
+  }
+
   // «Repetir pregunta»: solo si la lee el presentador, y cuando ha terminado de leerla.
   function pintarReleer() {
-    const cabe = !!partida && fase !== 'votando' && !preguntaActual().m && S.hayVoz();
+    const cabe = !!partida && fase !== 'votando' && !sonora(preguntaActual()) && S.hayVoz();
     $('btn-releer').hidden = !cabe;
     $('btn-releer').disabled = fase !== 'abierta';
   }
 
   // El presentador lee otra vez la pregunta y la cuenta atrás vuelve a empezar.
   function repetirPregunta() {
-    if (fase !== 'abierta' || preguntaActual().m || T.enPausa() || !S.hayVoz()) return;
+    if (fase !== 'abierta' || sonora(preguntaActual()) || T.enPausa() || !S.hayVoz()) return;
     limpiarRonda();
     fase = 'leyendo';
     pintarReleer();
@@ -1187,8 +1323,8 @@
     fase = 'respondiendo';
     quien = j;
     // Lo que ha tardado en pulsar, para el premio al más rápido. No cuentan los retos (no compite
-    // con nadie) ni las melodías (hay que escuchar un rato antes de saberla).
-    if (ronda().tipo !== 'reto' && !preguntaActual().m && tArmado) {
+    // con nadie) ni las melodías y canciones (hay que escuchar un rato antes de saberla).
+    if (ronda().tipo !== 'reto' && !sonora(preguntaActual()) && tArmado) {
       let ms = (performance.now() - tArmado) * T.VEL;
       // Quien juega con su móvil manda lo que tardó allí: así no le perjudica el retraso de la red.
       if (Number.isFinite(msEnSuMovil) && msEnSuMovil >= 0 && msEnSuMovil < ms) ms = msEnSuMovil;
@@ -1480,10 +1616,10 @@
 
     $('panel-rotulo').textContent = cat.nombre + (ENUNCIADO[q.c] ? ' · ' + ENUNCIADO[q.c] : '');
     const texto = $('panel-texto');
-    texto.textContent = q.m ? '' : q.p;
+    texto.textContent = sonora(q) ? '' : q.p;
     texto.className = 'panel-texto' + (q.p.length > 90 ? ' larga' : q.p.length < 40 ? ' corta' : '');
-    texto.hidden = !!q.m;
-    $('panel-melodia').hidden = !q.m;
+    texto.hidden = sonora(q);
+    $('panel-melodia').hidden = !sonora(q);
     $('panel-melodia').classList.remove('sonando');
     $('btn-repetir').hidden = false;
     ponerEstado('Atención', '');
@@ -1615,6 +1751,10 @@
     // El equipo va aparte: en pantallas muy bajas se omite para no ocupar otra línea.
     if (equipo) $('res-puntos').appendChild(crear('span', 'res-equipo', equipo));
     $('res-respuesta').textContent = q.r;
+    // De las canciones, de dónde sale el fragmento (y dónde oírla entera).
+    const enlace = q.ap && C ? C.enlace(q.ap) : '';
+    $('res-apple').hidden = !enlace;
+    if (enlace) $('res-apple').href = enlace; else $('res-apple').removeAttribute('href');
     $('btn-deshacer').hidden = !ultimo;
     $('btn-siguiente').textContent = esUltima() ? 'Ver el podio' : 'Siguiente';
     $('panel-melodia').classList.remove('sonando');
@@ -1847,6 +1987,7 @@
     T.pausar();
     tPausa = performance.now();
     S.suspender();
+    if (C) C.pausar();
     pintarInterruptores();
     abrirCapa('capa-pausa');
     difundir();
@@ -1856,6 +1997,7 @@
     if (!T.enPausa()) return;
     cerrarCapa('capa-pausa');
     S.reanudar();
+    if (C) C.reanudar();
     T.reanudar();
     if (tPausa) { tArmado += performance.now() - tPausa; tPausa = 0; }
     pedirPantallaEncendida();
@@ -2895,6 +3037,7 @@
     $('capa-dialogo').addEventListener('click', function (e) {
       if (e.target === e.currentTarget && cierreDialogo) cierreDialogo(false);
     });
+    $('ayuda-canciones').hidden = !C || !PREGUNTAS.some(function (q) { return q.ap; });
     $('capa-ayuda').addEventListener('click', function (e) {
       if (e.target === e.currentTarget) cerrarCapa('capa-ayuda');
     });

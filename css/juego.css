@@ -1167,6 +1167,17 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
+/* De dónde sale el fragmento de una canción: discreto, en la misma línea que el rótulo. */
+.res-apple {
+  margin-left: 8px;
+  padding: 4px 2px;
+  color: inherit;
+  letter-spacing: 0.04em;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.res-apple[hidden] { display: none; }
 .respuesta strong {
   display: block;
   font-size: clamp(17px, 4.9vw, 22px);

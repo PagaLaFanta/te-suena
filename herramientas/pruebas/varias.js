@@ -99,10 +99,11 @@ const pruebas = {
     await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
     e = await est(p); comprueba(e.ajustes.jugadores.length === 4 && e.ajustes.modo === 'mixto' && e.ajustes.total === 10 && e.ajustes.jugadores[3].nombre === '<b>x</b>', 'ajustes recordados');
     // datos guardados corruptos: arranca igual
+    const temas = await p.evaluate(() => TS_CATEGORIAS.length);
     for (const basura of ['{', 'null', '[]', '"x"', '{"v":1,"jugadores":[1,2],"rondas":[{}],"i":0}', '{"v":1,"jugadores":[{"color":0},{"color":0}],"rondas":[{"tipo":"normal","q":"nope"}],"i":0}', '{"v":1,"jugadores":[{"color":0},{"color":9}],"rondas":[],"i":5}']) {
       await p.evaluate(x => { localStorage.setItem('tesuena.partida.v1', x); localStorage.setItem('tesuena.ajustes.v1', x); localStorage.setItem('tesuena.usadas.v1', x); }, basura);
       await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
-      e = await est(p); comprueba(e.pantalla === 'p-portada' && !e.guardada && e.ajustes.jugadores.length === 4 && e.ajustes.categorias.length === 19, 'arranque con datos corruptos: ' + basura);
+      e = await est(p); comprueba(e.pantalla === 'p-portada' && !e.guardada && e.ajustes.jugadores.length === 4 && e.ajustes.categorias.length === temas, 'arranque con datos corruptos: ' + basura);
     }
     // una partida guardada a falta solo del podio
     await prepara(p, 2, 10, 'familiar'); await clic(p, 'btn-empezar'); await clic(p, 'btn-saltar');
@@ -227,17 +228,21 @@ const pruebas = {
     const viejo = JSON.stringify({ jugadores: [{ color: 0, nombre: 'Ana' }, { color: 2, nombre: '' }], modo: 'mixto', total: 10, categorias: ['economia', 'musica', 'ya_no_existe'] });
     const { p, errores } = await abrir(b, { vel: 40, antes: x => { if (!localStorage.getItem('puesto')) { localStorage.setItem('tesuena.ajustes.v1', x); localStorage.setItem('puesto', '1'); } }, antesArg: viejo });
     let e = await est(p);
-    comprueba(e.ajustes.categorias.join() === ['musica', 'economia'].concat(NUEVOS).join(), 'temas nuevos sin marcar: ' + e.ajustes.categorias);
+    // «Canciones» solo está en la versión web: 20 temas con él y 19 sin él.
+    const canciones = await p.evaluate(() => TS_CATEGORIAS.some(c => c.id === 'canciones'));
+    const temas = canciones ? 20 : 19;
+    comprueba(canciones === await p.evaluate(() => TS_PREGUNTAS.some(q => q.ap)) && canciones === await p.evaluate(() => !!window.TSCanciones), 'tema de canciones a medias');
+    comprueba(e.ajustes.categorias.join() === ['musica'].concat(canciones ? ['canciones'] : [], ['economia'], NUEVOS).join(), 'temas nuevos sin marcar: ' + e.ajustes.categorias);
     comprueba(e.ajustes.jugadores[0].nombre === 'Ana' && e.ajustes.modo === 'mixto' && e.ajustes.total === 10, 'se perdieron los ajustes viejos');
-    comprueba(await p.evaluate(ids => TS_CATEGORIAS.length === 19 && ids.every(id => TS_PREGUNTAS.filter(q => q.c === id && q.d === 'familiar').length >= 9 && TS_PREGUNTAS.filter(q => q.c === id && q.d === 'adultos').length >= 9), NUEVOS), 'algún tema nuevo sin preguntas de las dos dificultades');
+    comprueba(await p.evaluate(ids => TS_CATEGORIAS.length === ids.pop() && ids.every(id => TS_PREGUNTAS.filter(q => q.c === id && q.d === 'familiar').length >= 9 && TS_PREGUNTAS.filter(q => q.c === id && q.d === 'adultos').length >= 9), NUEVOS.concat(canciones ? ['canciones'] : [], [temas])), 'algún tema nuevo sin preguntas de las dos dificultades');
     await clic(p, 'btn-jugar');
-    comprueba(await p.locator('#lista-categorias button').count() === 19, 'faltan temas en la lista');
+    comprueba(await p.locator('#lista-categorias button').count() === temas, 'faltan temas en la lista');
     for (const id of NUEVOS) comprueba(await p.getAttribute('#cat-' + id, 'aria-pressed') === 'true', 'tema nuevo sin marcar: ' + id);
     comprueba(await p.getAttribute('#cat-historia', 'aria-pressed') === 'false', 'se marcó un tema que estaba quitado');
     await clic(p, 'cat-refranes'); await clic(p, 'cat-instrumentos');
     await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
     e = await est(p);
-    comprueba(e.ajustes.categorias.join() === 'musica,economia,videojuegos,cocina,pop,decadas,espana', 'no se recordó lo quitado: ' + e.ajustes.categorias);
+    comprueba(e.ajustes.categorias.join() === (canciones ? 'musica,canciones,economia' : 'musica,economia') + ',videojuegos,cocina,pop,decadas,espana', 'no se recordó lo quitado: ' + e.ajustes.categorias);
     // cada tema nuevo da para una partida él solo y anuncia su nombre
     const sueltos = await p.evaluate(ids => ids.map(id => {
       const a = Object.assign({}, TSJuego.estado().ajustes, { categorias: [id], modo: 'mixto', total: 10 });

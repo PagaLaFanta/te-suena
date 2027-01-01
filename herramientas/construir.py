@@ -92,7 +92,8 @@ for cat in datos['c']:
         p = mp3.get('p/' + q['id']) or b''
         r = mp3.get('r/' + q['id']) or b''
         musical = q.get('clueTipo') == 'audio'
-        if not r or (not p and not musical):
+        cancion = q.get('clueTipo') == 'cancion'
+        if not r or (not p and not musical and not cancion):
             sin_audio.append(q['id'])
         with open(os.path.join(SALIDA, 'audio', 'q', q['id'] + '.mp3'), 'wb') as f:
             f.write(p + r)
@@ -101,6 +102,9 @@ for cat in datos['c']:
         if musical:
             ficha['m'] = q['melodyId']
             assert q['melodyId'] in datos['m'], q['melodyId']
+        if cancion:
+            assert isinstance(q['appleId'], int) and q['appleId'] > 0, q['id']
+            ficha['ap'] = q['appleId']
         preguntas.append(ficha)
 assert len({q['id'] for q in preguntas}) == len(preguntas), 'ids repetidos'
 
@@ -120,6 +124,7 @@ def js(v):
 with open(os.path.join(SALIDA, 'js', 'preguntas.js'), 'w', encoding='utf-8') as f:
     f.write('// Banco de preguntas de ¿Te suena? Archivo generado por construir.py: no editar a mano.\n')
     f.write('// p: pregunta, r: respuesta, c: categoría, d: dificultad, m: melodía,\n')
+    f.write('// ap: canción (número de la pista en el catálogo de Apple Music; ver js/canciones.js),\n')
     f.write('// s: byte donde acaba la pregunta y empieza la respuesta en audio/q/<id>.mp3\n')
     f.write('window.TS_CATEGORIAS = [\n' + ',\n'.join('  ' + js({'id': c['id'], 'nombre': c['nombre'], 'color': c['color']}) for c in datos['c']) + '\n];\n')
     f.write('window.TS_MELODIAS = {\n' + ',\n'.join('  %s: %s' % (js(k), js(dict(grabadas[k], id=k))) for k in datos['m'] if k in grabadas) + '\n};\n')
