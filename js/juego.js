@@ -1111,7 +1111,6 @@
     relojes = [];
     S.callar();
     S.pararMelodia();
-    S.fx.pararRedoble();
     if (C) C.parar();
   }
 
@@ -1730,13 +1729,6 @@
     limpiarRonda();
     fase = 'juzgando';
     pintarJuez(true);
-    // Redoble: la respuesta se descubre con el golpe final. Los botones ya están ahí: si el juez
-    // no quiere esperar, puede marcar antes.
-    const ms = S.fx.redoble();
-    if (ms) {
-      $('juez-respuesta').classList.add('velada');
-      luego(ms, function () { $('juez-respuesta').classList.remove('velada'); });
-    }
   }
 
   function juzgar(acierto) {
@@ -2150,7 +2142,6 @@
     $('juez-quien').textContent = jug.nombre;
     $('juez-guia').textContent = revelada ? '¿Ha acertado?' : 'Responde en voz alta';
     $('juez-respuesta').hidden = !revelada;
-    $('juez-respuesta').classList.remove('velada');
     ponRespuesta('juez-respuesta-texto', 'juez-tambien', q, porArtista());
     $('btn-ver').hidden = revelada;
     $('btn-fallo').hidden = !revelada;
@@ -2449,7 +2440,7 @@
     S.prefs.voz = ajustes.voz;
     S.prefs.efectos = ajustes.efectos;
     // Si se quitan los efectos con la música de la cuenta atrás sonando, se calla.
-    if (!ajustes.efectos) { S.tension.parar(); S.fx.pararRedoble(); }
+    if (!ajustes.efectos) S.tension.parar();
   }
 
   function pausar() {

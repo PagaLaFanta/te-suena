@@ -126,7 +126,7 @@
 
   // Sintonías grabadas con instrumentos reales (audio/x/). Mientras no hayan cargado,
   // o si fallan, suena en su lugar el efecto sintetizado de siempre.
-  const GRABADOS = ['entrada', 'fanfarria', 'acierto', 'fallo', 'listo', 'tension', 'redoble'];
+  const GRABADOS = ['entrada', 'fanfarria', 'acierto', 'fallo', 'listo', 'tension'];
 
   // Hace sonar la grabación si está lista. Devuelve lo que dura en ms, o 0 si no la hay.
   function grabado(nombre) {
@@ -137,17 +137,6 @@
     fuente.connect(canalFx);
     fuente.start();
     return Math.round(buf.duration * 1000);
-  }
-
-  // Redoble antes de descubrir la respuesta: un redoble de caja que acaba en un golpe.
-  const REDOBLE_GOLPE_MS = 900;   // cuándo cae el golpe final, desde que empieza
-  let redoble = null;
-
-  function pararRedoble() {
-    if (!redoble) return;
-    const r = redoble;
-    redoble = null;
-    apagar(r, 0.06);
   }
 
   // Apaga enseguida, sin chasquido, algo que está sonando ({ fuente, gana }).
@@ -206,16 +195,6 @@
   }
 
   const fx = {
-    // Devuelve cuánto falta (ms) para el golpe final, o 0 si no hay redoble que tocar.
-    redoble: function () {
-      pararRedoble();
-      const r = sonar('redoble', 1, 0);
-      if (!r) return 0;
-      r.fuente.onended = function () { if (redoble === r) redoble = null; };
-      redoble = r;
-      return REDOBLE_GOLPE_MS;
-    },
-    pararRedoble: pararRedoble,
     toque: function () {
       efecto(function (t) { nota(880, t, 0.05, { tipo: 'triangle', vol: 0.06 }); });
     },

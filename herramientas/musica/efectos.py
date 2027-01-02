@@ -1,7 +1,7 @@
-"""Música original del juego escrita nota a nota: la tensión de la cuenta atrás y el redoble.
+"""Música original del juego escrita nota a nota: la tensión de la cuenta atrás.
 
 «python musica.py componer_efectos» las pasa a mid/x_<id>.mid y
-«python musica.py grabar <juego> x_tension x_redoble» las graba en audio/x/<id>.mp3.
+«python musica.py grabar <juego> x_tension» las graba en audio/x/<id>.mp3.
 
 Las notas se escriben como en instrumentos.py («nota:duración@fuerza», la duración en negras),
 pero aquí cada voz es un diccionario, con su instrumento:
@@ -20,10 +20,9 @@ De cada pieza, además de bpm, sala y reverb (como en obras.py), se dice cómo s
 El MP3 sale 0,45 dB más bajo que lo que se pide aquí (el codificador atenúa un 5 %): los niveles
 de abajo ya lo tienen en cuenta.
 """
-from obras import GUITARRA, TIMBAL, CUERDAS, TROMPETA, PERCUSION
+from obras import GUITARRA, TIMBAL, CUERDAS
 
 MARIMBA, BAJO, TREMOLO = 12, 32, 44
-CAJA, CAJA_2, BOMBO, PLATO = 38, 40, 36, 49
 
 
 def veces(n, texto):
@@ -86,45 +85,4 @@ TENSION = dict(bpm=120, entrada=0.1, cola=0, fundido=0.1, sala=45, reverb=(0.55,
 ])
 
 
-# ---------------------------------------------------------------------------------------------
-# redoble: 1,6 s a 60, así que aquí las duraciones son segundos. Un redoble de caja que crece
-# durante 0,90 s sobre un trémolo de timbal en sol y, en el 0,90, el golpe: plato, bombo, caja,
-# timbal en do y un sol-do-sol seco de trompetas (sin tercera: ni alegre ni triste, que la
-# respuesta todavía no se ha juzgado). Después el plato se apaga solo.
-# La batería es la «Power» del banco: sus cajas tienen más cuerpo por encima de 300 Hz (lo que
-# da el altavoz de un móvil) y cada golpe enlaza mejor con el siguiente. El timbal y el bombo
-# van bajos: son el refuerzo para altavoces mejores.
-# ---------------------------------------------------------------------------------------------
-POWER = 16
-GOLPE = 0.888       # el golpe se escribe 12 ms antes: es lo que tardan en abrirse sus sonidos
-# Para que suene a redoble y no a metralleta, ningún golpe es igual al anterior: estas tablas
-# desvían un poco el momento (en milésimas de segundo) y la fuerza de cada uno.
-DESVIO = [0, 2, -3, 1, -1, 3, -2, 0, 2, -1, 1, -3, 3, 0, -2, 1, -1]
-MATIZ = [2, -2, 1, -3, 3, -1, 0, -3, 1, -2, 3, -1, -2, 1, -3, 2, 0, -1, 2]
-
-
-def redoble(nota, largo, cuantos, de, a, curva=1.3, salto=0):
-    """«cuantos» golpes seguidos en «largo» segundos, de la fuerza «de» a la fuerza «a»."""
-    cuando = [round(largo * k / cuantos + (DESVIO[(k + salto) % len(DESVIO)] / 1000 if k else 0), 4) for k in range(cuantos)]
-    fuerza = [de + (a - de) * (k / (cuantos - 1)) ** curva + MATIZ[(k + 2 * salto) % len(MATIZ)] for k in range(cuantos)]
-    return ' '.join('%s:%.4f@%d' % (nota, sig - t, f) for t, sig, f in zip(cuando, cuando[1:] + [largo], fuerza))
-
-
-def percusion(fuerza, notas, resuena=0.4):
-    return dict(prog=PERCUSION, bateria=POWER, fuerza=fuerza, resuena=resuena, notas=notas)
-
-
-# Grabado: el golpe cae en 0,90 s con un pico de 0,70.
-REDOBLE = dict(bpm=60, entrada=0.05, cola=0, fundido=0.6, sala=70, reverb=(0.7, 0.35, 0.8, 0.7), pico=0.715, voces=[
-    # el redoble: 26 golpes (29 por segundo) en dos cajas a la vez, cada una con sus desvíos, y el timbal
-    percusion(100, redoble(CAJA_2, GOLPE, 26, 68, 114) + ' %d:%g@127' % (CAJA_2, 1.6 - GOLPE)),
-    percusion(100, redoble(CAJA, GOLPE, 26, 40, 74, salto=5) + ' %d:%g@112' % (CAJA, 1.6 - GOLPE)),
-    dict(prog=TIMBAL, fuerza=100, resuena=0.5, notas=redoble('g2', GOLPE, 15, 44, 74, salto=3) + ' c3:%g@100' % (1.6 - GOLPE)),
-    # el golpe (las cajas y el timbal lo dan con su última nota)
-    percusion(98, 'r:%g %d:%g' % (GOLPE, BOMBO, 1.6 - GOLPE)),
-    percusion(116, 'r:%g %d:%g' % (GOLPE, PLATO, 1.6 - GOLPE), resuena=0.7),
-    dict(prog=TROMPETA, fuerza=118, notas='r:%g g4+c5+g5:0.16 r:%g' % (GOLPE, 1.44 - GOLPE)),
-])
-
-
-EFECTOS = {'tension': TENSION, 'redoble': REDOBLE}
+EFECTOS = {'tension': TENSION}

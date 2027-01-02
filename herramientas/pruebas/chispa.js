@@ -1,5 +1,4 @@
-// El presentador comenta la partida, música de tensión en la cuenta atrás, redoble antes de la
-// respuesta y premios nuevos:  node chispa.js <comentarios|flojos|partida|musica|premios>
+// El presentador comenta la partida, música de tensión en la cuenta atrás y premios nuevos:  node chispa.js <comentarios|flojos|partida|musica|premios>
 // (TS_SIN_AUDIO=1: mientras no estén las grabaciones, las pone de pega para probar la lógica)
 const { navegador, abrir, est, espera, pulsa, clic, prepara, comprueba } = require('./comun');
 const cual = process.argv[2] || 'comentarios';
@@ -10,7 +9,7 @@ const GRUPOS = { ok: 5, mal: 4, nadie: 2, reto_ok: 2, reto_mal: 2, duelo_ok: 2, 
   empate_cabeza: 2, reflejos: 2, prisas: 2, animo: 2, callados: 2, rojos: 2, mitad: 2, apretado: 2, escapada: 2 };
 const NUEVAS = Object.entries(GRUPOS).flatMap(([g, n]) => Array.from({ length: n }, (_, k) => g + '_' + (k + 1))).concat(['tiempo', 'premio_punteria', 'premio_nervioso', 'premio_prudente']);
 const abre = async (b, o = {}) => {
-  const x = await abrir(b, Object.assign({ vel: 8 }, o, PEGA ? { ruta: p => p.route(/audio\/x\/(tension|redoble)\.mp3/, r => r.fulfill({ path: '/home/user/te-suena/audio/x/fanfarria.mp3', contentType: 'audio/mpeg' })) } : {}));
+  const x = await abrir(b, Object.assign({ vel: 8 }, o, PEGA ? { ruta: p => p.route(/audio\/x\/tension\.mp3/, r => r.fulfill({ path: '/home/user/te-suena/audio/x/fanfarria.mp3', contentType: 'audio/mpeg' })) } : {}));
   if (PEGA) await x.p.evaluate(ks => { ks.forEach(k => { TS_FRASES[k] = TS_FRASES[k] || TS_FRASES.correcto; }); TS_CATEGORIAS.forEach(c => { TS_FRASES['premio_experto_' + c.id] = TS_FRASES['premio_experto_' + c.id] || TS_FRASES.premios; }); }, NUEVAS);
   await x.p.evaluate(() => { window.__dicho = []; const o = TSSonido.decir; TSSonido.decir = function (c, f) { window.__dicho.push(c.join(' ')); return o.call(TSSonido, c, f); }; });
   return x;
@@ -206,18 +205,18 @@ const pruebas = {
     comprueba(x.errores.length === 0, 'errores: ' + x.errores.join(' | '));
   },
 
-  // Música de tensión en las cuentas atrás (no al votar ni con una canción sonando) y redoble antes de la respuesta.
+  // Música de tensión en las cuentas atrás (no al votar ni con una canción sonando). La respuesta sale al instante, sin redoble.
   async musica(b) {
     const x = await abre(b, { vel: 3 }); const p = x.p;
     await p.evaluate(() => {
       window.__son = [];
-      const t = TSSonido.tension, e = t.empezar, pa = t.parar, r = TSSonido.fx.redoble;
+      const t = TSSonido.tension, e = t.empezar;
       t.empezar = function (s) { const ok = e.call(t, s); window.__son.push('tension ' + s + ' ' + ok); return ok; };
-      TSSonido.fx.redoble = function () { const ms = r.call(TSSonido.fx); window.__son.push('redoble ' + ms); return ms; };
     });
     const son = () => p.evaluate(() => window.__son.splice(0).join(' | '));
     const suena = () => p.evaluate(() => TSSonido.tension.sonando());
-    const velada = () => p.evaluate(() => document.getElementById('juez-respuesta').classList.contains('velada'));
+    // la respuesta se lee nada más tocar «Ver la respuesta»
+    const respuesta = () => p.evaluate(() => { const c = document.getElementById('juez-respuesta'), t = document.getElementById('juez-respuesta-texto'), e = getComputedStyle(t); return !c.hidden && t.textContent.trim().length > 0 && e.filter === 'none' && e.opacity === '1' && !document.getElementById('btn-acierto').hidden && !document.getElementById('btn-fallo').hidden && typeof TSSonido.fx.redoble === 'undefined'; });
     await prepara(p, 3, 10, 'mixto'); await temas(p, ['cultura', 'ciencia', 'musica']);
     await clic(p, 'btn-empezar');
     await espera(p, () => TSJuego.estado().fase === 'entrada');
@@ -243,19 +242,17 @@ const pruebas = {
     await espera(p, () => window.__son.length > 0, null, 20000);
     comprueba(await son() === 'tension 10 true' && await suena(), 'cuenta de responder sin música');
     await clic(p, 'btn-ver');
-    comprueba(!(await suena()) && await son() === 'redoble 900', 'al ver la respuesta: música parada y redoble');
-    let e = await est(p); comprueba(e.fase === 'juzgando', 'fase con el redoble: ' + e.fase);
-    comprueba(await velada() && await p.evaluate(() => !document.getElementById('btn-acierto').hidden && !document.getElementById('btn-fallo').hidden && !document.getElementById('juez-respuesta').hidden), 'la respuesta no espera velada al golpe, o faltan los botones');
-    await espera(p, () => !document.getElementById('juez-respuesta').classList.contains('velada'), null, 5000);
+    comprueba(!(await suena()) && await son() === '', 'al ver la respuesta la música sigue');
+    let e = await est(p); comprueba(e.fase === 'juzgando', 'fase al ver la respuesta: ' + e.fase);
+    comprueba(await respuesta(), 'la respuesta no se lee al instante');
     await clic(p, 'btn-acierto'); await clic(p, 'btn-siguiente');
 
-    // 1) el juez no espera al golpe: marca antes y el redoble se corta; al deshacer, la respuesta se ve ya
+    // 1) marcar, deshacer y volver a marcar: la respuesta sigue a la vista
     await armado(); await pulsa(p, 1); await espera(p, () => TSJuego.estado().fase === 'respondiendo' && TSSonido.tension.sonando(), null, 20000);
-    await clic(p, 'btn-ver'); comprueba(await velada(), 'velada (2)');
-    await clic(p, 'btn-fallo'); e = await est(p); comprueba(e.fase === 'resultado' && e.partida.jugadores[1].puntos === -100, 'marcar antes del golpe: ' + e.fase);
+    await clic(p, 'btn-ver'); comprueba(await respuesta(), 'respuesta (2)');
+    await clic(p, 'btn-fallo'); e = await est(p); comprueba(e.fase === 'resultado' && e.partida.jugadores[1].puntos === -100, 'marcar: ' + e.fase);
     await clic(p, 'btn-deshacer');
-    comprueba(!(await velada()) && await p.evaluate(() => !document.getElementById('juez-respuesta').hidden), 'al deshacer la respuesta sale velada');
-    await dormirJuego(600); comprueba(!(await velada()) && (await est(p)).fase === 'juzgando', 'el golpe del redoble cortado hizo algo');
+    comprueba(await respuesta() && (await est(p)).fase === 'juzgando', 'al deshacer no se ve la respuesta');
     await clic(p, 'btn-acierto'); await son(); await clic(p, 'btn-siguiente');
 
     // 2) melodía: mientras suena no hay música de fondo; al responder, sí
@@ -263,10 +260,10 @@ const pruebas = {
     comprueba(await son() === '' && !(await suena()), 'música de tensión encima de la melodía');
     await pulsa(p, 2); await espera(p, () => window.__son.length > 0, null, 20000);
     comprueba(await son() === 'tension 10 true', 'cuenta de responder tras la melodía');
-    // se quitan los efectos en la pausa: la música se calla y ya no hay redoble ni espera
+    // se quitan los efectos en la pausa: la música se calla
     await clic(p, 'btn-pausa'); await clic(p, 'int-efectos'); comprueba(!(await suena()), 'sin efectos sigue la música'); await clic(p, 'btn-reanudar');
     await clic(p, 'btn-ver');
-    comprueba(await son() === 'redoble 0' && !(await velada()), 'sin efectos hay redoble o se vela la respuesta');
+    comprueba(await son() === '' && await respuesta(), 'sin efectos: ' + await son());
     await clic(p, 'btn-acierto'); await clic(p, 'btn-siguiente');
     await espera(p, () => TSJuego.estado().fase === 'votando');
     await clic(p, 'btn-pausa'); await clic(p, 'int-efectos'); await clic(p, 'btn-reanudar');

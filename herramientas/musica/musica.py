@@ -6,7 +6,7 @@
   python musica.py componer [id ...]
         -> herramientas/musica/mid/inst_<id>.mid  (las frases de «¿Qué instrumento suena?», de instrumentos.py)
   python musica.py componer_efectos [id ...]
-        -> herramientas/musica/mid/x_<id>.mid  (la tensión de la cuenta atrás y el redoble, de efectos.py)
+        -> herramientas/musica/mid/x_<id>.mid  (la tensión de la cuenta atrás, de efectos.py)
   python musica.py grabar <dir del juego> [id ...]
         -> <juego>/audio/m/<id>.mp3 y herramientas/musica/melodias.json
            (las sintonías y efectos, que aquí se llaman x_<nombre>, van a <juego>/audio/x/<nombre>.mp3)

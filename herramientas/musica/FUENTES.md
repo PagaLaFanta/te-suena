@@ -51,8 +51,8 @@ se comparten con esa misma licencia y con este crédito
 - `cabalgata_valquirias` (Wagner, La valquiria): el tema de las trompas con un acompañamiento
   sencillo, en `partituras/valquirias.ly`.
 - Sintonías y efectos (`audio/x/`): música original del juego, en `partituras/efectos.ly`.
-- Música de tensión de la cuenta atrás y redoble de «Ver la respuesta» (`audio/x/tension.mp3` y
-  `audio/x/redoble.mp3`): música original del juego, escrita nota a nota en `efectos.py`. No cita
+- Música de tensión de la cuenta atrás (`audio/x/tension.mp3`): música original del juego,
+  escrita nota a nota en `efectos.py`. No cita
   ni imita ninguna sintonía conocida.
 - Tema «¿Qué instrumento suena?» (`audio/m/inst_*.mp3`): frases cortas originales del juego, una
   por instrumento, escritas nota a nota en `instrumentos.py`.
@@ -63,11 +63,11 @@ se comparten con esa misma licencia y con este crédito
    (Los MIDI completos salen de compilar con LilyPond las partituras de arriba; solo hace falta para
    cambiar un fragmento.)
 2. `python musica.py componer` pasa las frases de `instrumentos.py` a `mid/inst_*.mid`.
-3. `python musica.py componer_efectos` pasa la música de tensión y el redoble de `efectos.py` a
-   `mid/x_tension.mid` y `mid/x_redoble.mid`.
+3. `python musica.py componer_efectos` pasa la música de tensión de `efectos.py` a
+   `mid/x_tension.mid`.
 4. `python musica.py grabar <carpeta del juego>` graba `audio/m/*.mp3` y `audio/x/*.mp3`, y escribe
    `melodias.json`, que `construir.py` copia al juego. Con nombres detrás graba solo esos:
-   `python musica.py grabar <carpeta del juego> x_tension x_redoble`.
+   `python musica.py grabar <carpeta del juego> x_tension`.
 
 Hace falta: Python con `mido`, `numpy` y `soundfile`; `fluidsynth`; el banco `FluidR3_GM.sf2`
 (en Debian/Ubuntu, paquete `fluid-soundfont-gm`) y `ffmpeg`.
