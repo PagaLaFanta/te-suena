@@ -1435,7 +1435,6 @@ const QUESTIONS = {
     { pista: "¿Qué ballet de Stravinski provocó un escándalo en su estreno en París en 1913?", respuesta: "La consagración de la primavera", dificultad: "adultos" },
     { pista: "¿Qué obra religiosa dejó sin terminar Mozart al morir en 1791?", respuesta: "El Réquiem", dificultad: "adultos" },
     { pista: "¿Cómo se llama la emigración de Mahoma de La Meca a Medina, con la que empieza el calendario musulmán?", respuesta: "La hégira", dificultad: "adultos" },
-    { pista: "¿Qué fiesta judía de ocho días se celebra encendiendo cada noche una vela más de un candelabro?", respuesta: "Janucá", dificultad: "adultos" },
     { pista: "¿Qué religión tradicional de Japón rinde culto a unos espíritus llamados kami?", respuesta: "El sintoísmo", dificultad: "adultos" },
     { pista: "¿Cuál de los cuatro evangelistas se representa con un león alado?", respuesta: "San Marcos", dificultad: "adultos" },
     { pista: "¿Qué arquitecto levantó en el siglo quince la gran cúpula de la catedral de Florencia?", respuesta: "Filippo Brunelleschi", dificultad: "adultos", vozR: "Filipo Bruneleski" },
