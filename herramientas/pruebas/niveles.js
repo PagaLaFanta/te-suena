@@ -129,7 +129,9 @@ const ENTRAN = { 1: [1], 2: [1, 2], 3: [2, 3], 4: [2, 3] };   // qué niveles de
   await espera(p, () => TSJuego.estado().fase === 'entrada' || TSJuego.estado().fase === 'votando');
   const partida = await p.evaluate(() => { const porId = new Map(TS_PREGUNTAS.map(q => [q.id, q])); return TSJuego.estado().partida.rondas.map(r => (r.op || [r.q]).map(id => porId.get(id).n)); });
   comprueba(partida.length === 10 && partida.every(v => v.every(n => n >= 2)), 'la partida: ' + JSON.stringify(partida));
-  if (!SIN_DATOS) comprueba(partida.flat().filter(n => n === 3).length >= partida.flat().length * 0.5, 'pocas difíciles en la partida: ' + JSON.stringify(partida));
+  // (la proporción ya se ha medido arriba con muchas partidas; en una sola de diez rondas baila: de cada
+  // doscientas, una sale con solo tres difíciles)
+  if (!SIN_DATOS) comprueba(partida.flat().filter(n => n === 3).length >= partida.flat().length * 0.25, 'pocas difíciles en la partida: ' + JSON.stringify(partida));
   comprueba(await p.evaluate(() => { const li = document.getElementById('ayuda-nivel'); return !li.hidden && /Expertos/.test(li.textContent) && /Fácil/.test(li.textContent); }), 'la ayuda no lo cuenta');
   comprueba(x.errores.length === 0, 'errores: ' + x.errores.join(' | '));
   console.log('OK niveles', [1, 2, 3, 4].map(n => cuantas[n]).join(' / '));
