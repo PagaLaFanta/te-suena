@@ -413,6 +413,9 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   background: var(--bombilla);
   color: #2a1c00;
 }
+/* Cuatro opciones en una fila: letra algo más pequeña en los móviles estrechos. */
+.segmentos-cuatro { gap: 4px; }
+.segmentos-cuatro button { padding: 8px 2px; font-size: clamp(12.5px, 3.7vw, 15px); }
 .bloque .nota { text-align: left; }
 
 .fila-enlaces {
@@ -451,6 +454,9 @@ h1:focus-visible, h2:focus-visible, p:focus-visible { outline: none; }
   opacity: 0.6;
 }
 .ficha[aria-pressed="false"]::before { background: var(--telon-3); }
+/* Tema sin preguntas en el nivel elegido. */
+.ficha:disabled { border-style: dashed; border-color: var(--telon-3); background: transparent; color: var(--humo); opacity: 0.4; text-decoration: line-through; }
+.ficha:disabled::before { background: var(--telon-3); }
 
 .pie-fijo {
   display: flex;

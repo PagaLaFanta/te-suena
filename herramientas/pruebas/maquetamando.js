@@ -56,7 +56,7 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
     await hasta(H.p, () => TSJuego.estado().remotos.length === 1);
     if (EQ) { await clic(H.p, 'equipos-si'); if (EQ === 'equipos4') for (const c of ['verde', 'naranja', 'turquesa']) if (await H.p.locator('#equipo-' + c).count()) await clic(H.p, 'equipo-' + c); await hasta(M.p, () => document.getElementById('mando-aviso').textContent.includes('en el equipo')); }
     await revisa('sala');
-    await clic(H.p, 'modo-mixto'); await clic(H.p, 'total-10'); await clic(H.p, 'btn-empezar');
+    await clic(H.p, 'nivel-2'); await clic(H.p, 'total-10'); await clic(H.p, 'btn-empezar');
     await hasta(H.p, () => TSJuego.estado().fase === 'entrada');
     await H.p.evaluate(j => { window.__retado = j; }, EQ ? 3 : 0);   // por equipos, el reto es para un rival de este móvil
     await H.p.evaluate(() => {
@@ -68,7 +68,9 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
     // tras la melodía, una foto (si las hay): la de respuesta y crédito más largos
     const hayFotos = await H.p.evaluate(() => {
       const fotos = TS_PREGUNTAS.filter(q => q.f), ocupa = q => q.r.length + q.fc[0].length + q.fc[1].length; if (!fotos.length) return false;
-      TSJuego.estado().partida.rondas[4] = { tipo: 'normal', q: fotos.reduce((a, q) => ocupa(q) > ocupa(a) ? q : a).id }; return true;
+      const pa = TSJuego.estado().partida; pa.rondas[4] = { tipo: 'normal', q: fotos.reduce((a, q) => ocupa(q) > ocupa(a) ? q : a).id };
+      // (y después, una de texto para todos: que no toque por azar otra foto)
+      const ya = new Set(pa.rondas.map(r => r.q)); pa.rondas[5] = { tipo: 'normal', q: TS_PREGUNTAS.find(q => !ya.has(q.id) && !q.f && !q.m && !q.ap).id }; return true;
     });
     await revisa('entrada');
     await clic(H.p, 'btn-saltar');
@@ -117,4 +119,4 @@ const N = Number(process.argv[5] || 5);   // jugadores: de 5 a 8
   console.log(problemas.length ? 'PROBLEMAS ' + problemas.length + '\n' + problemas.join('\n') : 'OK maquetamando ' + TAM.length + ' tamaños' + (EQ ? ' ' + EQ : '') + ' ' + N + ' jugadores');
   await b.close();
   if (problemas.length) process.exit(1);
-})().catch(e => { console.error('FALLO maquetamando', e.message.split('\n').slice(0, 3).join(' ')); process.exit(1); });
+})().catch(e => { console.error('FALLO maquetamando', e.message.split('\n').slice(0, 3).join(' '), (String(e.stack).match(/maquetamando\.js:\d+/g) || []).join(' ')); process.exit(1); });

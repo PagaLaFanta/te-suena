@@ -79,7 +79,7 @@ let depura = async () => '';
   e = await est(H.p); comprueba(e.ajustes.jugadores.map(j => j.color).join() === '0,1,2,4', 'jugadores tras quitar: ' + e.ajustes.jugadores.map(j => j.color));
   await hasta(P1.p, () => TSJuego.estado().vista.jugadores.length === 4);
   // --- empieza la partida ---
-  await clic(H.p, 'modo-mixto'); await clic(H.p, 'total-10'); await clic(H.p, 'btn-empezar');
+  await clic(H.p, 'nivel-2'); await clic(H.p, 'total-10'); await clic(H.p, 'btn-empezar');
   await hasta(P1.p, () => TSJuego.estado().vista.etapa === 'jugando');
   m = await mando(P1.p); comprueba(m.off && m.aviso === 'Empieza la partida', 'mando en la entrada: ' + JSON.stringify(m));
   await clic(H.p, 'btn-saltar');
@@ -294,7 +294,7 @@ let depura = async () => '';
   const S = await abrir(b, { vel: 30, antes: () => { window.TS_PRUEBA.servidores = ['ws://127.0.0.1:9', 'ws://127.0.0.1:10']; }, ignorar: /WebSocket/ });
   await clic(S.p, 'btn-jugar');
   comprueba((await S.p.textContent('#sala-texto')).startsWith('Abriendo la sala'), 'texto sin servidores: ' + await S.p.textContent('#sala-texto'));
-  await clic(S.p, 'modo-mixto'); await clic(S.p, 'btn-empezar'); await clic(S.p, 'btn-saltar');
+  await clic(S.p, 'nivel-2'); await clic(S.p, 'btn-empezar'); await clic(S.p, 'btn-saltar');
   await hasta(S.p, () => TSJuego.estado().armado, null, 15000); await pulsa(S.p, (() => 0)());
   e = await est(S.p); comprueba(e.fase === 'respondiendo' || e.partida.rondas[0].tipo !== 'normal', 'sin servidores no se puede jugar en local');
   comprueba(S.errores.length === 0, 'errores sin servidores: ' + S.errores.join(' | '));

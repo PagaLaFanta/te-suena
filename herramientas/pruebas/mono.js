@@ -62,7 +62,7 @@ const FASES = [null, 'entrada', 'votando', 'leyendo', 'abierta', 'respondiendo',
   e = await est(p);
   if (e.pantalla === 'p-portada') { if (e.guardada) await clic(p, 'btn-continuar'); else { await clic(p, 'btn-jugar'); } }
   e = await est(p);
-  if (e.pantalla === 'p-ajustes') { await clic(p, 'btn-cat-todas'); await clic(p, 'modo-mixto'); if (e.ajustes.equipos) await clic(p, 'btn-mezclar'); await clic(p, 'btn-empezar'); }
+  if (e.pantalla === 'p-ajustes') { await clic(p, 'btn-cat-todas'); await clic(p, 'nivel-2'); if (e.ajustes.equipos) await clic(p, 'btn-mezclar'); await clic(p, 'btn-empezar'); }
   e = await est(p); comprueba(e.pantalla === 'p-juego' || e.pantalla === 'p-final', 'no se pudo volver a jugar: ' + e.pantalla);
   for (let k = 0; k < 260 && (await est(p)).pantalla !== 'p-final'; k++) {
     await enFase(p, FASES.slice(1), 20000);

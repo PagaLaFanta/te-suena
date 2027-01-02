@@ -1,8 +1,9 @@
 // Prepara una copia del juego con la voz agrupada: varias preguntas por archivo.
 //
-// Uso: node empaquetar.js <carpeta del juego> <carpeta de salida> [preguntas por archivo = 4]
+// Uso: node empaquetar.js <carpeta del juego> <carpeta de salida> [preguntas por archivo = 8]
 //
-// Hace falta donde hay un tope de archivos (la versión que vive dentro de Claude admite 512).
+// Hace falta donde hay un tope de archivos (la versión que vive dentro de Claude admite 512:
+// a ocho preguntas de texto por archivo caben unas tres mil doscientas).
 // La copia lleva audio/k/<n>.mp3 en lugar de audio/q/<id>.mp3, y en js/preguntas.js cada
 // pregunta gana el campo "k": [número de paquete, primer byte, longitud]. Las fotos van en
 // láminas: varias fotos juntas en una sola imagen, img/k/<n>.webp, en lugar de una por archivo
@@ -16,7 +17,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const [origen, destino] = process.argv.slice(2, 4).map(p => path.resolve(p));
-const porPaquete = Number(process.argv[4] || 4);
+const porPaquete = Number(process.argv[4] || 8);
 const VOCES_DE_FOTO = 16;   // respuestas de preguntas con foto por archivo de voz
 const FOTOS = 8;            // fotos por lámina
 if (!origen || !destino || !(porPaquete >= 1)) { console.error('Uso: node empaquetar.js <juego> <salida> [n]'); process.exit(2); }

@@ -41,7 +41,7 @@ const pruebas = {
     await prepara(p, 4, 16, 'mixto');
     // --- el plan de la partida ---
     const planes = await p.evaluate(() => {
-      const cat = Object.fromEntries(TS_PREGUNTAS.map(q => [q.id, q.c])); const dif = Object.fromEntries(TS_PREGUNTAS.map(q => [q.id, q.n ? (q.n >= 2 ? 'adultos' : 'familiar') : q.d]));
+      const cat = Object.fromEntries(TS_PREGUNTAS.map(q => [q.id, q.c])); const dif = Object.fromEntries(TS_PREGUNTAS.map(q => [q.id, q.n >= 2 ? 'adultos' : 'familiar']));
       const a = TSJuego.estado().ajustes; const malos = []; let retos = 0, dificiles = 0, extras = 0;
       for (let v = 0; v < 40; v++) {
         const plan = TSJuego.planificar(Object.assign({}, a, { total: [10, 16, 24][v % 3] }));
@@ -415,7 +415,7 @@ const pruebas = {
     // --- la partida ---
     await p.evaluate(() => { const js = TSJuego.estado().ajustes.jugadores; [0, 1, 0, 1, 0].forEach((e, k) => { if (js[k].eq !== e) document.getElementById('equipo-' + ['amarillo', 'verde', 'azul', 'rojo', 'morado'][js[k].color]).click(); }); });
     a = await lista(); comprueba(a.eq === '01010', 'reparto para la partida: ' + a.eq);
-    await clic(p, 'modo-mixto'); await clic(p, 'total-10'); await clic(p, 'btn-empezar');
+    await clic(p, 'nivel-2'); await clic(p, 'total-10'); await clic(p, 'btn-empezar');
     await espera(p, () => TSJuego.estado().fase === 'entrada');
     await espera(p, () => window.__dicho.length > 0, null, 10000);
     comprueba((await dicho(p)).slice(-1)[0] === 'f:bienvenida f:equipos', 'no anunció los equipos: ' + (await dicho(p)).slice(-1));

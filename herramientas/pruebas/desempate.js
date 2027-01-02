@@ -18,8 +18,10 @@ const empezar = async (p, n) => {
   await clic(p, 'btn-empezar'); await espera(p, () => TSJuego.estado().fase === 'entrada');
   const plan = await acortar(p, n); await clic(p, 'btn-saltar'); return plan;
 };
-const armado = p => espera(p, () => TSJuego.estado().armado, null, 30000);
-const juega = async (p, j, acierto) => { await armado(p); await pulsa(p, j); comprueba((await est(p)).quien === j, 'no pulsó ' + j); await clic(p, 'btn-ver'); await clic(p, acierto ? 'btn-acierto' : 'btn-fallo'); };
+// (con móviles en la sala, en la pantalla que lleva la partida se puede pulsar un instante después de avisarles,
+// y quién ha pulsado se decide un instante después de pulsar)
+const armado = p => espera(p, () => TSJuego.estado().armadoAqui, null, 30000);
+const juega = async (p, j, acierto) => { await armado(p); await pulsa(p, j); await espera(p, () => TSJuego.estado().fase === 'respondiendo'); comprueba((await est(p)).quien === j, 'no pulsó ' + j); await clic(p, 'btn-ver'); await clic(p, acierto ? 'btn-acierto' : 'btn-fallo'); };
 const nadie = async p => { await espera(p, () => ['leyendo', 'abierta'].includes(TSJuego.estado().fase)); await clic(p, 'btn-nadie'); await espera(p, () => TSJuego.estado().fase === 'resultado'); };
 const foto = p => p.evaluate(() => {
   const e = TSJuego.estado(), pa = e.partida, r = pa.rondas[pa.i], t = id => document.getElementById(id).textContent;
@@ -161,7 +163,7 @@ const pruebas = {
       await hasta(m.p, () => TSJuego.estado().pantalla === 'p-mando');
     }
     await hasta(H.p, () => TSJuego.estado().remotos.length === 2);
-    await clic(H.p, 'modo-mixto'); await clic(H.p, 'total-10');
+    await clic(H.p, 'nivel-2'); await clic(H.p, 'total-10');
     await empezar(H.p, 2);
     const js = (await est(H.p)).partida.jugadores.map(j => j.nombre);
     const ana = js.indexOf('Ana'), luis = js.indexOf('Luis'), otro = js.findIndex(n => n !== 'Ana' && n !== 'Luis');

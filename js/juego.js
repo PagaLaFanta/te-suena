@@ -9,6 +9,8 @@
   const S = window.TSSonido;
   const T = window.TSTiempo;
   const PREGUNTAS = window.TS_PREGUNTAS || [];
+  // (una pregunta sin nivel se toma por fácil o media, según su dificultad de antes)
+  PREGUNTAS.forEach(function (q) { if (!q.n) q.n = q.d === 'familiar' ? 1 : 2; });
   const CATEGORIAS = window.TS_CATEGORIAS || [];
   const MELODIAS = window.TS_MELODIAS || {};
   const F = window.TSFotos || null;       // las fotos del tema «Fotos»
@@ -60,33 +62,40 @@
   const FOTO_MS = 12000;        // lo que tarda una foto en verse nítida
   const FOTO_PASO_MS = 100;     // cada cuánto se aclara un poco
   const FOTO_ESPERA_MS = 6000;  // lo que se espera a que cargue una foto antes de cambiar de pregunta
+  const FOTO_MOVILES_MS = 2500; // lo más que se espera a que los móviles tengan cargada la foto
+  // Con móviles, para que nadie pulse con ventaja (tampoco quien lleva la partida):
+  const RETARDO_SUPUESTO_MS = 300;   // ida y vuelta con un móvil del que aún no hay medida
+  const RETARDO_MAX_MS = 1500;       // a un móvil con peor conexión que esto no se le espera más
+  const ADELANTO_MAX_MS = 350;       // lo más que espera esta pantalla a que los móviles sepan que ya se puede pulsar
+  const MARGEN_PULSO_MS = 120;       // holgura al esperar las pulsaciones que aún vienen de camino
   const GUARDA_MS = 450;        // tras cambiar de panel se ignoran toques de rebote
   const MIN_JUGADORES = 2;
   const MAX_JUGADORES = COLORES.length;
   const MIN_PREGUNTAS = 5;
   const MAX_NOMBRE = 12;
   const TOTALES = [10, 16, 24];
-  const MODOS = ['familiar', 'adultos', 'mixto'];
   const TEXTO_ESPERAR = {
     si: 'Los pulsadores se activan, con un aviso, cuando el presentador termina de leer.',
     no: 'Se puede pulsar mientras el presentador lee, para adelantarse a los demás.',
   };
-  // Las fotos y la música (canciones, bandas sonoras, clásica) llevan nivel: 1, las que reconoce
-  // casi todo el mundo; 2, las de dificultad media; 3, las difíciles. Se juega hasta el nivel elegido.
-  const NIVELES = [1, 2, 3];
+  // Cada pregunta lleva un nivel: 1, fácil (la sabe casi todo el mundo); 2, media (cultura general
+  // de un adulto); 3, difícil (solo quien sabe bastante del tema). Y la partida se juega a uno de
+  // cuatro niveles: Fácil (solo las de nivel 1), Normal (1 y 2), Difícil (2 y 3) y Expertos (casi
+  // todas de nivel 3, con alguna de nivel 2).
+  const NIVELES = [1, 2, 3, 4];
+  const NIVEL_EXPERTOS = 4;
+  const PARTE_MEDIAS = 0.25;   // en Expertos, una de cada cuatro es de dificultad media
   const TEXTO_NIVEL = {
-    1: 'Solo las más conocidas: las que reconoce casi todo el mundo.',
-    2: 'Las más conocidas y las de dificultad media. Las difíciles no salen.',
-    3: 'Todas, también las difíciles: para quien sabe mucho.',
+    1: 'Solo las fáciles: para jugar con niños o en familia.',
+    2: 'Fáciles y de dificultad media. Las difíciles no salen.',
+    3: 'De dificultad media y difíciles. Las fáciles no salen.',
+    4: 'Casi todas difíciles, con alguna media: para gente que sabe mucho.',
   };
+  // Los ajustes de antes tenían «dificultad» (familiar, adultos o mixta): su nivel de ahora.
+  const NIVEL_DE_MODO = { familiar: 1, mixto: 2, adultos: 3 };
   const TEXTO_DIFUMINAR = {
     si: 'Cada foto sale borrosa y se va aclarando poco a poco: quien antes la reconoce, antes pulsa.',
     no: 'Cada foto se ve bien desde el primer momento.',
-  };
-  const TEXTO_MODO = {
-    familiar: 'Preguntas para todas las edades.',
-    adultos: 'Cultura general más difícil.',
-    mixto: 'Mezcla de fáciles y difíciles.',
   };
   const ENUNCIADO = {
     musica: 'Escucha y adivina la obra',
@@ -143,7 +152,10 @@
   let quien = null;         // jugador que ha pulsado
   let ultimo = null;        // último juicio, para poder deshacerlo
   let voto = null;          // votación del tema de un reto: { op, locales, remotos, elegida, suerte, narrado }
-  let tArmado = 0;          // cuándo se activaron los pulsadores: para saber quién pulsa más rápido
+  let tArmado = 0;          // cuándo se activaron los pulsadores en esta pantalla: para saber quién pulsa más rápido
+  let tAnuncio = 0;         // cuándo se dijo a los móviles que ya se puede pulsar (hora del sistema)
+  let serieArmado = 0;
+  let pulsos = null;        // quienes han pulsado, mientras se decide quién fue antes: { serie, lista: [{ j, ms, t }], reloj }
   let tPausa = 0;
   let premiosFinal = null;  // premios de la partida terminada, para los móviles
   let msDeEstePulso = null; // lo que tardó en pulsar quien está respondiendo (si se ha medido)
@@ -163,14 +175,21 @@
   let cambiosDeCancion = 0;     // canciones cambiadas por otra en la ronda actual
   let fotoNitidez = 0;          // lo nítida que se ve la foto de la ronda: de 0 (borrosa) a 1
   let fotoALaVista = false;     // la foto de la ronda ya se ha enseñado
+  let fotoEnCamino = -1;        // paso («serie») en el que la foto ya se ha anunciado a los móviles y aquí aún no se ve
+  let llaveAnunciada = '';      // la última pregunta anunciada a los móviles, y cuándo (hora del sistema)
+  let tLlave = 0;
+  const sincro = new Map();     // móvil -> { llave, muestras: [{ iv, desfase }] }: su retraso y lo que adelanta su reloj
   let paresActuales = [];
   let ultimoResultado = null;
   let ultimoDifundido = '';
   const remotos = new Map();        // color -> móvil que lleva ese pulsador
   const toquesVistos = new Map();   // móvil -> último toque atendido
   const caidos = new Set();         // colores cuyo móvil se desconectó durante la partida
-  let mando = { sala: null, color: null, nombre: '', toque: null, voto: null, n: 0, dentro: false };
+  let mando = { sala: null, color: null, nombre: '', toque: null, voto: null, n: 0, dentro: false, eco: null, fl: null };
+  const fotosFallidas = new Set();  // fotos que este móvil no ha podido cargar
   let tListoMando = 0;              // cuándo se pudo pulsar en este móvil
+  let llaveListoMando = '';         // en qué pregunta
+  let tPausaMando = 0;              // cuándo se paró la partida con el pulsador ya activo
   let vista = null;                 // lo último que se sabe de la partida a la que se ha unido este móvil
   const fotoMando = { clave: '', q: null, n: 0, visible: false, reloj: 0, fnVisto: null };   // la foto, en este móvil
   let salasVistas = [];
@@ -192,13 +211,12 @@
     return {
       jugadores: [0, 1, 2, 3].map(function (c) { return { color: c, nombre: '', eq: c % 2 }; }),
       equipos: false,   // por equipos (Sol contra Luna) o cada uno por su cuenta
-      modo: 'familiar',
       total: 16,
       categorias: CATEGORIAS.map(function (c) { return c.id; }),
       vistas: CATEGORIAS.map(function (c) { return c.id; }),   // temas que había al guardar
       esperar: true,   // los pulsadores se activan cuando el presentador termina de leer
       difuminar: true, // las fotos salen borrosas y se van aclarando
-    nivel: 2,        // hasta qué nivel salen las fotos y la música
+      nivel: 2,        // 1 Fácil, 2 Normal, 3 Difícil, 4 Expertos
       voz: true,
       efectos: true,
     };
@@ -219,7 +237,6 @@
       if (lista.length >= MIN_JUGADORES) b.jugadores = lista;
     }
     b.equipos = a.equipos === true;
-    if (MODOS.indexOf(a.modo) >= 0) b.modo = a.modo;
     if (TOTALES.indexOf(a.total) >= 0) b.total = a.total;
     if (Array.isArray(a.categorias)) {
       // Un tema añadido después de guardar los ajustes entra marcado: si no, quien ya jugaba
@@ -230,7 +247,9 @@
     }
     b.esperar = a.esperar !== false;
     b.difuminar = a.difuminar !== false;
-    if (NIVELES.indexOf(a.nivel) >= 0) b.nivel = a.nivel;
+    // (unos ajustes guardados con la «dificultad» de antes pasan a su nivel de ahora)
+    if (NIVEL_DE_MODO[a.modo]) b.nivel = NIVEL_DE_MODO[a.modo];
+    else if (NIVELES.indexOf(a.nivel) >= 0) b.nivel = a.nivel;
     b.voz = a.voz !== false;
     b.efectos = a.efectos !== false;
     return b;
@@ -531,14 +550,38 @@
     const conMelodias = S.disponible();
     const conCanciones = conMelodias && !!C && C.disponible();
     return PREGUNTAS.filter(function (q) {
-      // Las que llevan nivel (fotos y música) se eligen por él; las demás, por la dificultad.
-      const entra = q.n ? q.n <= (a.nivel || 2) : (a.modo === 'mixto' || q.d === a.modo);
-      return cats.has(q.c) && entra && (!q.m || conMelodias) && (!q.ap || conCanciones) && (!q.f || !!F);
+      return cats.has(q.c) && entraEnNivel(q, a.nivel) && (!q.m || conMelodias) && (!q.ap || conCanciones) && (!q.f || !!F);
     });
   }
 
-  // Las difíciles son las que se guardan para los retos.
-  function dificil(q) { return q.n ? q.n >= 2 : q.d === 'adultos'; }
+  // ¿Sale esta pregunta en una partida de ese nivel?
+  function entraEnNivel(q, nivel) {
+    return nivel === 1 ? q.n === 1 : (nivel === 3 || nivel === NIVEL_EXPERTOS ? q.n >= 2 : q.n <= 2);
+  }
+
+  // Las difíciles de cada nivel son las que se guardan para los retos.
+  function dificilEn(nivel) {
+    const minimo = nivel >= 3 ? 3 : 2;
+    return function (q) { return q.n >= minimo; };
+  }
+
+  // En Expertos, una pregunta suelta (un desempate, la que sustituye a otra) es difícil si queda alguna.
+  function mejorDificiles(lista) {
+    if (ajustes.nivel !== NIVEL_EXPERTOS) return lista;
+    const duras = lista.filter(function (q) { return q.n >= 3; });
+    return duras.length ? duras : lista;
+  }
+
+  // Nivel Expertos: el montón de un tema lleva tres difíciles por cada media, mientras queden
+  // difíciles (las listas llegan ya barajadas).
+  function mezclaDeExpertos(duras, medias) {
+    const pila = [];
+    while (duras.length || medias.length) {
+      const media = medias.length && (!duras.length || Math.random() < PARTE_MEDIAS);
+      pila.push(media ? medias.shift() : duras.shift());
+    }
+    return pila;
+  }
 
   function barajar(v) {
     for (let i = v.length - 1; i > 0; i--) {
@@ -563,14 +606,19 @@
         if (!grupos.has(q.c)) grupos.set(q.c, []);
         grupos.get(q.c).push(q);
       });
-      const pilas = [];
-      grupos.forEach(function (lista) {
+      // Las que aún no han salido; si ya han salido todas, vuelven a valer.
+      const sinVer = function (lista) {
         let libres = lista.filter(function (q) { return !usadas.has(q.id); });
         if (!libres.length) {
           lista.forEach(function (q) { usadas.delete(q.id); });
           libres = lista.slice();
         }
-        pilas.push(barajar(libres));
+        return barajar(libres);
+      };
+      const pilas = [];
+      grupos.forEach(function (lista) {
+        if (a.nivel !== NIVEL_EXPERTOS) { pilas.push(sinVer(lista)); return; }
+        pilas.push(mezclaDeExpertos(sinVer(lista.filter(function (q) { return q.n >= 3; })), sinVer(lista.filter(function (q) { return q.n < 3; }))));
       });
       return pilas;
     };
@@ -623,6 +671,7 @@
       grupos.get(q.c).push(q);
     });
     // Mejor una que no haya salido aún y, como en todos los retos, de las difíciles.
+    const dificil = dificilEn(a.nivel);
     const nota = function (q) { return (usadas.has(q.id) ? 0 : 2) + (dificil(q) ? 1 : 0); };
     const candidatas = barajar(Array.from(grupos.keys())).map(function (c) {
       const lista = barajar(grupos.get(c));
@@ -672,7 +721,7 @@
         paraReto = 0;
         const retado = elegirSinRepetir(todos, retosVistos, String);
         // El reto usa una pregunta difícil si queda alguna en el mazo.
-        let k = mazo.findIndex(dificil);
+        let k = mazo.findIndex(dificilEn(a.nivel));
         if (k < 0) k = 0;
         const q0 = mazo.splice(k, 1)[0];
         const reto = { tipo: 'reto', j: retado, q: q0.id };
@@ -805,9 +854,6 @@
   }
 
   function pintarSegmentos() {
-    document.querySelectorAll('#grupo-modo button').forEach(function (b) {
-      b.setAttribute('aria-checked', String(b.dataset.modo === ajustes.modo));
-    });
     document.querySelectorAll('#grupo-total button').forEach(function (b) {
       b.setAttribute('aria-checked', String(Number(b.dataset.total) === ajustes.total));
     });
@@ -829,7 +875,6 @@
     $('esperar-detalle').textContent = ajustes.esperar ? TEXTO_ESPERAR.si : TEXTO_ESPERAR.no;
     $('difuminar-detalle').textContent = ajustes.difuminar ? TEXTO_DIFUMINAR.si : TEXTO_DIFUMINAR.no;
     $('nivel-detalle').textContent = TEXTO_NIVEL[ajustes.nivel];
-    $('modo-detalle').textContent = TEXTO_MODO[ajustes.modo];
   }
 
   function pintarCategorias() {
@@ -849,8 +894,13 @@
         caja.appendChild(b);
       });
     }
+    // Un tema sin preguntas en el nivel elegido no se puede marcar (conserva su marca para otros niveles).
+    const conPreguntas = new Set(banco(Object.assign({}, ajustes, { categorias: CATEGORIAS.map(function (c) { return c.id; }) })).map(function (q) { return q.c; }));
     CATEGORIAS.forEach(function (c) {
-      $('cat-' + c.id).setAttribute('aria-pressed', String(ajustes.categorias.indexOf(c.id) >= 0));
+      const b = $('cat-' + c.id), vacio = !conPreguntas.has(c.id);
+      b.setAttribute('aria-pressed', String(ajustes.categorias.indexOf(c.id) >= 0));
+      b.disabled = vacio;
+      b.title = vacio ? 'No tiene preguntas de este nivel' : '';
     });
     pintarAvisoAjustes();
   }
@@ -866,7 +916,7 @@
       texto = 'Elige al menos una categoría.';
       puede = false;
     } else if (hay < MIN_PREGUNTAS) {
-      texto = 'Con estos ajustes solo hay ' + hay + (hay === 1 ? ' pregunta' : ' preguntas') + '. Añade categorías o cambia la dificultad.';
+      texto = 'Con estos ajustes solo hay ' + hay + (hay === 1 ? ' pregunta' : ' preguntas') + '. Añade categorías o cambia el nivel.';
       puede = false;
     } else if (hay < ajustes.total) {
       texto = 'Con estos ajustes hay ' + hay + ' preguntas: la partida será más corta.';
@@ -1004,6 +1054,9 @@
   function sonora(q) { return !!(q.m || q.ap); }
   // Las del tema «Fotos»: en vez de una pregunta leída, una foto que se va aclarando.
   function visual(q) { return !!q.f; }
+  // En «Cine» y en «Series» casi todo son descripciones («Un niño mago…») y se pide el título;
+  // pero hay también preguntas normales («¿Qué director…?»): con esas no se anuncia «¿Qué película es?».
+  function conPregunta(q) { return !!ENUNCIADO[q.c] && !q.m && !q.ap && !q.f && q.p.charAt(0) === '¿'; }
   // De una canción se pregunta unas veces el título y otras quién la canta («art» en la ronda).
   // (Solo en el tema «Canciones», que lleva el artista aparte; en las bandas sonoras, nunca.)
   function porArtista() { return !!partida && !!preguntaActual().ar && ronda().art === true; }
@@ -1033,7 +1086,10 @@
     $(idTambien).hidden = !mas;
   }
   // La frase con la que el presentador anuncia el tema.
-  function fraseDeTema(q, art) { return 'f:cat_' + q.c + (q.ar && art ? '_quien' : ''); }
+  function fraseDeTema(q, art) {
+    if (q.ar && art) return 'f:cat_' + q.c + '_quien';
+    return 'f:cat_' + q.c + (conPregunta(q) && hayFrase('cat_' + q.c + '_solo') ? '_solo' : '');
+  }
   // Lo que dice el presentador para anunciar una pregunta: el tema y, si hace falta, qué se pide.
   // (En «Instrumentos» y en las canciones el anuncio del tema ya hace la pregunta.)
   function anuncioDe(q, art) {
@@ -1079,7 +1135,7 @@
   function preguntaDeDesempate() {
     const dentro = new Set();
     partida.rondas.forEach(function (r) { (r.op || [r.q]).forEach(function (id) { dentro.add(id); }); });
-    const libres = banco(ajustes).filter(function (q) { return !dentro.has(q.id); });
+    const libres = mejorDificiles(banco(ajustes).filter(function (q) { return !dentro.has(q.id); }));
     const gustos = [
       function (q) { return !sonora(q) && !usadas.has(q.id); },
       function (q) { return !sonora(q); },
@@ -1135,7 +1191,7 @@
     // En un reto por votar puede salir cualquiera de los temas que se ofrecen.
     (r.op || [r.q]).forEach(function (id) {
       const q = porId.get(id);
-      claves.push('f:cat_' + q.c, 'r:' + q.id);
+      claves.push(fraseDeTema(q, false), 'r:' + q.id);
       if (q.m) claves.push('m:' + q.m); else if (q.ar) claves.push('f:cat_' + q.c + '_quien'); else if (q.f) claves.push('f:foto_' + q.ft); else if (!q.ap) claves.push('p:' + q.id);
     });
     if (r.tipo === 'duelo') clavesDeDuelo(r.a, r.b).forEach(function (c) { claves.push(c); });
@@ -1389,13 +1445,77 @@
   }
 
   // Activa los pulsadores. Con aviso sonoro, salvo que vaya a sonar una melodía.
-  function armar(conAviso) {
-    if (armado) return;
+  // Si alguien juega con su móvil, primero se avisa a los móviles y esta pantalla espera lo que
+  // tarda el aviso en llegar: así se puede pulsar a la vez en todas partes, y quien pulsa en esta
+  // pantalla no sale con ventaja. «aqui» se llama cuando ya se puede pulsar en esta pantalla.
+  function armar(conAviso, aqui) {
+    if (armado) { if (aqui) aqui(); return; }
     armado = true;
-    tArmado = performance.now();
-    $('pulsadores').classList.remove('sin-armar');
-    if (conAviso) S.fx.listo();
+    tArmado = 0;
+    tAnuncio = Date.now();
     difundir();
+    const mia = ++serieArmado, deRonda = serie;
+    const listo = function () {
+      if (mia !== serieArmado || !armado) return;
+      tArmado = performance.now();
+      $('pulsadores').classList.remove('sin-armar');
+      if (conAviso) S.fx.listo();
+      if (aqui && deRonda === serie) aqui();
+    };
+    const espera = adelantoDeRed();
+    if (espera > 0) T.despues(espera * T.VEL, listo); else listo();
+  }
+
+  // ---------- con móviles: que nadie pulse con ventaja ----------
+
+  // Cada móvil contesta a la pregunta recién anunciada con la hora de su reloj. Con eso se mide lo
+  // que tarda la ida y vuelta y cuánto adelanta su reloj respecto al de esta pantalla.
+  function anotarEco(id, eco) {
+    if (!llaveAnunciada || !Array.isArray(eco) || eco[0] !== llaveAnunciada || !Number.isFinite(eco[1])) return;
+    let m = sincro.get(id);
+    if (!m) { m = { llave: '', muestras: [] }; sincro.set(id, m); }
+    if (m.llave === llaveAnunciada) return;   // una medida por pregunta
+    m.llave = llaveAnunciada;
+    const iv = Date.now() - tLlave;
+    if (iv < 0 || iv > RETARDO_MAX_MS * 2) return;   // contestó tarde (acababa de conectarse): no vale de medida
+    // (el móvil contestó a mitad de camino entre el anuncio y ahora)
+    m.muestras.push({ iv: iv, desfase: eco[1] - (tLlave + iv / 2) });
+    if (m.muestras.length > 6) m.muestras.shift();
+  }
+
+  // La mejor medida de un móvil: la de menos retraso, que es la más fiable.
+  function medidaDe(id) {
+    const m = id ? sincro.get(id) : null;
+    if (!m || !m.muestras.length) return null;
+    return m.muestras.reduce(function (a, b) { return b.iv < a.iv ? b : a; });
+  }
+
+  function retardoDe(id) {
+    const m = medidaDe(id);
+    return Math.min(RETARDO_MAX_MS, m ? m.iv : RETARDO_SUPUESTO_MS);
+  }
+
+  // Lo que tarda en llegar a los móviles el aviso de que ya se puede pulsar: la mitad de la ida y
+  // vuelta. Se toma el móvil de en medio: esta pantalla va a la par de un móvil normal, y uno con
+  // muy mala conexión no hace esperar a los demás.
+  function adelantoDeRed() {
+    const v = [];
+    partida.jugadores.forEach(function (jug, j) {
+      const id = remotos.get(jug.color);
+      if (id && puedePulsar(j)) v.push(retardoDe(id));
+    });
+    if (!v.length) return 0;
+    v.sort(function (x, y) { return x - y; });
+    return Math.min(ADELANTO_MAX_MS, Math.round(v[Math.floor((v.length - 1) / 2)] / 2));
+  }
+
+  // ¿Algún móvil de la partida no tiene cargada todavía la foto? (los que no lo dicen no cuentan)
+  function faltaFotoEnMoviles(q) {
+    const ids = Array.from(remotos.values());
+    return paresActuales.some(function (p) {
+      const d = p.datos;
+      return !p.yo && !!d && d.rol === 'jugador' && d.sala === salaId && d.fl !== undefined && ids.indexOf(p.id) >= 0 && d.fl !== q.id;
+    });
   }
 
   // ¿Hay que esperar a que el presentador termine de leer para poder pulsar?
@@ -1461,6 +1581,7 @@
 
   function pintarFoto() {
     if (!F || !partida || !fotoALaVista || !visual(preguntaActual())) return;
+    if (fotoEnCamino === serie) return;   // (se enseña aquí cuando el aviso ha llegado a los móviles)
     $('panel-foto').classList.toggle('vista', F.pintar($('foto-lienzo'), preguntaActual(), fotoNitidez));
   }
 
@@ -1472,21 +1593,32 @@
     if (c) a.href = c.enlace; else a.removeAttribute('href');
   }
 
-  // El presentador ya ha dicho qué se pide: toca enseñar la foto (si hace falta, se espera a que cargue).
+  // El presentador ya ha dicho qué se pide: toca enseñar la foto. Si hace falta, se espera a que
+  // cargue aquí y en los móviles (a los móviles no mucho), para que todos la vean a la vez.
   function mostrarFoto() {
     const q = preguntaActual();
     marcos.panel.modo('baile');
-    if (F.lista(q)) { destaparFoto(); return; }
-    ponerEstado('Cargando la foto…', '');
-    let hecho = false;
+    const mia = serie;
+    let hecho = false, vueltas = 0;
     const fin = function (bien) {
-      if (hecho) return;
+      if (hecho || mia !== serie) return;
       hecho = true;
       if (bien) destaparFoto(); else fotoFallida();
     };
-    const mia = serie;
-    F.cargar(q).then(function () { if (mia === serie) fin(true); }, function () { if (mia === serie) fin(false); });
-    luego(FOTO_ESPERA_MS, function () { fin(false); });
+    const lista = function () { return F.lista(q) && (!faltaFotoEnMoviles(q) || vueltas * 100 >= FOTO_MOVILES_MS); };
+    if (lista()) { destaparFoto(); return; }
+    if (!F.lista(q)) {
+      ponerEstado('Cargando la foto…', '');
+      F.cargar(q).then(function () { if (lista()) fin(true); }, function () { fin(false); });
+    }
+    const mirar = function () {
+      if (hecho || mia !== serie) return;
+      if (lista()) { fin(true); return; }
+      if (++vueltas === 5) ponerEstado('Cargando la foto…', '');
+      luego(100, mirar);
+    };
+    luego(100, mirar);
+    luego(FOTO_ESPERA_MS, function () { fin(F.lista(q)); });
   }
 
   // La foto aparece borrosa y se va aclarando. Se puede pulsar desde el primer momento: quien se
@@ -1496,15 +1628,19 @@
     fotoALaVista = true;
     if (!ajustes.difuminar) { abrirCuenta(); return; }
     fotoNitidez = 0;
-    pintarFoto();
-    armar(true);
-    ponerEstado('La foto se va aclarando', '');
     const avanzar = function () {
       fotoNitidez = Math.min(1, fotoNitidez + FOTO_PASO_MS / FOTO_MS);
       pintarFoto();
       if (fotoNitidez >= 1) abrirCuenta(); else luego(FOTO_PASO_MS, avanzar);
     };
-    luego(FOTO_PASO_MS, avanzar);
+    // (los móviles la enseñan en cuanto les llega el aviso; aquí, a la vez que ellos)
+    fotoEnCamino = serie;
+    armar(true, function () {
+      fotoEnCamino = -1;
+      pintarFoto();
+      ponerEstado('La foto se va aclarando', '');
+      luego(FOTO_PASO_MS, avanzar);
+    });
   }
 
   // La foto no carga: la ronda sigue con otra pregunta, como cuando no se puede poner una canción.
@@ -1593,7 +1729,7 @@
       const lista = reservas.filter(function (q) { return q.c === tema && !dentro.has(q.id) && C && C.lista(q.ap); });
       if (lista.length) return lista[0];
     }
-    const libres = banco(ajustes).filter(function (q) { return !q.ap && !q.f && !dentro.has(q.id); });
+    const libres = mejorDificiles(banco(ajustes).filter(function (q) { return !q.ap && !q.f && !dentro.has(q.id); }));
     const nuevas = libres.filter(function (q) { return !usadas.has(q.id); });
     return barajar(nuevas.length ? nuevas : libres)[0] || null;
   }
@@ -1645,8 +1781,12 @@
     fase = 'abierta';
     pintarReleer();
     $('panel-melodia').classList.remove('sonando');
-    if (visual(preguntaActual())) { fotoNitidez = 1; fotoALaVista = true; pintarFoto(); }
-    armar(true);   // si aún no lo estaban: el presentador ha terminado y ya se puede pulsar
+    // Si aún no lo estaban, se activan los pulsadores: el presentador ha terminado y ya se puede
+    // pulsar. (Una foto que sale ya nítida se enseña aquí a la vez que en los móviles.)
+    const foto = visual(preguntaActual());
+    if (foto) { fotoNitidez = 1; fotoALaVista = true; }
+    if (foto && !armado) fotoEnCamino = serie;
+    armar(true, function () { fotoEnCamino = -1; pintarFoto(); });
     difundir();
     const r = ronda();
     cuenta(SEG_PULSAR, function () {
@@ -1696,24 +1836,82 @@
     relojCuenta = null;
   }
 
-  function pulsar(j, msEnSuMovil) {
+  // Alguien pulsa: en esta pantalla, o en su móvil («toque», con la hora de su reloj y lo que tardó
+  // desde que pudo pulsar allí). No gana la pulsación que llega antes, sino la que se hizo antes:
+  // por eso, con móviles, se espera un instante por si viene de camino una anterior.
+  function pulsar(j, toque) {
     if (!partida || pantalla !== 'p-juego' || T.enPausa()) return;
     if (!armado || (fase !== 'leyendo' && fase !== 'abierta') || !puedePulsar(j)) return;
-    limpiarRonda();
+    if (pulsos && pulsos.serie !== serie) pulsos = null;
+    if (pulsos && pulsos.lista.some(function (p) { return p.j === j; })) return;
+    const ahora = Date.now();
+    const p = { j: j, ms: 0, t: ahora };
+    if (toque) {
+      const id = remotos.get(partida.jugadores[j].color), m = medidaDe(id);
+      // La hora a la que pulsó, en el reloj de esta pantalla (sin medida de su reloj, se descuenta el viaje).
+      p.t = m && Number.isFinite(toque.t) ? toque.t - m.desfase : ahora - retardoDe(id) / 2;
+      p.t = Math.max(tAnuncio, Math.min(ahora, p.t));
+      // Lo que tardó desde que pudo pulsar en su móvil.
+      const tope = (ahora - tAnuncio) * T.VEL;
+      p.ms = Number.isFinite(toque.ms) && toque.ms >= 0 ? Math.min(toque.ms, tope) : Math.min((p.t - tAnuncio) * T.VEL, tope);
+    } else {
+      if (!tArmado) return;   // los móviles ya lo saben; en esta pantalla aún no se puede
+      p.ms = (performance.now() - tArmado) * T.VEL;
+    }
+    if (!pulsos) {
+      limpiarRonda();
+      pulsos = { serie: serie, lista: [], reloj: null };
+    }
+    pulsos.lista.push(p);
+    decidirPulso();
+  }
+
+  // Con una foto cuenta lo que tardó cada uno desde que la vio en su pantalla; en lo demás (lo que
+  // se oye por el altavoz de quien lleva la partida), la hora a la que pulsó.
+  function valorDePulso(p) {
+    return visual(preguntaActual()) ? p.ms / T.VEL : p.t - tAnuncio;
+  }
+
+  // Se decide cuando ya no puede llegar de ningún móvil una pulsación anterior a la mejor que hay.
+  function decidirPulso() {
+    const mia = pulsos;
+    const foto = visual(preguntaActual());
+    const mejor = Math.min.apply(null, mia.lista.map(valorDePulso));
+    let limite = 0;
+    partida.jugadores.forEach(function (jug, j) {
+      const id = remotos.get(jug.color);
+      if (!id || !puedePulsar(j) || mia.lista.some(function (p) { return p.j === j; })) return;
+      // (con una foto, el aviso tuvo que ir y la pulsación volver; en lo demás, solo volver)
+      limite = Math.max(limite, tAnuncio + mejor + retardoDe(id) * (foto ? 1 : 0.5) + MARGEN_PULSO_MS);
+    });
+    if (mia.reloj) mia.reloj.cancelar();
+    mia.reloj = null;
+    const fin = function () {
+      if (pulsos !== mia || mia.serie !== serie) return;
+      pulsos = null;
+      const menor = Math.min.apply(null, mia.lista.map(valorDePulso));
+      // (si coinciden al milisegundo, a suertes)
+      adjudicar(barajar(mia.lista.filter(function (p) { return valorDePulso(p) <= menor + 1; }))[0]);
+    };
+    const falta = limite - Date.now();
+    if (falta > 0) mia.reloj = T.despues(falta * T.VEL, fin); else fin();
+  }
+
+  function adjudicar(p) {
+    const j = p.j;
     fase = 'respondiendo';
     quien = j;
     // Lo que ha tardado en pulsar, para el premio al más rápido. No cuentan los retos (no compite
     // con nadie), ni las melodías y canciones (hay que escuchar un rato antes de saberla), ni las
     // fotos (empiezan borrosas).
     msDeEstePulso = null;
-    if (ronda().tipo !== 'reto' && !sonora(preguntaActual()) && !visual(preguntaActual()) && tArmado) {
-      let ms = (performance.now() - tArmado) * T.VEL;
-      // Quien juega con su móvil manda lo que tardó allí: así no le perjudica el retraso de la red.
-      if (Number.isFinite(msEnSuMovil) && msEnSuMovil >= 0 && msEnSuMovil < ms) ms = msEnSuMovil;
+    if (ronda().tipo !== 'reto' && !sonora(preguntaActual()) && !visual(preguntaActual())) {
       partida.jugadores[j].pulsos++;
-      partida.jugadores[j].msPulso += Math.round(ms);
-      msDeEstePulso = ms;
+      partida.jugadores[j].msPulso += Math.round(p.ms);
+      msDeEstePulso = p.ms;
     }
+    fotoEnCamino = -1;
+    pintarFoto();
     const c = colorDe(j);
     S.fx.pulsador(j);
     vibrar(60);
@@ -2031,7 +2229,7 @@
       else cartel.append(crear('span', 'cartel-contra', 'entre ' + r.js.length + ': quien acierte, gana'));
     }
 
-    const pide = porArtista() ? PREGUNTA_ARTISTA : (visual(q) ? q.p : ENUNCIADO[q.c]);
+    const pide = porArtista() ? PREGUNTA_ARTISTA : (visual(q) ? q.p : (conPregunta(q) ? '' : ENUNCIADO[q.c]));
     $('panel-rotulo').textContent = cat.nombre + (pide ? ' · ' + pide : '');
     const texto = $('panel-texto');
     const sinTexto = sonora(q) || visual(q);
@@ -2460,7 +2658,13 @@
     S.reanudar();
     if (C) C.reanudar();
     T.reanudar();
-    if (tPausa) { tArmado += performance.now() - tPausa; tPausa = 0; }
+    if (tPausa) {
+      // (la pausa no cuenta en lo que tarda cada uno en pulsar)
+      const parada = performance.now() - tPausa;
+      if (tArmado) tArmado += parada;
+      tAnuncio += parada;
+      tPausa = 0;
+    }
     pedirPantallaEncendida();
     difundir();
   }
@@ -2593,6 +2797,11 @@
     }
     if (fase === 'resultado' && ultimoResultado) e.res = ultimoResultado;
     if (pantalla === 'p-final' && premiosFinal) e.premios = premiosFinal;
+    // Las fotos que vienen, para que los móviles las vayan cargando y luego salgan a la vez en todos.
+    if (F && pantalla === 'p-juego') {
+      const pre = fotosDeRonda(partida.i).concat(fotosDeRonda(partida.i + 1)).map(function (x) { return x.id; });
+      if (pre.length) e.pre = pre;
+    }
     return e;
   }
 
@@ -2604,6 +2813,8 @@
     const texto = JSON.stringify(datos);
     if (texto === ultimoDifundido) return;
     ultimoDifundido = texto;
+    // (cada pregunta nueva sirve además para medir el retraso con los móviles: ver anotarEco)
+    if (e && e.llave && e.llave !== llaveAnunciada) { llaveAnunciada = e.llave; tLlave = Date.now(); }
     canal.publicar(datos);
   }
 
@@ -2641,6 +2852,7 @@
       cambio = true;
       if (!d) {
         toquesVistos.delete(id);
+        sincro.delete(id);
         if (!enSala && !caidos.has(color)) {
           caidos.add(color);
           const jug = partida.jugadores.find(function (x) { return x.color === color; });
@@ -2674,7 +2886,9 @@
       });
     }
 
-    // Toques de los pulsadores. Si llegan dos en el mismo instante, a suertes.
+    vivos.forEach(function (d, id) { anotarEco(id, d.eco); });
+
+    // Toques de los pulsadores. No importa en qué orden lleguen: cuenta cuándo se hicieron.
     if (enJuego()) {
       const listos = [];
       vivos.forEach(function (d, id) {
@@ -2685,9 +2899,9 @@
         toquesVistos.set(id, marca);
         if (t.llave !== llave) return;   // toque de una pregunta anterior
         const j = partida.jugadores.findIndex(function (x) { return remotos.get(x.color) === id; });
-        if (j >= 0) listos.push({ j: j, ms: t.ms });
+        if (j >= 0) listos.push({ j: j, toque: { ms: t.ms, t: t.t } });
       });
-      barajar(listos).forEach(function (x) { pulsar(x.j, x.ms); });
+      barajar(listos).forEach(function (x) { pulsar(x.j, x.toque); });
     }
 
     // Votos del tema de un reto.
@@ -2822,7 +3036,7 @@
   // ---------- mando: este móvil es el pulsador de un jugador ----------
 
   function mandoVacio(nombre) {
-    return { sala: null, color: null, nombre: nombre || '', toque: null, voto: null, n: 0, dentro: false };
+    return { sala: null, color: null, nombre: nombre || '', toque: null, voto: null, n: 0, dentro: false, eco: null, fl: null };
   }
 
   function guardarMando() {
@@ -2832,7 +3046,8 @@
   function publicarMando() {
     if (!canal) return;
     if (mando.color === null || !mando.sala) { canal.publicar(null); return; }
-    canal.publicar({ rol: 'jugador', v: 1, sala: mando.sala, c: mando.color, n: mando.nombre, toque: mando.toque, voto: mando.voto });
+    canal.publicar({ rol: 'jugador', v: 1, sala: mando.sala, c: mando.color, n: mando.nombre, toque: mando.toque, voto: mando.voto,
+      eco: mando.eco, fl: mando.fl });
   }
 
   // Lee con desconfianza lo que publica el móvil que lleva la partida.
@@ -2874,6 +3089,7 @@
       q: typeof e.q === 'string' && porId.has(e.q) ? e.q : null,
       art: e.art === true,
       fn: typeof e.fn === 'number' && e.fn >= 0 && e.fn <= 1 ? e.fn : null,
+      pre: (Array.isArray(e.pre) ? e.pre : []).filter(function (id) { return typeof id === 'string' && porId.has(id) && visual(porId.get(id)); }).slice(0, 8),
       voto: null,
       premios: null,
     };
@@ -2921,7 +3137,41 @@
       vista = salasVistas.find(function (s) { return s.sala === mando.sala; }) || null;
     }
     if (vista) clearTimeout(relojBusqueda);
+    prepararMando();
     pintarMando();
+  }
+
+  // Lo que hace este móvil para que todos jueguen a la vez: contesta a cada pregunta nueva con la
+  // hora de su reloj (así se mide su retraso), va cargando las fotos que vienen y avisa cuando
+  // tiene la de la pregunta.
+  function prepararMando() {
+    if (rol !== 'jugador' || !vista || miHueco() < 0) return;
+    let cambio = false;
+    if (vista.llave && (!mando.eco || mando.eco[0] !== vista.llave)) { mando.eco = [vista.llave, Date.now()]; cambio = true; }
+    const q = vista.q ? porId.get(vista.q) : null;
+    let fl = null;
+    if (F) {
+      vista.pre.map(function (id) { return porId.get(id); }).concat(q && visual(q) ? [q] : []).forEach(function (x) {
+        if (F.lista(x) || fotosFallidas.has(x.id)) return;
+        F.cargar(x).then(function () { fotoDeMandoLista(x, true); }, function () { fotoDeMandoLista(x, false); });
+      });
+      if (q && visual(q) && (F.lista(q) || fotosFallidas.has(q.id))) fl = q.id;
+    }
+    if (fl !== mando.fl) { mando.fl = fl; cambio = true; }
+    if (cambio) publicarMando();
+  }
+
+  function fotoDeMandoLista(q, bien) {
+    if (bien) fotosFallidas.delete(q.id); else fotosFallidas.add(q.id);
+    if (rol !== 'jugador' || !vista || vista.q !== q.id) return;
+    prepararMando();
+    pintarMando();
+  }
+
+  // ¿Se está esperando en este móvil a que cargue la foto de la pregunta?
+  function fotoPendienteMando() {
+    const q = vista && vista.q ? porId.get(vista.q) : null;
+    return !!q && visual(q) && !!F && !F.lista(q) && !fotosFallidas.has(q.id);
   }
 
   function miHueco() {
@@ -3145,7 +3395,7 @@
       }, FOTO_PASO_MS / T.VEL);
     }
     ponerCredito('mando-credito', q, f === 'resultado');
-    if (!F.lista(q)) F.cargar(q).then(function () { if (fotoMando.q === q) dibujarFotoMando(); }, function () { /* sin foto: queda el hueco */ });
+    // (si aún no ha cargado, prepararMando ya la ha pedido y volverá a pintar cuando llegue)
     dibujarFotoMando();
   }
 
@@ -3259,6 +3509,10 @@
         estado = 'enviado';
         aviso = 'Enviado…';
         texto = 'Pulsa';
+      } else if (fotoPendienteMando()) {
+        // (se puede pulsar cuando se ve la foto: desde entonces se cuenta lo que tarda cada uno)
+        aviso = 'Cargando la foto…';
+        texto = 'Atento';
       } else {
         estado = 'listo';
         aviso = vista.tipo === 'reto' ? 'Pulsa cuando vayas a responder' : (vista.tipo === 'desempate' ? 'Desempate: pulsa si te la sabes' : 'Pulsa si te la sabes');
@@ -3302,8 +3556,13 @@
       // Aviso de que ya se puede pulsar.
       S.fx.listo();
       vibrar(30);
-      tListoMando = performance.now();
+      // Desde aquí se cuenta lo que tarda en pulsar (al volver de una pausa se sigue contando, sin la pausa).
+      if (tPausaMando && llaveListoMando === vista.llave) tListoMando += performance.now() - tPausaMando;
+      else tListoMando = performance.now();
+      llaveListoMando = vista.llave;
+      tPausaMando = 0;
     }
+    if (vista && vista.pausa && boton.dataset.estado === 'listo' && !tPausaMando) tPausaMando = performance.now();
     pintarMarcadorMando(yo ? k : -1);
     pintarPreguntaMando(!!yo);
     pintarVotoMando(yo ? k : -1);
@@ -3317,8 +3576,9 @@
     if (rol !== 'jugador' || !vista || !canal || $('mando-boton').disabled) return;
     if (miHueco() < 0) return;
     mando.n++;
-    // (con lo que ha tardado en pulsar desde que pudo, para el premio al más rápido)
-    mando.toque = { id: mando.n + '-' + Date.now().toString(36), llave: vista.llave,
+    // Con la hora a la que se pulsa y lo que se ha tardado desde que se pudo: con eso se decide
+    // quién fue antes, tarde lo que tarde en llegar el aviso.
+    mando.toque = { id: mando.n + '-' + Date.now().toString(36), llave: vista.llave, t: Date.now(),
       ms: tListoMando ? Math.round((performance.now() - tListoMando) * T.VEL) : null };
     publicarMando();
     S.desbloquear();
@@ -3479,14 +3739,6 @@
       guardarAjustes();
       pintarJugadores();
     });
-    document.querySelectorAll('#grupo-modo button').forEach(function (b) {
-      b.addEventListener('click', function () {
-        ajustes.modo = b.dataset.modo;
-        guardarAjustes();
-        pintarSegmentos();
-        pintarAvisoAjustes();
-      });
-    });
     document.querySelectorAll('#grupo-total button').forEach(function (b) {
       b.addEventListener('click', function () {
         ajustes.total = Number(b.dataset.total);
@@ -3515,7 +3767,7 @@
         ajustes.nivel = Number(b.dataset.nivel);
         guardarAjustes();
         pintarSegmentos();
-        pintarAvisoAjustes();
+        pintarCategorias();   // (y con ellas, el aviso de cuántas preguntas hay)
       });
     });
     alTocar('btn-cat-todas', function () {
@@ -3577,7 +3829,6 @@
     });
     $('ayuda-canciones').hidden = !C || !PREGUNTAS.some(function (q) { return q.ap; });
     $('ayuda-fotos').hidden = $('nota-fotos').hidden = $('bloque-fotos').hidden = !F || !PREGUNTAS.some(function (q) { return q.f; });
-    $('bloque-nivel').hidden = $('ayuda-nivel').hidden = !PREGUNTAS.some(function (q) { return q.n; });
     $('ayuda-nombres').hidden = !(window.TS_FRASES || {}).pulsa_n_dani;
     $('capa-ayuda').addEventListener('click', function (e) {
       if (e.target === e.currentTarget) cerrarCapa('capa-ayuda');
@@ -3709,10 +3960,14 @@
   // Para las pruebas automáticas y para depurar desde la consola.
   window.TSJuego = {
     estado: function () {
-      return { pantalla: pantalla, fase: fase, armado: armado, quien: quien, partida: partida, guardada: guardada, ajustes: ajustes, enPausa: T.enPausa(),
+      return { pantalla: pantalla, fase: fase, armado: armado && !!tArmado, anunciado: armado, quien: quien, partida: partida, guardada: guardada, ajustes: ajustes, enPausa: T.enPausa(),
         rol: rol, redEstado: redEstado, sala: salaId, llave: llave, remotos: Array.from(remotos.entries()), mando: mando, vista: vista,
         voto: voto ? { op: voto.op.slice(), locales: voto.locales.slice(), remotos: Array.from(voto.remotos.entries()), elegida: voto.elegida, suerte: voto.suerte } : null,
-        enlace: enlaceDeSala(), tipoDeSala: canal ? canal.tipo : null };
+        enlace: enlaceDeSala(), tipoDeSala: canal ? canal.tipo : null,
+        // (para las pruebas: «armado» es que ya se puede pulsar en esta pantalla y «anunciado» que ya lo saben los
+        // móviles; el retraso medido con cada móvil, y si se está decidiendo quién ha pulsado antes)
+        retardos: Array.from(sincro.entries()).map(function (x) { const m = medidaDe(x[0]); return [x[0], m ? m.iv : null, m ? Math.round(m.desfase) : null, x[1].muestras.length]; }),
+        armadoAqui: armado && !!tArmado, pulsando: !!pulsos && pulsos.serie === serie };
     },
     planificar: function (a) { return planificar(a || ajustes); },
     premios: function () { return premios(); },

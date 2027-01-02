@@ -328,13 +328,14 @@ const pruebas = {
       await hasta(m.p, () => TSJuego.estado().pantalla === 'p-mando');
     }
     await hasta(H.p, () => TSJuego.estado().remotos.length === 2);
-    await clic(H.p, 'modo-mixto'); await clic(H.p, 'total-10');
+    await clic(H.p, 'nivel-2'); await clic(H.p, 'total-10');
     if (nitida) {
       // Con las fotos «Nítidas»: en los móviles la foto aparece ya bien, con la cuenta en marcha.
       await clic(H.p, 'fotos-nitidas');
       await empezar(H.p, { 0: 'foto', 1: 'foto' });
       await hasta(H.p, () => TSJuego.estado().fase === 'abierta', null, 60000);
       for (const x of M) await hasta(x.p, () => document.getElementById('mando-boton').dataset.estado === 'listo' && document.getElementById('mando-foto').classList.contains('vista'));
+      await hasta(H.p, () => TSJuego.estado().armadoAqui);   // (donde se lleva la partida sale a la vez que en los móviles, no antes)
       let h = await mira(H.p);
       for (const x of M) { const m = await enMovil(x.p); comprueba(m.nitidez === 1 && h.nitidez === 1 && m.caja && m.pintado > 300 && m.credito === null && !m.fueraDePantalla, 'la foto nítida en el móvil: ' + JSON.stringify(m)); }
       await cap(M[0], 'n1nitida');

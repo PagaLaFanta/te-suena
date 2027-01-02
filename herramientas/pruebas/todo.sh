@@ -23,4 +23,6 @@ ej partidas partidas.js 41 4; ej mono mono.js 9 500; ej salamono salamono.js 5 3
 ej salaequipos salaequipos.js; ej o_sala ocho.js sala; ej partidas2 partidas.js 52 4; ej mono2 mono.js 15 500; wait
 ej maq1 maqueta.js 320x568,360x520,360x640; ej maq2 maqueta.js 390x844,430x932,768x1024; ej maq3 maqueta.js 1280x720,844x390,640x360; ej maq4 maqueta.js 360x640,844x390 x equipos 8; wait
 ej maqm maquetamando.js; ej maqm8 maquetamando.js 360x640,844x390 x equipos 8; ej maq5 maqueta.js 390x844,640x360 x equipos4 6; wait
+# (a solas: mide tiempos de verdad, y con otras pruebas a la vez se descuadra)
+if [ "$CUAL" = web ]; then ej justo justo.js; wait; fi
 echo FIN > "z_${P}_FIN.log"

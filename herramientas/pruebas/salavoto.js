@@ -46,7 +46,7 @@ let depura = async () => '';
   // en la sala de espera no hay marcador ni pregunta
   let m = await ver(P1.p); comprueba(m.marcador === null && m.pregunta === null && m.voto === null && !m.botonOculto, 'mando en la sala: ' + JSON.stringify(m));
 
-  await clic(H.p, 'modo-mixto'); await clic(H.p, 'total-10'); await clic(H.p, 'btn-empezar');
+  await clic(H.p, 'nivel-2'); await clic(H.p, 'total-10'); await clic(H.p, 'btn-empezar');
   await hasta(H.p, () => TSJuego.estado().fase === 'entrada');
   const plan = await H.p.evaluate(([jAna, jDani]) => {
     const pa = TSJuego.estado().partida; const ya = new Set();

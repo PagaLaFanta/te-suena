@@ -58,8 +58,9 @@ const pruebas = {
     await prepara(p, 3, 10, 'mixto');
     comprueba(await p.getAttribute('#cat-canciones', 'aria-pressed') === 'true', 'el tema nuevo no viene marcado');
     await temas(p, ['canciones']);
-    await clic(p, 'nivel-3');   // con todos los niveles, el tema entero
-    comprueba((await texto(p, 'ajustes-aviso')) === total + ' preguntas disponibles', 'aviso de ajustes: ' + await texto(p, 'ajustes-aviso'));
+    await clic(p, 'nivel-3');   // en «Difícil» entran las medias y las difíciles del tema
+    const deNivel = await p.evaluate(() => TS_PREGUNTAS.filter(q => q.c === 'canciones' && q.n >= 2).length);
+    comprueba(deNivel >= 100 && deNivel < total && (await texto(p, 'ajustes-aviso')) === deNivel + ' preguntas disponibles', 'aviso de ajustes: ' + await texto(p, 'ajustes-aviso') + ' y son ' + deNivel + ' de ' + total);
     const plan = await empezar(p);
     comprueba(plan.length === 10 && plan.every(id => id.startsWith('canciones_')), 'plan: ' + plan);
 
@@ -180,14 +181,15 @@ const pruebas = {
     const n = await p.evaluate(() => {
       const v = TS_PREGUNTAS.filter(q => q.c === 'bandas');
       return { total: v.length, bien: TS_CATEGORIAS[2].id === 'bandas' && TS_CATEGORIAS[2].nombre === 'Bandas Sonoras' && v.every(q => Number.isInteger(q.ap) && q.ap > 0 && !q.ar && !q.m && q.s === 0 && q.p === '¿De qué película o serie es?' && q.r.length > 1),
-        familiar: v.filter(q => q.d === 'familiar').length };
+        familiar: v.filter(q => q.n === 1).length };
     });
     comprueba(n.total >= 60 && n.bien && n.familiar >= 20, 'fichas de las bandas sonoras: ' + JSON.stringify(n));
     await prepara(p, 3, 10, 'mixto');
     comprueba(await p.getAttribute('#cat-bandas', 'aria-pressed') === 'true', 'el tema nuevo no viene marcado');
     await temas(p, ['bandas']);
-    await clic(p, 'nivel-3');   // con todos los niveles, el tema entero
-    comprueba((await texto(p, 'ajustes-aviso')) === n.total + ' preguntas disponibles', 'aviso de ajustes: ' + await texto(p, 'ajustes-aviso'));
+    await clic(p, 'nivel-3');   // en «Difícil» entran las medias y las difíciles del tema
+    const deNivel = await p.evaluate(() => TS_PREGUNTAS.filter(q => q.c === 'bandas' && q.n >= 2).length);
+    comprueba(deNivel >= 60 && deNivel < n.total && (await texto(p, 'ajustes-aviso')) === deNivel + ' preguntas disponibles', 'aviso de ajustes: ' + await texto(p, 'ajustes-aviso') + ' y son ' + deNivel + ' de ' + n.total);
     const plan = await empezar(p);
     comprueba(plan.length === 10 && plan.every(id => id.startsWith('bandas_')), 'plan: ' + plan);
     await estadoEs(p, 'Cargando la música…');
@@ -427,7 +429,7 @@ const pruebas = {
       await hasta(m.p, () => TSJuego.estado().pantalla === 'p-mando');
     }
     await hasta(H.p, () => TSJuego.estado().remotos.length === 2);
-    await clic(H.p, 'modo-mixto'); await clic(H.p, 'total-10');
+    await clic(H.p, 'nivel-2'); await clic(H.p, 'total-10');
     const plan = await empezar(H.p, { 0: 'cancion', 1: 'cancion-artista' });
     // mientras carga, en los móviles aún no se puede pulsar; cuando suena, sí
     await hasta(M[0].p, () => !document.getElementById('mando-pregunta').hidden);

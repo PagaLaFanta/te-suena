@@ -131,7 +131,7 @@ async function sala(b) {
   const libres = await N9.p.evaluate(() => [...document.querySelectorAll('#unirse-colores .color-opcion')].map(b => b.id.replace('color-', '') + ':' + b.querySelector('small').textContent + (b.disabled ? '' : '*')).join(' '));
   comprueba(libres === 'amarillo:Libre* verde:Libre* azul:Libre* rojo:Libre* morado:Libre* naranja:Ocupado rosa:Ocupado turquesa:Ocupado', 'colores para el noveno: ' + libres);
   await N9.p.close();
-  await clic(H.p, 'modo-mixto'); await clic(H.p, 'total-10'); await clic(H.p, 'btn-empezar');
+  await clic(H.p, 'nivel-2'); await clic(H.p, 'total-10'); await clic(H.p, 'btn-empezar');
   await hasta(H.p, () => TSJuego.estado().fase === 'entrada');
   await H.p.evaluate(() => { const pa = TSJuego.estado().partida; const de = c => TS_PREGUNTAS.find(q => q.c === c && !q.m).id; pa.rondas[0] = { tipo: 'normal', q: de('historia') }; pa.rondas[1] = { tipo: 'duelo', a: 6, b: 7, q: de('ciencia') }; });
   // marcador de ocho en cada móvil, sin desbordes

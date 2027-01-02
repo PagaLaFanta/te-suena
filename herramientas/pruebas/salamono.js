@@ -67,7 +67,7 @@ const COL = ['amarillo', 'verde', 'azul', 'rojo', 'morado'];
     await m.p.waitForFunction(() => TSJuego.estado().pantalla === 'p-mando', null, { timeout: 10000 });
   }
   await H.p.waitForFunction(() => TSJuego.estado().remotos.length === 2);
-  await clic(H.p, 'btn-cat-todas'); await clic(H.p, 'modo-mixto'); await clic(H.p, 'total-10'); if ((await est(H.p)).ajustes.equipos) await clic(H.p, 'btn-mezclar'); await clic(H.p, 'btn-empezar');
+  await clic(H.p, 'btn-cat-todas'); await clic(H.p, 'nivel-2'); await clic(H.p, 'total-10'); if ((await est(H.p)).ajustes.equipos) await clic(H.p, 'btn-mezclar'); await clic(H.p, 'btn-empezar');
   let pulsaronLosMandos = 0;
   for (let k = 0; k < 120; k++) {
     await enFase(H.p, FASES.slice(1), 20000); const e = await est(H.p); if (e.pantalla === 'p-final') break;

@@ -64,7 +64,7 @@ let depura = async () => '';
   await H.p.click('#quitar-morado'); await clic(H.p, 'equipo-rojo');
   e = await est(H.p); comprueba(e.ajustes.jugadores.map(j => j.eq).join('') === '0101', 'reparto para la partida: ' + JSON.stringify(e.ajustes.jugadores));
 
-  await clic(H.p, 'modo-mixto'); await clic(H.p, 'total-10'); await clic(H.p, 'btn-empezar');
+  await clic(H.p, 'nivel-2'); await clic(H.p, 'total-10'); await clic(H.p, 'btn-empezar');
   await hasta(H.p, () => TSJuego.estado().fase === 'entrada');
   const plan = await H.p.evaluate(([jAna, jBeto]) => {
     const pa = TSJuego.estado().partida; const ya = new Set();

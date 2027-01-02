@@ -97,7 +97,7 @@ const pruebas = {
     comprueba((await p.evaluate(() => localStorage.getItem('tesuena.partida.v1'))) === null, 'no borró la guardada');
     // los ajustes se recuerdan
     await p.reload(); await p.waitForFunction(() => window.TSJuego && document.querySelector('.pantalla.activa'));
-    e = await est(p); comprueba(e.ajustes.jugadores.length === 4 && e.ajustes.modo === 'mixto' && e.ajustes.total === 10 && e.ajustes.jugadores[3].nombre === '<b>x</b>', 'ajustes recordados');
+    e = await est(p); comprueba(e.ajustes.jugadores.length === 4 && e.ajustes.nivel === 2 && e.ajustes.total === 10 && e.ajustes.jugadores[3].nombre === '<b>x</b>', 'ajustes recordados');
     // datos guardados corruptos: arranca igual
     const temas = await p.evaluate(() => TS_CATEGORIAS.length);
     for (const basura of ['{', 'null', '[]', '"x"', '{"v":1,"jugadores":[1,2],"rondas":[{}],"i":0}', '{"v":1,"jugadores":[{"color":0},{"color":0}],"rondas":[{"tipo":"normal","q":"nope"}],"i":0}', '{"v":1,"jugadores":[{"color":0},{"color":9}],"rondas":[],"i":5}']) {
@@ -119,11 +119,11 @@ const pruebas = {
     // recarga en caliente (republicación): la página recibe su estado y lo conserva
     const partida = { v: 1, jugadores: [{ color: 2, nombre: 'Uno', puntos: 250, racha: 1, aciertos: 2, fallos: 0 }, { color: 4, nombre: 'Dos', puntos: -100, racha: 0, aciertos: 0, fallos: 1 }], rondas: [], i: 3, resuelta: false };
     const h = await abrir(b, { vel: 40, antes: pa => { window.__pa = pa; window.claude = { hot: { ready(fn) { const ids = TS_PREGUNTAS.slice(0, 6).map(q => q.id); const d = JSON.parse(JSON.stringify(window.__pa)); d.rondas = ids.map((q, k) => k === 3 ? { tipo: 'duelo', a: 0, b: 1, q } : { tipo: 'normal', q }); fn({ pantalla: 'p-portada', partida: d, ajustes: { jugadores: [{ color: 2, nombre: 'Uno' }, { color: 4, nombre: 'Dos' }], modo: 'adultos', total: 24, categorias: ['cultura'], vistas: TS_CATEGORIAS.map(c => c.id) } }); }, snapshot(fn) { window.__foto = fn; } } }; }, antesArg: partida });
-    e = await est(h.p); comprueba(e.guardada && e.guardada.i === 3 && e.ajustes.modo === 'adultos' && e.ajustes.categorias.join() === 'cultura', 'estado en caliente');
+    e = await est(h.p); comprueba(e.guardada && e.guardada.i === 3 && e.ajustes.nivel === 3 && !('modo' in e.ajustes) && e.ajustes.categorias.join() === 'cultura', 'estado en caliente');
     await clic(h.p, 'btn-continuar'); await espera(h.p, () => TSJuego.estado().fase === 'leyendo');
     e = await est(h.p); comprueba(e.partida.jugadores[0].puntos === 250 && e.partida.rondas[3].tipo === 'duelo', 'partida en caliente');
     const foto = await h.p.evaluate(() => JSON.parse(JSON.stringify(window.__foto())));
-    comprueba(foto.partida && foto.partida.i === 3 && foto.pantalla === 'p-portada' && foto.ajustes.modo === 'adultos', 'instantánea');
+    comprueba(foto.partida && foto.partida.i === 3 && foto.pantalla === 'p-portada' && foto.ajustes.nivel === 3, 'instantánea');
     await hastaElFinal(h.p);
     comprueba(h.errores.length === 0, 'errores en caliente: ' + h.errores.join(' | '));
   },
@@ -236,8 +236,8 @@ const pruebas = {
     comprueba(canciones === await p.evaluate(() => TS_CATEGORIAS.some(c => c.id === 'bandas')), 'las bandas sonoras van aparte de las canciones');
     comprueba(canciones === await p.evaluate(() => TS_PREGUNTAS.some(q => q.ap)) && canciones === await p.evaluate(() => !!window.TSCanciones), 'tema de canciones a medias');
     comprueba(e.ajustes.categorias.join() === await enOrden(['musica', 'canciones', 'bandas', 'economia'].concat(NUEVOS)), 'temas nuevos sin marcar: ' + e.ajustes.categorias);
-    comprueba(e.ajustes.jugadores[0].nombre === 'Ana' && e.ajustes.modo === 'mixto' && e.ajustes.total === 10, 'se perdieron los ajustes viejos');
-    comprueba(await p.evaluate(ids => TS_CATEGORIAS.length === ids.pop() && ids.every(id => TS_PREGUNTAS.filter(q => q.c === id && q.d === 'familiar').length >= 9 && TS_PREGUNTAS.filter(q => q.c === id && q.d === 'adultos').length >= 9), NUEVOS.concat(canciones ? ['canciones', 'bandas'] : [], [temas])), 'algún tema nuevo sin preguntas de las dos dificultades');
+    comprueba(e.ajustes.jugadores[0].nombre === 'Ana' && e.ajustes.nivel === 2 && e.ajustes.total === 10, 'se perdieron los ajustes viejos');
+    comprueba(await p.evaluate(ids => TS_CATEGORIAS.length === ids.pop() && ids.every(id => TS_PREGUNTAS.filter(q => q.c === id && q.n === 1).length >= 5 && TS_PREGUNTAS.filter(q => q.c === id && q.n >= 2).length >= 9), NUEVOS.concat(canciones ? ['canciones', 'bandas'] : [], [temas])), 'algún tema nuevo sin preguntas fáciles o sin difíciles');
     await clic(p, 'btn-jugar');
     comprueba(await p.locator('#lista-categorias button').count() === temas, 'faltan temas en la lista');
     for (const id of NUEVOS) comprueba(await p.getAttribute('#cat-' + id, 'aria-pressed') === 'true', 'tema nuevo sin marcar: ' + id);
@@ -248,11 +248,11 @@ const pruebas = {
     comprueba(e.ajustes.categorias.join() === await enOrden(['musica', 'canciones', 'bandas', 'economia'].concat(NUEVOS.filter(id => id !== 'refranes' && id !== 'instrumentos'))), 'no se recordó lo quitado: ' + e.ajustes.categorias);
     // cada tema nuevo da para una partida él solo y anuncia su nombre
     const sueltos = await p.evaluate(ids => ids.map(id => {
-      const a = Object.assign({}, TSJuego.estado().ajustes, { categorias: [id], modo: 'mixto', total: 10 });
+      const a = Object.assign({}, TSJuego.estado().ajustes, { categorias: [id], nivel: 2, total: 10 });
       const rs = TSJuego.planificar(a); const porId = new Map(TS_PREGUNTAS.map(q => [q.id, q]));
       return [id, rs.length, rs.every(r => porId.get(r.q).c === id), !!TS_FRASES['cat_' + id], TSJuego.banco(a).length];
     }), NUEVOS);
-    comprueba(sueltos.every(x => x[1] === 10 && x[2] && x[3] && x[4] >= 24), 'temas sueltos: ' + JSON.stringify(sueltos));
+    comprueba(sueltos.every(x => x[1] === 10 && x[2] && x[3] && x[4] >= 15), 'temas sueltos: ' + JSON.stringify(sueltos));
     comprueba(errores.length === 0, 'errores: ' + errores.join(' | '));
   },
   async ajustes(b) {
@@ -270,11 +270,13 @@ const pruebas = {
     await clic(p, 'btn-mas-jugador'); e = await est(p); comprueba(e.ajustes.jugadores.map(j => j.color).join() === '6,7,0', 'color libre al añadir');
     await clic(p, 'btn-cat-ninguna'); comprueba(await p.isDisabled('#btn-empezar') && (await p.textContent('#ajustes-aviso')).includes('al menos una categoría'), 'sin categorías');
     await p.evaluate(() => document.getElementById('btn-empezar').click()); comprueba((await est(p)).pantalla === 'p-ajustes', 'empezó sin categorías');
-    await clic(p, 'cat-primaria'); await clic(p, 'modo-adultos');
-    comprueba(await p.isDisabled('#btn-empezar') && (await p.textContent('#ajustes-aviso')).includes('solo hay 0 preguntas'), 'aviso de pocas preguntas: ' + await p.textContent('#ajustes-aviso'));
-    await clic(p, 'modo-familiar'); await clic(p, 'cat-primaria'); await clic(p, 'cat-economia'); await clic(p, 'total-24');
-    const deEconomia = await p.evaluate(() => TS_PREGUNTAS.filter(q => q.c === 'economia' && q.d === 'familiar').length);
-    comprueba(deEconomia > 0 && deEconomia < 24, 'la prueba necesita menos de 24 preguntas familiares de economía: ' + deEconomia);
+    await clic(p, 'cat-primaria'); await clic(p, 'nivel-3');
+    // (en «Difícil» entran las medias y las difíciles: de Primaria casi no hay)
+    const pocas = await p.evaluate(() => TS_PREGUNTAS.filter(q => q.c === 'primaria' && q.n >= 2).length);
+    comprueba(pocas < 5 && await p.isDisabled('#btn-empezar') && (await p.textContent('#ajustes-aviso')).includes('solo hay ' + pocas + (pocas === 1 ? ' pregunta.' : ' preguntas.')), 'aviso de pocas preguntas: ' + await p.textContent('#ajustes-aviso'));
+    await clic(p, 'nivel-1'); await clic(p, 'cat-primaria'); await clic(p, 'cat-economia'); await clic(p, 'total-24');
+    const deEconomia = await p.evaluate(() => TS_PREGUNTAS.filter(q => q.c === 'economia' && q.n === 1).length);
+    comprueba(deEconomia > 0 && deEconomia < 24, 'la prueba necesita menos de 24 preguntas fáciles de economía: ' + deEconomia);
     comprueba(!(await p.isDisabled('#btn-empezar')) && (await p.textContent('#ajustes-aviso')).includes('hay ' + deEconomia + ' preguntas'), 'aviso de partida corta: ' + await p.textContent('#ajustes-aviso'));
     // tres partidas seguidas con las pocas preguntas que hay: se reciclan sin colgarse
     for (let k = 0; k < 3; k++) {
@@ -287,8 +289,8 @@ const pruebas = {
     // planificación: mil partidas de cada tamaño
     const plan = await p.evaluate(() => {
       const fallos = []; const cats = TS_CATEGORIAS.map(c => c.id); let seguidas = 0, rondas = 0;
-      for (let n = 2; n <= 8; n++) for (const total of [10, 16, 24]) for (const modo of ['familiar', 'adultos', 'mixto']) for (let k = 0; k < 25; k++) {
-        const a = { jugadores: Array.from({ length: n }, (_, c) => ({ color: c, nombre: '' })), modo, total, categorias: cats };
+      for (let n = 2; n <= 8; n++) for (const total of [10, 16, 24]) for (const nivel of [1, 2, 3, 4]) for (let k = 0; k < 20; k++) {
+        const a = { jugadores: Array.from({ length: n }, (_, c) => ({ color: c, nombre: '' })), nivel, total, categorias: cats };
         const rs = TSJuego.planificar(a);
         if (rs.length !== total) fallos.push('longitud ' + rs.length);
         if (new Set(rs.map(r => r.q)).size !== rs.length) fallos.push('repetidas');
@@ -298,7 +300,7 @@ const pruebas = {
         const porId = new Map(TS_PREGUNTAS.map(q => [q.id, q]));
         rs.forEach((r, i) => {
           const q = porId.get(r.q); if (!q) fallos.push('pregunta inexistente');
-          if (q.n ? q.n > 2 : (modo !== 'mixto' && q.d !== modo)) fallos.push('dificultad');   // (las fotos y la música van por nivel: sin decir nada, hasta el 2)
+          if (![[1], [1, 2], [2, 3], [2, 3]][nivel - 1].includes(q.n)) fallos.push('nivel');
           if ((r.tipo === 'duelo') !== ((i + 1) % 4 === 0 && i < ultimaEspecial)) fallos.push('duelo mal colocado');
           if (r.tipo === 'duelo' && !(r.a >= 0 && r.b < n && r.a < r.b)) fallos.push('pareja');
           if (r.tipo === 'reto' && !(r.j >= 0 && r.j < n)) fallos.push('retado');
